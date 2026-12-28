@@ -1,0 +1,513 @@
+import { ArrowUpRight } from 'lucide-react';
+import { useState } from 'react';
+import { DAYS_ORDER, EXERCISE_TEMPLATES } from '../data/templateData';
+import type {
+  ComputedWorkbook,
+  DayOfWeek,
+  SessionLogInput,
+  SessionStatus,
+  SetLogInput,
+} from '../engine/types';
+import {
+  ActionBadge,
+  PhaseBadge,
+  SegmentedTabs,
+  fmtNum,
+  parseNullableNumber,
+} from '../components/ui';
+
+type PlanSubTab = 'weekly' | 'exercise' | 'sets';
+
+interface PlanViewProps {
+  computed: ComputedWorkbook;
+  onUpdateSession: (key: string, patch: Partial<SessionLogInput>) => void;
+  onUpdateSet: (key: string, patch: Partial<SetLogInput>) => void;
+  onUpdateExerciseNote: (epKey: string, note: string) => void;
+  onJumpToSession: (week: number, day: DayOfWeek) => void;
+}
+
+export function PlanView({
+  computed,
+  onUpdateSession,
+  onUpdateSet,
+  onUpdateExerciseNote,
+  onJumpToSession,
+}: PlanViewProps) {
+  const [subTab, setSubTab] = useState<PlanSubTab>('weekly');
+  const [weekFilter, setWeekFilter] = useState<string>('all');
+  const [dayFilter, setDayFilter] = useState<string>('all');
+  const [gymFilter, setGymFilter] = useState<string>('all');
+  const [exerciseFilter, setExerciseFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+
+  const filteredSessions = computed.sessions.filter((s) => {
+    if (weekFilter !== 'all' && s.week !== Number(weekFilter)) return false;
+    if (gymFilter !== 'all' && s.gym !== gymFilter) return false;
+    if (statusFilter !== 'all' && (s.status || 'Open') !== statusFilter) return false;
+    return true;
+  });
+
+  const filteredExercises = computed.exercisePlans.filter((ep) => {
+    if (weekFilter !== 'all' && ep.week !== Number(weekFilter)) return false;
+    if (dayFilter !== 'all' && ep.day !== dayFilter) return false;
+    if (exerciseFilter !== 'all' && ep.exerciseId !== exerciseFilter) return false;
+    return true;
+  });
+
+  const filteredSets = computed.setLogs.filter((sl) => {
+    if (weekFilter !== 'all' && sl.week !== Number(weekFilter)) return false;
+    if (dayFilter !== 'all' && sl.day !== dayFilter) return false;
+    if (exerciseFilter !== 'all' && sl.exerciseId !== exerciseFilter) return false;
+    if (statusFilter !== 'all' && (sl.status || 'Open') !== statusFilter) return false;
+    return true;
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300/80">
+            Full Workbook Tables
+          </p>
+          <h2 className="font-display text-2xl font-bold text-white tracking-tight mt-0.5">
+            Plan & Logs
+          </h2>
+        </div>
+
+        <SegmentedTabs
+          value={subTab}
+          onChange={(next) => {
+            setSubTab(next);
+            setStatusFilter('all');
+          }}
+          options={[
+            { id: 'weekly', label: 'Weekly Plan (60)' },
+            { id: 'exercise', label: 'Exercise Plan (348)' },
+            { id: 'sets', label: 'Set Log (1,164)' },
+          ]}
+        />
+      </div>
+
+      {/* Filters */}
+      <div className="glass-card rounded-2xl p-3 flex flex-wrap gap-2">
+        <select
+          aria-label="Filter week"
+          value={weekFilter}
+          onChange={(e) => setWeekFilter(e.target.value)}
+          className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
+        >
+          <option value="all">All weeks (1–12)</option>
+          {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => (
+            <option key={w} value={String(w)}>
+              Week {w}
+            </option>
+          ))}
+        </select>
+
+        {subTab === 'weekly' && (
+          <select
+            aria-label="Filter gym"
+            value={gymFilter}
+            onChange={(e) => setGymFilter(e.target.value)}
+            className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
+          >
+            <option value="all">All gyms</option>
+            <option value="Apartment">Apartment</option>
+            <option value="Office">Office</option>
+          </select>
+        )}
+
+        {subTab !== 'weekly' && (
+          <>
+            <select
+              aria-label="Filter day"
+              value={dayFilter}
+              onChange={(e) => setDayFilter(e.target.value)}
+              className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
+            >
+              <option value="all">All days</option>
+              {DAYS_ORDER.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter exercise"
+              value={exerciseFilter}
+              onChange={(e) => setExerciseFilter(e.target.value)}
+              className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 max-w-[200px] cursor-pointer"
+            >
+              <option value="all">All exercises (29)</option>
+              {EXERCISE_TEMPLATES.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.name}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+
+        {subTab === 'weekly' && (
+          <select
+            aria-label="Filter status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
+          >
+            <option value="all">All statuses</option>
+            <option value="Done">Done</option>
+            <option value="In progress">In progress</option>
+            <option value="Skipped">Skipped</option>
+            <option value="Open">Not started</option>
+          </select>
+        )}
+
+        {subTab === 'sets' && (
+          <select
+            aria-label="Filter set status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
+          >
+            <option value="all">All set statuses</option>
+            <option value="Logged">Logged</option>
+            <option value="Incomplete">Incomplete</option>
+            <option value="Open">Blank active</option>
+            <option value="Optional / off">Optional / off</option>
+          </select>
+        )}
+
+        <span className="ml-auto self-center text-[11px] font-tabular text-slate-400">
+          {subTab === 'weekly'
+            ? `${filteredSessions.length} sessions`
+            : subTab === 'exercise'
+              ? `${filteredExercises.length} rows`
+              : `${filteredSets.length} sets`}
+        </span>
+      </div>
+
+      {/* WEEKLY PLAN TABLE */}
+      {subTab === 'weekly' && (
+        <div className="glass-card rounded-2xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-[#0B101C] text-slate-400 uppercase tracking-wider text-[10px] border-b border-white/10">
+                <tr>
+                  <th className="px-3 py-3">Wk</th>
+                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Day</th>
+                  <th className="px-3 py-3">Gym</th>
+                  <th className="px-3 py-3">Phase</th>
+                  <th className="px-3 py-3">Planned Cardio</th>
+                  <th className="px-3 py-3">Plan m</th>
+                  <th className="px-3 py-3">HR Zone</th>
+                  <th className="px-3 py-3">Act m</th>
+                  <th className="px-3 py-3">Avg HR</th>
+                  <th className="px-3 py-3">Hard m</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {filteredSessions.map((s) => (
+                  <tr key={s.key} className="hover:bg-white/[0.025]">
+                    <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{s.week}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">{s.dateLabel}</td>
+                    <td className="px-3 py-2">
+                      <button
+                        type="button"
+                        onClick={() => onJumpToSession(s.week, s.day)}
+                        className="inline-flex items-center gap-1 font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer"
+                      >
+                        {s.day.slice(0, 3)}
+                        <ArrowUpRight className="w-3 h-3" />
+                      </button>
+                    </td>
+                    <td className="px-3 py-2 text-slate-400">{s.gym}</td>
+                    <td className="px-3 py-2">
+                      <PhaseBadge phase={s.phase} />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="text"
+                        value={s.plannedCardio}
+                        onChange={(e) =>
+                          onUpdateSession(s.key, { plannedCardio: e.target.value })
+                        }
+                        className="w-44 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        value={s.planMin}
+                        onChange={(e) =>
+                          onUpdateSession(s.key, {
+                            planMin: parseNullableNumber(e.target.value) ?? 0,
+                          })
+                        }
+                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
+                      />
+                    </td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">
+                      {s.hrLow}–{s.hrHigh}
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        placeholder="—"
+                        value={s.actualMin ?? ''}
+                        onChange={(e) =>
+                          onUpdateSession(s.key, {
+                            actualMin: parseNullableNumber(e.target.value),
+                          })
+                        }
+                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        placeholder="—"
+                        value={s.avgHr ?? ''}
+                        onChange={(e) =>
+                          onUpdateSession(s.key, {
+                            avgHr: parseNullableNumber(e.target.value),
+                          })
+                        }
+                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        placeholder="—"
+                        value={s.hardMin ?? ''}
+                        onChange={(e) =>
+                          onUpdateSession(s.key, {
+                            hardMin: parseNullableNumber(e.target.value),
+                          })
+                        }
+                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <select
+                        value={s.status}
+                        onChange={(e) =>
+                          onUpdateSession(s.key, {
+                            status: e.target.value as SessionStatus,
+                          })
+                        }
+                        className={`h-8 px-2 rounded-lg border text-xs cursor-pointer ${
+                          s.status === 'Done'
+                            ? 'bg-lime-500/15 border-lime-400/35 text-lime-200'
+                            : 'bg-[#090D16] border-white/8 text-slate-300'
+                        }`}
+                      >
+                        <option value="">—</option>
+                        <option value="In progress">In progress</option>
+                        <option value="Done">Done</option>
+                        <option value="Skipped">Skipped</option>
+                      </select>
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="text"
+                        placeholder="Notes"
+                        value={s.notes}
+                        onChange={(e) =>
+                          onUpdateSession(s.key, { notes: e.target.value })
+                        }
+                        className="w-36 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* EXERCISE PLAN TABLE */}
+      {subTab === 'exercise' && (
+        <div className="glass-card rounded-2xl overflow-hidden">
+          <div className="overflow-x-auto max-h-[70vh]">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-[#0B101C] text-slate-400 uppercase tracking-wider text-[10px] border-b border-white/10 sticky top-0 z-10">
+                <tr>
+                  <th className="px-3 py-3">Wk</th>
+                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Phase</th>
+                  <th className="px-3 py-3">Exercise</th>
+                  <th className="px-3 py-3">Mode</th>
+                  <th className="px-3 py-3">Sets</th>
+                  <th className="px-3 py-3">Base</th>
+                  <th className="px-3 py-3">Plan top</th>
+                  <th className="px-3 py-3">Done</th>
+                  <th className="px-3 py-3">Final lb</th>
+                  <th className="px-3 py-3">Reps</th>
+                  <th className="px-3 py-3">RPE</th>
+                  <th className="px-3 py-3">Volume</th>
+                  <th className="px-3 py-3">e1RM</th>
+                  <th className="px-3 py-3">Action</th>
+                  <th className="px-3 py-3">Next base</th>
+                  <th className="px-3 py-3">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {filteredExercises.map((ep) => (
+                  <tr key={ep.key} className="hover:bg-white/[0.025]">
+                    <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{ep.week}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-400">{ep.shortDate}</td>
+                    <td className="px-3 py-2"><PhaseBadge phase={ep.phase} /></td>
+                    <td className="px-3 py-2 font-medium text-white">{ep.exerciseName}</td>
+                    <td className="px-3 py-2 text-slate-400">{ep.loadMode}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">{ep.planSets}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">{fmtNum(ep.baseTopLb, 1)}</td>
+                    <td className="px-3 py-2 font-tabular text-cyan-200">{fmtNum(ep.planTopLb, 1)}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-200">{ep.completedSets}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-200">{fmtNum(ep.finalLb, 1)}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-200">{ep.finalReps ?? '—'}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-200">{ep.finalRpe ?? '—'}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">{ep.volumeLbReps !== null ? Math.round(ep.volumeLbReps).toLocaleString() : '—'}</td>
+                    <td className="px-3 py-2 font-tabular text-lime-300">{ep.tracksE1rm ? fmtNum(ep.finalE1rmLb, 1) : ''}</td>
+                    <td className="px-3 py-2"><ActionBadge action={ep.action} incrementLb={ep.incrementLb} /></td>
+                    <td className="px-3 py-2 font-tabular text-cyan-300">{fmtNum(ep.nextBaseLb, 1)}</td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="text"
+                        value={ep.notes}
+                        onChange={(e) => onUpdateExerciseNote(ep.key, e.target.value)}
+                        className="w-32 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* SET LOG TABLE */}
+      {subTab === 'sets' && (
+        <div className="glass-card rounded-2xl overflow-hidden">
+          {weekFilter === 'all' && exerciseFilter === 'all' && statusFilter === 'all' && (
+            <div className="px-4 py-2 bg-cyan-500/10 border-b border-cyan-400/20 text-[11px] text-cyan-200">
+              Showing first 150 of {filteredSets.length} rows — filter by Week, Day, or Exercise to inspect any specific set.
+            </div>
+          )}
+          <div className="overflow-x-auto max-h-[70vh]">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-[#0B101C] text-slate-400 uppercase tracking-wider text-[10px] border-b border-white/10 sticky top-0 z-10">
+                <tr>
+                  <th className="px-3 py-3">Wk</th>
+                  <th className="px-3 py-3">Day</th>
+                  <th className="px-3 py-3">Exercise</th>
+                  <th className="px-3 py-3">Set</th>
+                  <th className="px-3 py-3">Active</th>
+                  <th className="px-3 py-3">Plan lb</th>
+                  <th className="px-3 py-3">Plan reps</th>
+                  <th className="px-3 py-3">Actual lb</th>
+                  <th className="px-3 py-3">Actual reps</th>
+                  <th className="px-3 py-3">RPE</th>
+                  <th className="px-3 py-3">Vol</th>
+                  <th className="px-3 py-3">e1RM</th>
+                  <th className="px-3 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {(weekFilter === 'all' && exerciseFilter === 'all' && statusFilter === 'all'
+                  ? filteredSets.slice(0, 150)
+                  : filteredSets
+                ).map((sl) => (
+                  <tr
+                    key={sl.key}
+                    className={!sl.planActive ? 'opacity-45' : 'hover:bg-white/[0.025]'}
+                  >
+                    <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{sl.week}</td>
+                    <td className="px-3 py-2 text-slate-400">{sl.day.slice(0, 3)}</td>
+                    <td className="px-3 py-2 font-medium text-white">{sl.exerciseName}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-400">{sl.setNumber}</td>
+                    <td className="px-3 py-2">{sl.planActive ? 'Yes' : 'No'}</td>
+                    <td className="px-3 py-2 font-tabular text-cyan-200">{fmtNum(sl.planLb, 1)}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">{sl.planReps ?? '—'}</td>
+                    <td className="px-3 py-2">
+                      {sl.loadMode === 'Bodyweight' ? (
+                        <span className="text-slate-500">BW</span>
+                      ) : (
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          disabled={!sl.planActive}
+                          value={sl.actualLb ?? ''}
+                          onChange={(e) =>
+                            onUpdateSet(sl.key, {
+                              actualLb: parseNullableNumber(e.target.value),
+                            })
+                          }
+                          className="w-16 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                        />
+                      )}
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        disabled={!sl.planActive}
+                        value={sl.actualReps ?? ''}
+                        onChange={(e) =>
+                          onUpdateSet(sl.key, {
+                            actualReps: parseNullableNumber(e.target.value),
+                          })
+                        }
+                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.5"
+                        disabled={!sl.planActive}
+                        value={sl.rpe ?? ''}
+                        onChange={(e) =>
+                          onUpdateSet(sl.key, {
+                            rpe: parseNullableNumber(e.target.value),
+                          })
+                        }
+                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                      />
+                    </td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">
+                      {sl.volumeLbReps !== null ? Math.round(sl.volumeLbReps).toLocaleString() : '—'}
+                    </td>
+                    <td className="px-3 py-2 font-tabular text-lime-300">
+                      {sl.tracksE1rm ? fmtNum(sl.e1rmLb, 1) : ''}
+                    </td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={`text-[11px] font-semibold ${
+                          sl.status === 'Logged'
+                            ? 'text-lime-300'
+                            : sl.status === 'Incomplete'
+                              ? 'text-amber-300'
+                              : 'text-slate-500'
+                        }`}
+                      >
+                        {sl.status || '—'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

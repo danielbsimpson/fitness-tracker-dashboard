@@ -1,0 +1,438 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { GymTimerDrawer } from './components/GymTimerDrawer';
+import { NavShell, type NavTab } from './components/NavShell';
+import { createSampleTrainingState } from './data/sampleData';
+import { createDefaultTrainingState, getWeekPhase } from './data/templateData';
+import {
+  buildIntervalProtocolForWeek,
+  buildTreadmillTestProtocol,
+  computeWorkbook,
+  detectTodayWeekAndDay,
+  sessionKey,
+} from './engine/calculations';
+import { exportWorkbookToXlsx } from './engine/excelExport';
+import {
+  exportStateAsJson,
+  loadPreferences,
+  loadTrainingState,
+  parseImportedJson,
+  popRealStateAfterDemo,
+  savePreferences,
+  saveTrainingState,
+  stashRealStateForDemo,
+  type AppPreferences,
+} from './engine/storage';
+import type {
+  DayOfWeek,
+  ExerciseConfigOverride,
+  GarminDailyInput,
+  GlobalAssumptions,
+  SessionLogInput,
+  SetLogInput,
+  TrainingState,
+  TreadmillTestInput,
+} from './engine/types';
+import { formatMmSs, useTimers } from './hooks/useTimers';
+import { DashboardView } from './views/DashboardView';
+import { MoreView } from './views/MoreView';
+import { PlanView } from './views/PlanView';
+import { TodayView } from './views/TodayView';
+import { TrackView } from './views/TrackView';
+
+const VALID_TABS: NavTab[] = ['today', 'dashboard', 'plan', 'track', 'more'];
+
+function readHashTab(): NavTab {
+  const hash = window.location.hash.replace('#', '') as NavTab;
+  return VALID_TABS.includes(hash) ? hash : 'today';
+}
+
+export default function App() {
+  const [state, setState] = useState<TrainingState>(() => loadTrainingState());
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [prefs, setPrefs] = useState<AppPreferences>(() => loadPreferences());
+  const [activeTab, setActiveTab] = useState<NavTab>(() => readHashTab());
+
+  const initialDay = useMemo(
+    () => detectTodayWeekAndDay(state.assumptions.week1Monday),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const [selectedWeek, setSelectedWeek] = useState<number>(initialDay.week);
+  const [selectedDay, setSelectedDay] = useState<DayOfWeek>(initialDay.day);
+
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [timerMode, setTimerMode] = useState<'rest' | 'interval'>('rest');
+
+  const timers = useTimers(prefs.timerSoundEnabled);
+
+  // Sync URL hash for zero-404 GitHub Pages navigation
+  useEffect(() => {
+    const onHashChange = () => setActiveTab(readHashTab());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleTabChange = useCallback((tab: NavTab) => {
+    setActiveTab(tab);
+    if (window.location.hash !== `#${tab}`) {
+      window.location.hash = `#${tab}`;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  // Persist real state (skip overwriting user data while in Demo Mode)
+  useEffect(() => {
+    if (!isDemoMode) {
+      saveTrainingState(state);
+    }
+  }, [state, isDemoMode]);
+
+  useEffect(() => {
+    savePreferences(prefs);
+  }, [prefs]);
+
+  const computed = useMemo(() => computeWorkbook(state), [state]);
+
+  const suggestedWeekProtocol = useMemo(
+    () => buildIntervalProtocolForWeek(selectedWeek, computed.hrZones),
+    [selectedWeek, computed.hrZones]
+  );
+
+  const treadmillProtocol = useMemo(
+    () => buildTreadmillTestProtocol(state.assumptions),
+    [state.assumptions]
+  );
+
+  // State updaters
+  const handleUpdateAssumptions = useCallback(
+    (patch: Partial<GlobalAssumptions>) => {
+      setState((prev) => ({
+        ...prev,
+        assumptions: { ...prev.assumptions, ...patch },
+      }));
+    },
+    []
+  );
+
+  const handleUpdateExerciseConfig = useCallback(
+    (exerciseId: string, patch: Partial<ExerciseConfigOverride>) => {
+      setState((prev) => {
+        const cur = prev.exerciseConfigs[exerciseId];
+        if (!cur) return prev;
+        return {
+          ...prev,
+          exerciseConfigs: {
+            ...prev.exerciseConfigs,
+            [exerciseId]: { ...cur, ...patch },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const handleUpdateSession = useCallback(
+    (key: string, patch: Partial<SessionLogInput>) => {
+      setState((prev) => {
+        const existing = prev.sessionLogs[key] ?? {
+          actualMin: null,
+          actualMode: '',
+          avgHr: null,
+          hardMin: null,
+          status: '',
+          notes: '',
+        };
+        return {
+          ...prev,
+          sessionLogs: {
+            ...prev.sessionLogs,
+            [key]: { ...existing, ...patch },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const handleUpdateSet = useCallback(
+    (key: string, patch: Partial<SetLogInput>) => {
+      setState((prev) => {
+        const existing = prev.setLogs[key] ?? {
+          actualLb: null,
+          actualReps: null,
+          rpe: null,
+          notes: '',
+        };
+        return {
+          ...prev,
+          setLogs: {
+            ...prev.setLogs,
+            [key]: { ...existing, ...patch },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const handleUpdateExerciseNote = useCallback((epKey: string, note: string) => {
+    setState((prev) => ({
+      ...prev,
+      exerciseNotes: { ...prev.exerciseNotes, [epKey]: note },
+    }));
+  }, []);
+
+  const handleUpdateGarmin = useCallback(
+    (dayIndex: number, patch: Partial<GarminDailyInput>) => {
+      setState((prev) => {
+        const existing = prev.garminDaily[dayIndex] ?? {
+          rhr: null,
+          hrv: null,
+          vo2: null,
+          sleepH: null,
+          bodyWtLb: null,
+          fatigue: null,
+          notes: '',
+        };
+        return {
+          ...prev,
+          garminDaily: {
+            ...prev.garminDaily,
+            [dayIndex]: { ...existing, ...patch },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const handleUpdateTreadmill = useCallback(
+    (week: number, patch: Partial<TreadmillTestInput>) => {
+      setState((prev) => {
+        const existing = prev.treadmillTests[week] ?? {
+          actualDate: '',
+          final5mHr: null,
+          rpe: null,
+          actualSpeed: null,
+          actualIncline: null,
+          actualMin: null,
+          notes: '',
+        };
+        return {
+          ...prev,
+          treadmillTests: {
+            ...prev.treadmillTests,
+            [week]: { ...existing, ...patch },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  // Demo mode (non-destructive)
+  const handleEnableDemo = useCallback(() => {
+    if (isDemoMode) return;
+    stashRealStateForDemo(state);
+    setState(createSampleTrainingState());
+    setIsDemoMode(true);
+    setSelectedWeek(3);
+    setSelectedDay('Tuesday');
+  }, [isDemoMode, state]);
+
+  const handleExitDemo = useCallback(() => {
+    const restored = popRealStateAfterDemo() ?? loadTrainingState();
+    setState(restored);
+    setIsDemoMode(false);
+  }, []);
+
+  const handleResetAll = useCallback(() => {
+    if (isDemoMode) {
+      popRealStateAfterDemo();
+      setIsDemoMode(false);
+    }
+    const blank = createDefaultTrainingState();
+    setState(blank);
+    saveTrainingState(blank);
+  }, [isDemoMode]);
+
+  const handleImportJson = useCallback((text: string) => {
+    const imported = parseImportedJson(text);
+    setIsDemoMode(false);
+    popRealStateAfterDemo();
+    setState(imported);
+    saveTrainingState(imported);
+  }, []);
+
+  const handleJumpToToday = useCallback(() => {
+    const info = detectTodayWeekAndDay(state.assumptions.week1Monday);
+    setSelectedWeek(info.week);
+    setSelectedDay(info.day);
+  }, [state.assumptions.week1Monday]);
+
+  const handleJumpToSession = useCallback(
+    (week: number, day: DayOfWeek) => {
+      setSelectedWeek(week);
+      setSelectedDay(day);
+      handleTabChange('today');
+    },
+    [handleTabChange]
+  );
+
+  // Timer trigger helpers
+  const handleLaunchIntervalTimer = useCallback(() => {
+    timers.loadProtocol(suggestedWeekProtocol, false);
+    setTimerMode('interval');
+    setTimerOpen(true);
+  }, [timers, suggestedWeekProtocol]);
+
+  const handleLaunchTreadmillTimer = useCallback(() => {
+    timers.loadProtocol(treadmillProtocol, false);
+    setTimerMode('interval');
+    setTimerOpen(true);
+  }, [timers, treadmillProtocol]);
+
+  const handleQuickOpenRest = useCallback(
+    (seconds: number, label: string) => {
+      timers.startRest(seconds, label);
+      setTimerMode('rest');
+      setTimerOpen(true);
+    },
+    [timers]
+  );
+
+  const handleTriggerAutoRest = useCallback(
+    (seconds: number, label: string) => {
+      timers.startRest(seconds, label);
+    },
+    [timers]
+  );
+
+  const handleLogProtocolToSession = useCallback(
+    (minutes: number, modeLabel: string) => {
+      handleUpdateSession(sessionKey(selectedWeek, selectedDay), {
+        actualMin: minutes,
+        actualMode: modeLabel,
+        status: 'Done',
+      });
+      setTimerOpen(false);
+      handleTabChange('today');
+    },
+    [handleUpdateSession, selectedWeek, selectedDay, handleTabChange]
+  );
+
+  const timerActive = timers.rest.running || timers.intervalState.running;
+  const timerBadgeText = timers.intervalState.running
+    ? formatMmSs(timers.intervalState.remainingSec)
+    : timers.rest.running || timers.rest.remainingSec !== timers.rest.totalSec
+      ? formatMmSs(timers.rest.remainingSec)
+      : null;
+
+  return (
+    <NavShell
+      activeTab={activeTab}
+      onTabChange={handleTabChange}
+      activeWeek={selectedWeek}
+      activePhase={getWeekPhase(selectedWeek)}
+      isDemoMode={isDemoMode}
+      onExitDemo={handleExitDemo}
+      onOpenTimer={() => setTimerOpen(true)}
+      onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
+      timerBadgeText={timerBadgeText}
+      timerActive={timerActive}
+    >
+      {activeTab === 'today' && (
+        <TodayView
+          computed={computed}
+          week={selectedWeek}
+          day={selectedDay}
+          onSelectWeekDay={(w, d) => {
+            setSelectedWeek(w);
+            setSelectedDay(d);
+          }}
+          onJumpToToday={handleJumpToToday}
+          onUpdateSession={handleUpdateSession}
+          onUpdateSet={handleUpdateSet}
+          onUpdateExerciseNote={handleUpdateExerciseNote}
+          onLaunchIntervalTimer={handleLaunchIntervalTimer}
+          onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
+          onTriggerAutoRest={handleTriggerAutoRest}
+          onQuickOpenRest={handleQuickOpenRest}
+          autoStartRest={prefs.autoStartRestTimer}
+        />
+      )}
+
+      {activeTab === 'dashboard' && (
+        <DashboardView
+          computed={computed}
+          isDemoMode={isDemoMode}
+          onEnableDemo={handleEnableDemo}
+        />
+      )}
+
+      {activeTab === 'plan' && (
+        <PlanView
+          computed={computed}
+          onUpdateSession={handleUpdateSession}
+          onUpdateSet={handleUpdateSet}
+          onUpdateExerciseNote={handleUpdateExerciseNote}
+          onJumpToSession={handleJumpToSession}
+        />
+      )}
+
+      {activeTab === 'track' && (
+        <TrackView
+          computed={computed}
+          week1Monday={state.assumptions.week1Monday}
+          onUpdateGarmin={handleUpdateGarmin}
+          onUpdateTreadmill={handleUpdateTreadmill}
+          onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
+        />
+      )}
+
+      {activeTab === 'more' && (
+        <MoreView
+          state={state}
+          computed={computed}
+          isDemoMode={isDemoMode}
+          onUpdateAssumptions={handleUpdateAssumptions}
+          onUpdateExerciseConfig={handleUpdateExerciseConfig}
+          onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
+          onExportJson={() => exportStateAsJson(state)}
+          onImportJson={handleImportJson}
+          onEnableDemo={handleEnableDemo}
+          onExitDemo={handleExitDemo}
+          onResetAll={handleResetAll}
+        />
+      )}
+
+      <GymTimerDrawer
+        open={timerOpen}
+        mode={timerMode}
+        onModeChange={setTimerMode}
+        onClose={() => setTimerOpen(false)}
+        rest={timers.rest}
+        intervalState={timers.intervalState}
+        onStartRest={timers.startRest}
+        onToggleRest={timers.toggleRest}
+        onAdjustRest={timers.adjustRest}
+        onResetRest={timers.resetRest}
+        onLoadProtocol={timers.loadProtocol}
+        onToggleInterval={timers.toggleInterval}
+        onSkipIntervalStep={timers.skipIntervalStep}
+        onResetInterval={timers.resetInterval}
+        suggestedWeekProtocol={suggestedWeekProtocol}
+        treadmillProtocol={treadmillProtocol}
+        autoStartRest={prefs.autoStartRestTimer}
+        onToggleAutoStartRest={() =>
+          setPrefs((p) => ({ ...p, autoStartRestTimer: !p.autoStartRestTimer }))
+        }
+        soundEnabled={prefs.timerSoundEnabled}
+        onToggleSound={() =>
+          setPrefs((p) => ({ ...p, timerSoundEnabled: !p.timerSoundEnabled }))
+        }
+        onLogProtocolToSession={handleLogProtocolToSession}
+      />
+    </NavShell>
+  );
+}

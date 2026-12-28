@@ -1,0 +1,565 @@
+import { Flame, HeartPulse, Play } from 'lucide-react';
+import { useState } from 'react';
+import { detectTodayWeekAndDay } from '../engine/calculations';
+import type {
+  ComputedWorkbook,
+  GarminDailyInput,
+  TreadmillTestInput,
+} from '../engine/types';
+import {
+  PhaseBadge,
+  SegmentedTabs,
+  fmtNum,
+  parseNullableNumber,
+} from '../components/ui';
+
+type TrackSubTab = 'garmin' | 'treadmill' | 'metrics';
+
+interface TrackViewProps {
+  computed: ComputedWorkbook;
+  week1Monday: string;
+  onUpdateGarmin: (dayIndex: number, patch: Partial<GarminDailyInput>) => void;
+  onUpdateTreadmill: (week: number, patch: Partial<TreadmillTestInput>) => void;
+  onLaunchTreadmillTimer: () => void;
+}
+
+export function TrackView({
+  computed,
+  week1Monday,
+  onUpdateGarmin,
+  onUpdateTreadmill,
+  onLaunchTreadmillTimer,
+}: TrackViewProps) {
+  const [subTab, setSubTab] = useState<TrackSubTab>('garmin');
+  const [weekFilter, setWeekFilter] = useState<string>('all');
+
+  const todayInfo = detectTodayWeekAndDay(week1Monday);
+  const todayGarmin = computed.garminDays[todayInfo.dayIndex];
+
+  const filteredGarmin = computed.garminDays.filter((d) =>
+    weekFilter === 'all' ? true : d.week === Number(weekFilter)
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300/80">
+            Biometrics & Testing
+          </p>
+          <h2 className="font-display text-2xl font-bold text-white tracking-tight mt-0.5">
+            Track Recovery
+          </h2>
+        </div>
+
+        <SegmentedTabs
+          value={subTab}
+          onChange={setSubTab}
+          options={[
+            { id: 'garmin', label: 'Garmin Daily' },
+            { id: 'treadmill', label: 'Treadmill Tests' },
+            { id: 'metrics', label: 'Weekly Metrics' },
+          ]}
+        />
+      </div>
+
+      {/* GARMIN DAILY */}
+      {subTab === 'garmin' && (
+        <div className="space-y-4">
+          {/* Quick Today's Garmin Card */}
+          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-400/25">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <HeartPulse className="w-4 h-4 text-cyan-300" />
+                <h3 className="font-display font-bold text-white text-sm">
+                  Quick Log · {todayGarmin.dateLabel} (W{todayGarmin.week})
+                </h3>
+              </div>
+              <span className="font-tabular text-xs text-cyan-300">
+                7d RHR: {fmtNum(todayGarmin.rhr7dAvg, 1)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">RHR bpm</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="65"
+                  value={todayGarmin.rhr ?? ''}
+                  onChange={(e) =>
+                    onUpdateGarmin(todayGarmin.dayIndex, {
+                      rhr: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">HRV ms</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="50"
+                  value={todayGarmin.hrv ?? ''}
+                  onChange={(e) =>
+                    onUpdateGarmin(todayGarmin.dayIndex, {
+                      hrv: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">VO2 max</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  placeholder="46"
+                  value={todayGarmin.vo2 ?? ''}
+                  onChange={(e) =>
+                    onUpdateGarmin(todayGarmin.dayIndex, {
+                      vo2: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sleep h</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  placeholder="7.5"
+                  value={todayGarmin.sleepH ?? ''}
+                  onChange={(e) =>
+                    onUpdateGarmin(todayGarmin.dayIndex, {
+                      sleepH: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Body wt lb</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  placeholder="185"
+                  value={todayGarmin.bodyWtLb ?? ''}
+                  onChange={(e) =>
+                    onUpdateGarmin(todayGarmin.dayIndex, {
+                      bodyWtLb: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Fatigue 1–5</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="5"
+                  placeholder="3"
+                  value={todayGarmin.fatigue ?? ''}
+                  onChange={(e) =>
+                    onUpdateGarmin(todayGarmin.dayIndex, {
+                      fatigue: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <select
+              aria-label="Filter Garmin week"
+              value={weekFilter}
+              onChange={(e) => setWeekFilter(e.target.value)}
+              className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
+            >
+              <option value="all">All 84 days (W1–W12)</option>
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => (
+                <option key={w} value={String(w)}>
+                  Week {w}
+                </option>
+              ))}
+            </select>
+            <span className="text-[11px] text-slate-400">
+              Rolling averages use available observations in trailing 7d / 28d windows
+            </span>
+          </div>
+
+          {/* 84-day Garmin Table */}
+          <div className="glass-card rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto max-h-[65vh]">
+              <table className="w-full text-left text-xs whitespace-nowrap">
+                <thead className="bg-[#0B101C] text-slate-400 uppercase tracking-wider text-[10px] border-b border-white/10 sticky top-0 z-10">
+                  <tr>
+                    <th className="px-3 py-3">Date</th>
+                    <th className="px-3 py-3">Wk</th>
+                    <th className="px-3 py-3">RHR</th>
+                    <th className="px-3 py-3">HRV</th>
+                    <th className="px-3 py-3">VO2</th>
+                    <th className="px-3 py-3">Sleep h</th>
+                    <th className="px-3 py-3">Wt lb</th>
+                    <th className="px-3 py-3">Fatg</th>
+                    <th className="px-3 py-3">RHR 7d</th>
+                    <th className="px-3 py-3">RHR 28d</th>
+                    <th className="px-3 py-3">HRV 7d</th>
+                    <th className="px-3 py-3">HRV 28d</th>
+                    <th className="px-3 py-3">Slp 7d</th>
+                    <th className="px-3 py-3">Slp 28d</th>
+                    <th className="px-3 py-3">VO2 7d</th>
+                    <th className="px-3 py-3">Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {filteredGarmin.map((d) => (
+                    <tr
+                      key={d.dayIndex}
+                      className={
+                        d.dayIndex === todayInfo.dayIndex
+                          ? 'bg-cyan-500/[0.06]'
+                          : 'hover:bg-white/[0.025]'
+                      }
+                    >
+                      <td className="px-3 py-1.5 font-tabular text-slate-200">{d.dateLabel}</td>
+                      <td className="px-3 py-1.5 font-tabular text-slate-400">W{d.week}</td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          value={d.rhr ?? ''}
+                          onChange={(e) =>
+                            onUpdateGarmin(d.dayIndex, { rhr: parseNullableNumber(e.target.value) })
+                          }
+                          className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          value={d.hrv ?? ''}
+                          onChange={(e) =>
+                            onUpdateGarmin(d.dayIndex, { hrv: parseNullableNumber(e.target.value) })
+                          }
+                          className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.1"
+                          value={d.vo2 ?? ''}
+                          onChange={(e) =>
+                            onUpdateGarmin(d.dayIndex, { vo2: parseNullableNumber(e.target.value) })
+                          }
+                          className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.1"
+                          value={d.sleepH ?? ''}
+                          onChange={(e) =>
+                            onUpdateGarmin(d.dayIndex, { sleepH: parseNullableNumber(e.target.value) })
+                          }
+                          className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.1"
+                          value={d.bodyWtLb ?? ''}
+                          onChange={(e) =>
+                            onUpdateGarmin(d.dayIndex, { bodyWtLb: parseNullableNumber(e.target.value) })
+                          }
+                          className="w-16 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="1"
+                          max="5"
+                          value={d.fatigue ?? ''}
+                          onChange={(e) =>
+                            onUpdateGarmin(d.dayIndex, { fatigue: parseNullableNumber(e.target.value) })
+                          }
+                          className="w-12 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                        />
+                      </td>
+                      <td className="px-3 py-1.5 font-tabular text-cyan-300">{fmtNum(d.rhr7dAvg, 1)}</td>
+                      <td className="px-3 py-1.5 font-tabular text-amber-300">{fmtNum(d.rhr28dAvg, 1)}</td>
+                      <td className="px-3 py-1.5 font-tabular text-slate-300">{fmtNum(d.hrv7dAvg, 1)}</td>
+                      <td className="px-3 py-1.5 font-tabular text-slate-400">{fmtNum(d.hrv28dAvg, 1)}</td>
+                      <td className="px-3 py-1.5 font-tabular text-slate-300">{fmtNum(d.sleep7dAvg, 1)}</td>
+                      <td className="px-3 py-1.5 font-tabular text-slate-400">{fmtNum(d.sleep28dAvg, 1)}</td>
+                      <td className="px-3 py-1.5 font-tabular text-lime-300">{fmtNum(d.vo27dAvg, 1)}</td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="text"
+                          value={d.notes}
+                          onChange={(e) => onUpdateGarmin(d.dayIndex, { notes: e.target.value })}
+                          className="w-32 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TREADMILL TESTS */}
+      {subTab === 'treadmill' && (
+        <div className="space-y-4">
+          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-amber-400/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-amber-300">
+                <Flame className="w-4 h-4" />
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Standardized Protocol
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-200">
+                5-min warm-up before the{' '}
+                <strong className="font-tabular">
+                  {computed.treadmillTests[0]?.durationMin}-min
+                </strong>{' '}
+                test at{' '}
+                <strong className="font-tabular">
+                  {computed.treadmillTests[0]?.speedMph} mph /{' '}
+                  {computed.treadmillTests[0]?.inclinePct}% incline
+                </strong>
+                . Record final 5-minute mean HR. Replace Thursday aerobic work.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onLaunchTreadmillTimer}
+              className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs hover:bg-amber-300 cursor-pointer min-h-[44px]"
+            >
+              <Play className="w-3.5 h-3.5" />
+              Launch Test Timer
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {computed.treadmillTests.map((t) => (
+              <div key={t.week} className="glass-card rounded-2xl p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Week {t.week} · {t.plannedDateLabel}
+                    </div>
+                    <div className="font-tabular text-xs text-slate-400 mt-0.5">
+                      Planned: {t.speedMph} mph · {t.inclinePct}% · {t.durationMin} min
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        t.matchedSettings === 'Yes'
+                          ? 'bg-lime-500/15 text-lime-300 border-lime-400/35'
+                          : t.matchedSettings === 'No'
+                            ? 'bg-rose-500/15 text-rose-300 border-rose-400/35'
+                            : 'bg-white/5 text-slate-400 border-white/10'
+                      }`}
+                    >
+                      {t.matchedSettings === 'Yes'
+                        ? 'Matched'
+                        : t.matchedSettings === 'No'
+                          ? 'Mismatch'
+                          : 'Pending'}
+                    </span>
+                    {t.hrVsBaseline !== null && (
+                      <span
+                        className={`font-tabular text-xs font-bold ${
+                          t.hrVsBaseline <= 0 ? 'text-lime-300' : 'text-rose-300'
+                        }`}
+                      >
+                        {t.hrVsBaseline > 0 ? `+${t.hrVsBaseline}` : t.hrVsBaseline} bpm vs W1
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Final 5m HR</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      placeholder="bpm"
+                      value={t.final5mHr ?? ''}
+                      onChange={(e) =>
+                        onUpdateTreadmill(t.week, { final5mHr: parseNullableNumber(e.target.value) })
+                      }
+                      className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">RPE</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.5"
+                      value={t.rpe ?? ''}
+                      onChange={(e) =>
+                        onUpdateTreadmill(t.week, { rpe: parseNullableNumber(e.target.value) })
+                      }
+                      className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                    />
+                  </label>
+                  <label className="space-y-1 col-span-2 sm:col-span-1">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Actual date</span>
+                    <input
+                      type="date"
+                      value={t.actualDate}
+                      onChange={(e) =>
+                        onUpdateTreadmill(t.week, { actualDate: e.target.value })
+                      }
+                      className="w-full h-10 px-2 rounded-xl bg-[#090D16] border border-white/10 text-xs text-white"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Act speed</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.1"
+                      placeholder={String(t.speedMph)}
+                      value={t.actualSpeed ?? ''}
+                      onChange={(e) =>
+                        onUpdateTreadmill(t.week, { actualSpeed: parseNullableNumber(e.target.value) })
+                      }
+                      className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Act incline %</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.5"
+                      placeholder={String(t.inclinePct)}
+                      value={t.actualIncline ?? ''}
+                      onChange={(e) =>
+                        onUpdateTreadmill(t.week, { actualIncline: parseNullableNumber(e.target.value) })
+                      }
+                      className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Act min</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      placeholder={String(t.durationMin)}
+                      value={t.actualMin ?? ''}
+                      onChange={(e) =>
+                        onUpdateTreadmill(t.week, { actualMin: parseNullableNumber(e.target.value) })
+                      }
+                      className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                    />
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  placeholder="Conditions, room temp, caffeine, machine notes..."
+                  value={t.notes}
+                  onChange={(e) => onUpdateTreadmill(t.week, { notes: e.target.value })}
+                  className="w-full h-9 px-3 rounded-xl bg-[#090D16] border border-white/10 text-xs text-slate-200 placeholder:text-slate-500"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* WEEKLY METRICS */}
+      {subTab === 'metrics' && (
+        <div className="glass-card rounded-2xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-[#0B101C] text-slate-400 uppercase tracking-wider text-[10px] border-b border-white/10">
+                <tr>
+                  <th className="px-3 py-3">Wk</th>
+                  <th className="px-3 py-3">Start</th>
+                  <th className="px-3 py-3">Phase</th>
+                  <th className="px-3 py-3">Sess</th>
+                  <th className="px-3 py-3">Plan m</th>
+                  <th className="px-3 py-3">Act m</th>
+                  <th className="px-3 py-3">Cardio %</th>
+                  <th className="px-3 py-3">Plan sets</th>
+                  <th className="px-3 py-3">Done sets</th>
+                  <th className="px-3 py-3">Volume</th>
+                  <th className="px-3 py-3">Bench e1RM</th>
+                  <th className="px-3 py-3">Squat e1RM</th>
+                  <th className="px-3 py-3">DL e1RM</th>
+                  <th className="px-3 py-3">RHR mean</th>
+                  <th className="px-3 py-3">RHR 7d</th>
+                  <th className="px-3 py-3">RHR 28d</th>
+                  <th className="px-3 py-3">HRV mean</th>
+                  <th className="px-3 py-3">Sleep avg</th>
+                  <th className="px-3 py-3">VO2 mean</th>
+                  <th className="px-3 py-3">Test HR</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5 font-tabular">
+                {computed.weeklyMetrics.map((w) => (
+                  <tr key={w.week} className="hover:bg-white/[0.025]">
+                    <td className="px-3 py-2.5 font-bold text-white">W{w.week}</td>
+                    <td className="px-3 py-2.5 text-slate-400">{w.weekStartLabel}</td>
+                    <td className="px-3 py-2.5 font-sans"><PhaseBadge phase={w.phase} /></td>
+                    <td className="px-3 py-2.5 text-slate-200">{w.sessionsDone}/5</td>
+                    <td className="px-3 py-2.5 text-slate-400">{w.planMin}</td>
+                    <td className="px-3 py-2.5 text-cyan-200">{w.actualMin ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-cyan-300">
+                      {w.cardioCompletion !== null ? `${Math.round(w.cardioCompletion * 100)}%` : '—'}
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-400">{w.plannedSets}</td>
+                    <td className="px-3 py-2.5 text-lime-300">{w.loggedSets}</td>
+                    <td className="px-3 py-2.5 text-slate-200">
+                      {w.volumeLbReps !== null ? Math.round(w.volumeLbReps).toLocaleString() : '—'}
+                    </td>
+                    <td className="px-3 py-2.5 text-cyan-300">{fmtNum(w.benchE1rm, 1)}</td>
+                    <td className="px-3 py-2.5 text-lime-300">{fmtNum(w.squatE1rm, 1)}</td>
+                    <td className="px-3 py-2.5 text-indigo-300">{fmtNum(w.deadliftE1rm, 1)}</td>
+                    <td className="px-3 py-2.5 text-slate-300">{fmtNum(w.rhrMean, 1)}</td>
+                    <td className="px-3 py-2.5 text-cyan-200">{fmtNum(w.rhr7dEnd, 1)}</td>
+                    <td className="px-3 py-2.5 text-amber-200">{fmtNum(w.rhr28dEnd, 1)}</td>
+                    <td className="px-3 py-2.5 text-slate-300">{fmtNum(w.hrvMean, 1)}</td>
+                    <td className="px-3 py-2.5 text-slate-300">{fmtNum(w.sleepHAvg, 1)}</td>
+                    <td className="px-3 py-2.5 text-lime-200">{fmtNum(w.vo2Mean, 1)}</td>
+                    <td className="px-3 py-2.5 text-rose-300">{fmtNum(w.testHr, 1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

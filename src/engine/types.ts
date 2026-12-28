@@ -1,0 +1,365 @@
+export type Phase = 'Introduce' | 'Build' | 'Deload' | 'Reassess';
+export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+export type GymLocation = 'Apartment' | 'Office';
+export type LoadMode = 'Total' | 'Per hand' | 'Per side' | 'Bodyweight';
+export type ExerciseCategory =
+  | 'Main'
+  | 'Compound'
+  | 'Supplementary'
+  | 'Isolation'
+  | 'Core';
+export type ProgressionAction =
+  | ''
+  | 'Deload'
+  | 'Log all sets'
+  | 'Increase'
+  | 'Repeat'
+  | 'Reduce'
+  | 'Build reps'
+  | 'Reduce reps';
+export type SetStatus = '' | 'Logged' | 'Incomplete' | 'Optional / off';
+export type SessionStatus = '' | 'In progress' | 'Done' | 'Skipped';
+export type HrZoneType = 'interval' | 'conversational' | 'recovery';
+
+export interface GlobalAssumptions {
+  week1Monday: string; // YYYY-MM-DD
+  age: number;
+  baselineRhr: number;
+  maxHrOverride: number | null;
+  aerobicLowerHrr: number;
+  aerobicUpperHrr: number;
+  intervalLowerPctMax: number;
+  intervalUpperPctMax: number;
+  progressionRpeCeiling: number;
+  reduceLoadFraction: number;
+  deloadLoadFactor: number;
+  rhrAspiration: number;
+  baselineVo2Max: number | null;
+  treadmillSpeedMph: number;
+  treadmillInclinePct: number;
+  treadmillTestMinutes: number;
+  benchBaselineWeight: number;
+  benchBaselineReps: number;
+  squatBaselineWeight: number;
+  squatBaselineReps: number;
+  deadliftBaselineWeight: number;
+  deadliftBaselineReps: number;
+  benchGoalLb: number;
+  squatGoalLb: number;
+  deadliftGoalLb: number;
+}
+
+export interface ExerciseTemplate {
+  id: string;
+  index: number; // 0..28
+  name: string;
+  day: DayOfWeek;
+  dayOffset: number; // 0..4 (Mon..Fri)
+  gym: GymLocation;
+  category: ExerciseCategory;
+  loadMode: LoadMode;
+  tracksE1rm: boolean;
+  defaultTopLoadLb: number | null;
+  defaultIncrementLb: number | null;
+  defaultRatios: number[]; // length 3 or 4
+  setsIntro: number;
+  setsBuild: number;
+  setsDeload: number;
+  targetFinalReps: number;
+  repsIntro: number[];
+  repsBuild: number[];
+  repsDeload: number[];
+}
+
+export interface ExerciseConfigOverride {
+  loadMode: LoadMode;
+  topLoadLb: number | null;
+  incrementLb: number | null;
+  ratios: number[];
+}
+
+export interface SessionTemplate {
+  week: number; // 1..12
+  day: DayOfWeek;
+  dayOffset: number; // 0..4
+  dateOffset: number; // 0..81
+  gym: GymLocation;
+  trainingFocus: string;
+  phase: Phase;
+  plannedCardio: string;
+  planMin: number;
+  intensity: string;
+  hrZoneType: HrZoneType;
+}
+
+export interface SessionLogInput {
+  plannedCardio?: string;
+  planMin?: number;
+  actualMin: number | null;
+  actualMode: string;
+  avgHr: number | null;
+  hardMin: number | null;
+  status: SessionStatus;
+  notes: string;
+}
+
+export interface SetLogInput {
+  actualLb: number | null;
+  actualReps: number | null;
+  rpe: number | null;
+  notes: string;
+}
+
+export interface GarminDailyInput {
+  rhr: number | null;
+  hrv: number | null;
+  vo2: number | null;
+  sleepH: number | null;
+  bodyWtLb: number | null;
+  fatigue: number | null;
+  notes: string;
+}
+
+export interface TreadmillTestInput {
+  actualDate: string;
+  final5mHr: number | null;
+  rpe: number | null;
+  actualSpeed: number | null;
+  actualIncline: number | null;
+  actualMin: number | null;
+  notes: string;
+}
+
+export interface TrainingState {
+  version: 1;
+  assumptions: GlobalAssumptions;
+  exerciseConfigs: Record<string, ExerciseConfigOverride>;
+  sessionLogs: Record<string, SessionLogInput>; // key: "w1-Monday"
+  setLogs: Record<string, SetLogInput>; // key: "w1-<exerciseId>-s1"
+  exerciseNotes: Record<string, string>; // key: "w1-<exerciseId>"
+  garminDaily: Record<number, GarminDailyInput>; // key: 0..83
+  treadmillTests: Record<number, TreadmillTestInput>; // key: week (1,2,4,6,8,10,12)
+}
+
+export interface ComputedHrZones {
+  estimatedMaxHr: number;
+  activeMaxHr: number;
+  aerobicLow: number;
+  aerobicHigh: number;
+  intervalLow: number;
+  intervalHigh: number;
+  recoveryLow: number;
+  recoveryHigh: number;
+}
+
+export interface ComputedSession {
+  key: string;
+  week: number;
+  day: DayOfWeek;
+  dayOffset: number;
+  dateOffset: number;
+  dateIso: string;
+  dateLabel: string; // e.g. "Mon 1/4"
+  shortDate: string; // e.g. "1/4/27"
+  gym: GymLocation;
+  trainingFocus: string;
+  phase: Phase;
+  plannedCardio: string;
+  planMin: number;
+  intensity: string;
+  hrZoneType: HrZoneType;
+  hrLow: number;
+  hrHigh: number;
+  actualMin: number | null;
+  actualMode: string;
+  avgHr: number | null;
+  hardMin: number | null;
+  status: SessionStatus;
+  notes: string;
+}
+
+export interface ComputedSetLog {
+  key: string;
+  exercisePlanKey: string;
+  exerciseId: string;
+  exerciseName: string;
+  category: ExerciseCategory;
+  week: number;
+  day: DayOfWeek;
+  dateIso: string;
+  shortDate: string;
+  setNumber: number; // 1..4
+  planActive: boolean;
+  planLb: number | null;
+  planReps: number | null;
+  actualLb: number | null;
+  actualReps: number | null;
+  rpe: number | null;
+  isLogged: boolean;
+  volumeLbReps: number | null;
+  e1rmLb: number | null;
+  tracksE1rm: boolean;
+  loadMode: LoadMode;
+  status: SetStatus;
+  notes: string;
+  setIndexGlobal: number; // 1..1164
+}
+
+export interface ComputedExercisePlan {
+  key: string;
+  week: number;
+  day: DayOfWeek;
+  gym: GymLocation;
+  dateIso: string;
+  shortDate: string;
+  phase: Phase;
+  exerciseId: string;
+  exerciseName: string;
+  category: ExerciseCategory;
+  loadMode: LoadMode;
+  tracksE1rm: boolean;
+  planSets: number;
+  baseTopLb: number | null;
+  planTopLb: number | null;
+  completedSets: number;
+  finalLb: number | null;
+  finalReps: number | null;
+  finalRpe: number | null;
+  volumeLbReps: number | null;
+  finalE1rmLb: number | null;
+  action: ProgressionAction;
+  nextBaseLb: number | null;
+  targetFinalReps: number;
+  incrementLb: number | null;
+  setRangeLabel: string;
+  notes: string;
+  sets: ComputedSetLog[];
+}
+
+export interface ComputedGarminDay {
+  dayIndex: number; // 0..83
+  week: number;
+  dateIso: string;
+  dateLabel: string; // e.g. "Mon 1/4"
+  rhr: number | null;
+  hrv: number | null;
+  vo2: number | null;
+  sleepH: number | null;
+  bodyWtLb: number | null;
+  fatigue: number | null;
+  rhr7dAvg: number | null;
+  rhr28dAvg: number | null;
+  hrv7dAvg: number | null;
+  hrv28dAvg: number | null;
+  sleep7dAvg: number | null;
+  sleep28dAvg: number | null;
+  vo27dAvg: number | null;
+  notes: string;
+}
+
+export interface ComputedTreadmillTest {
+  week: number;
+  dayOffset: number;
+  plannedDateIso: string;
+  plannedDateLabel: string; // e.g. "Jan 7"
+  actualDate: string;
+  speedMph: number;
+  inclinePct: number;
+  durationMin: number;
+  final5mHr: number | null;
+  rpe: number | null;
+  matchedSettings: '' | 'Yes' | 'No';
+  hrVsBaseline: number | null;
+  actualSpeed: number | null;
+  actualIncline: number | null;
+  actualMin: number | null;
+  notes: string;
+}
+
+export interface ComputedWeeklyMetric {
+  week: number;
+  weekStartIso: string;
+  weekStartLabel: string; // e.g. "Jan 4"
+  phase: Phase;
+  sessionsDone: number;
+  planMin: number;
+  actualMin: number | null;
+  plannedSets: number;
+  loggedSets: number;
+  volumeLbReps: number | null;
+  benchE1rm: number | null;
+  squatE1rm: number | null;
+  deadliftE1rm: number | null;
+  rhrMean: number | null;
+  rhr7dEnd: number | null;
+  rhr28dEnd: number | null;
+  hrvMean: number | null;
+  sleepHAvg: number | null;
+  vo2Mean: number | null;
+  testHr: number | null;
+  cardioCompletion: number | null;
+}
+
+export interface StrengthMilestone {
+  id: 'bench' | 'squat' | 'deadlift';
+  label: string;
+  reportedE1rm: number;
+  bestLoggedE1rm: number | null;
+  goalLb: number;
+  pctOfGoal: number | null;
+  baselineWeight: number;
+  baselineReps: number;
+}
+
+export interface RecoveryMilestone {
+  id: 'rhr' | 'vo2' | 'treadmill';
+  label: string;
+  unit: string;
+  baseline: number | null;
+  latest: number | null;
+  target: number | null;
+  change: number | null;
+}
+
+export interface ComputedDashboard {
+  strengthMilestones: StrengthMilestone[];
+  recoveryMilestones: RecoveryMilestone[];
+  adherence: {
+    sessionsDone: number;
+    sessionsPlanned: number;
+    sessionsPct: number;
+    cardioMinDone: number;
+    cardioMinPlanned: number;
+    cardioPct: number;
+    setsDone: number;
+    setsPlanned: number;
+    setsPct: number;
+  };
+}
+
+export interface ComputedWorkbook {
+  hrZones: ComputedHrZones;
+  sessions: ComputedSession[];
+  exercisePlans: ComputedExercisePlan[];
+  setLogs: ComputedSetLog[];
+  garminDays: ComputedGarminDay[];
+  treadmillTests: ComputedTreadmillTest[];
+  weeklyMetrics: ComputedWeeklyMetric[];
+  dashboard: ComputedDashboard;
+}
+
+export interface IntervalStep {
+  label: string;
+  kind: 'warmup' | 'hard' | 'recovery' | 'cooldown' | 'test-steady' | 'test-window';
+  durationSec: number;
+  targetHrLabel: string;
+}
+
+export interface IntervalProtocol {
+  id: string;
+  title: string;
+  summary: string;
+  weeksLabel: string;
+  totalMinutes: number;
+  steps: IntervalStep[];
+}
