@@ -83,6 +83,12 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
           Array.isArray(candidate.ratios) && candidate.ratios.length >= 3
             ? candidate.ratios.map((n) => Number(n))
             : defaultConfigs[key].ratios,
+        ...(typeof candidate.selectedVariationId === 'string' && candidate.selectedVariationId.length > 0
+          ? { selectedVariationId: candidate.selectedVariationId }
+          : {}),
+        ...(typeof candidate.customVariationName === 'string' && candidate.customVariationName.trim().length > 0
+          ? { customVariationName: candidate.customVariationName.trim() }
+          : {}),
       };
     }
   }

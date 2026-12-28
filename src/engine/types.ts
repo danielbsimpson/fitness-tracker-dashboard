@@ -1,4 +1,4 @@
-export type Phase = 'Introduce' | 'Build' | 'Deload' | 'Reassess';
+export type Phase = 'Warm-up' | 'Introduce' | 'Build' | 'Deload' | 'Reassess';
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
 export type GymLocation = 'Apartment' | 'Office';
 export type LoadMode = 'Total' | 'Per hand' | 'Per side' | 'Bodyweight';
@@ -10,9 +10,11 @@ export type ExerciseCategory =
   | 'Core';
 export type ProgressionAction =
   | ''
+  | 'Warm-up'
   | 'Deload'
   | 'Log all sets'
   | 'Increase'
+  | 'Maintain'
   | 'Repeat'
   | 'Reduce'
   | 'Build reps'
@@ -47,6 +49,12 @@ export interface GlobalAssumptions {
   benchGoalLb: number;
   squatGoalLb: number;
   deadliftGoalLb: number;
+  activeMacroPhase: 1 | 2 | 3 | 4;
+  warmupLoadFactor: number;
+  strengthMaintenanceMinReps: number;
+  strengthMaintenanceMaxReps: number;
+  longTermRhrTarget: number;
+  longTermVo2Target: number;
 }
 
 export interface ExerciseTemplate {
@@ -76,6 +84,46 @@ export interface ExerciseConfigOverride {
   topLoadLb: number | null;
   incrementLb: number | null;
   ratios: number[];
+  selectedVariationId?: string;
+  customVariationName?: string;
+}
+
+export interface ExerciseVariation {
+  id: string;
+  slotId: string;
+  name: string;
+  loadMode: LoadMode;
+  incrementLb: number | null;
+  equipment: string;
+  gymFit: 'Apartment' | 'Office' | 'Both';
+  cue: string;
+  isDefault?: boolean;
+}
+
+export interface VariationPreset {
+  id: string;
+  label: string;
+  description: string;
+  mapping: Record<string, string>;
+}
+
+export interface MacroPhaseBlueprint {
+  phaseNumber: 1 | 2 | 3 | 4;
+  name: string;
+  subtitle: string;
+  weeksRange: string;
+  rhrStartBpm: number;
+  rhrTargetBpm: number;
+  vo2DeltaLabel: string;
+  vo2TargetOffset: number;
+  vo2DefaultTarget: number;
+  treadmillTargetDelta: string;
+  weeklyCardioRange: string;
+  cardioSplit: Array<{ label: string; pct: number; color: string }>;
+  cardioProtocol: string[];
+  strengthStrategy: string;
+  maintenanceRule: string;
+  graduationCriteria: string[];
 }
 
 export interface SessionTemplate {
@@ -215,6 +263,14 @@ export interface ComputedExercisePlan {
   phase: Phase;
   exerciseId: string;
   exerciseName: string;
+  baseExerciseName: string;
+  activeVariationId: string;
+  isSwapped: boolean;
+  variationEquipment: string;
+  variationCue: string;
+  goalWeightLb: number | null;
+  inMaintenanceMode: boolean;
+  maintenanceRepRangeLabel: string | null;
   category: ExerciseCategory;
   loadMode: LoadMode;
   tracksE1rm: boolean;
@@ -303,8 +359,13 @@ export interface ComputedWeeklyMetric {
 export interface StrengthMilestone {
   id: 'bench' | 'squat' | 'deadlift';
   label: string;
+  plateLabel: string;
+  maintenanceRepRange: string;
   reportedE1rm: number;
   bestLoggedE1rm: number | null;
+  bestWorkingSetOverall: { weightLb: number; reps: number; rpe: number | null } | null;
+  bestWorkingSetAtGoal: { weightLb: number; reps: number; rpe: number | null } | null;
+  isMaintaining: boolean;
   goalLb: number;
   pctOfGoal: number | null;
   baselineWeight: number;

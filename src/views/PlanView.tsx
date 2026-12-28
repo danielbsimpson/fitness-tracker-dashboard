@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
-import { DAYS_ORDER, EXERCISE_TEMPLATES } from '../data/templateData';
+import { DAYS_ORDER, EXERCISE_TEMPLATES, WEEKS_ORDER } from '../data/templateData';
 import type {
   ComputedWorkbook,
   DayOfWeek,
@@ -81,9 +81,9 @@ export function PlanView({
             setStatusFilter('all');
           }}
           options={[
-            { id: 'weekly', label: 'Weekly Plan (60)' },
-            { id: 'exercise', label: 'Exercise Plan (348)' },
-            { id: 'sets', label: 'Set Log (1,164)' },
+            { id: 'weekly', label: `Weekly Plan (${computed.sessions.length})` },
+            { id: 'exercise', label: `Exercise Plan (${computed.exercisePlans.length})` },
+            { id: 'sets', label: `Set Log (${computed.setLogs.length.toLocaleString()})` },
           ]}
         />
       </div>
@@ -96,10 +96,10 @@ export function PlanView({
           onChange={(e) => setWeekFilter(e.target.value)}
           className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
         >
-          <option value="all">All weeks (1–12)</option>
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => (
+          <option value="all">All weeks (0–12)</option>
+          {WEEKS_ORDER.map((w) => (
             <option key={w} value={String(w)}>
-              Week {w}
+              {w === 0 ? 'Week 0 (Warm-up)' : `Week ${w}`}
             </option>
           ))}
         </select>
@@ -139,11 +139,16 @@ export function PlanView({
               className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 max-w-[200px] cursor-pointer"
             >
               <option value="all">All exercises (29)</option>
-              {EXERCISE_TEMPLATES.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.name}
-                </option>
-              ))}
+              {EXERCISE_TEMPLATES.map((ex) => {
+                const activeName =
+                  computed.exercisePlans.find((ep) => ep.exerciseId === ex.id)?.exerciseName ??
+                  ex.name;
+                return (
+                  <option key={ex.id} value={ex.id}>
+                    {activeName}
+                  </option>
+                );
+              })}
             </select>
           </>
         )}

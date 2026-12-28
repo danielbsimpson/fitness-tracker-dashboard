@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BookOpen,
   Cloud,
   Download,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { SyncStatus } from '../hooks/useCloudSync';
+import { VARIATION_PRESETS, resolveExerciseVariation } from '../data/exerciseVariations';
 import {
   EXERCISE_TEMPLATES,
   GUIDE_NOTES,
@@ -36,6 +38,8 @@ interface MoreViewProps {
     exerciseId: string,
     patch: Partial<ExerciseConfigOverride>
   ) => void;
+  onApplyPreset: (presetId: string) => void;
+  onOpenSwapModal: (slotId: string) => void;
   onExportXlsx: () => void;
   onExportJson: () => void;
   onImportJson: (text: string) => void;
@@ -54,6 +58,8 @@ export function MoreView({
   isDemoMode,
   onUpdateAssumptions,
   onUpdateExerciseConfig,
+  onApplyPreset,
+  onOpenSwapModal,
   onExportXlsx,
   onExportJson,
   onImportJson,
@@ -304,13 +310,128 @@ export function MoreView({
                 />
               </label>
             </div>
+
+            <div className="pt-3 border-t border-white/8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-teal-300">Active Phase</span>
+                <select
+                  value={a.activeMacroPhase}
+                  onChange={(e) =>
+                    onUpdateAssumptions({
+                      activeMacroPhase: Number(e.target.value) as 1 | 2 | 3 | 4,
+                    })
+                  }
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-teal-400/25 text-xs text-white cursor-pointer"
+                >
+                  <option value="1">Phase 1 (W0–12)</option>
+                  <option value="2">Phase 2 (W13–24)</option>
+                  <option value="3">Phase 3 (W25–36)</option>
+                  <option value="4">Phase 4 (W37–48+)</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-teal-300">Warm-up Load %</span>
+                <input
+                  type="number"
+                  value={Math.round(a.warmupLoadFactor * 100)}
+                  onChange={(e) =>
+                    onUpdateAssumptions({
+                      warmupLoadFactor: (parseNullableNumber(e.target.value) ?? 70) / 100,
+                    })
+                  }
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-teal-400/25 font-tabular text-sm text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-emerald-300">Maint. Min Reps</span>
+                <input
+                  type="number"
+                  value={a.strengthMaintenanceMinReps}
+                  onChange={(e) =>
+                    onUpdateAssumptions({
+                      strengthMaintenanceMinReps: parseNullableNumber(e.target.value) ?? 5,
+                    })
+                  }
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-emerald-400/25 font-tabular text-sm text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-emerald-300">Maint. Max Reps</span>
+                <input
+                  type="number"
+                  value={a.strengthMaintenanceMaxReps}
+                  onChange={(e) =>
+                    onUpdateAssumptions({
+                      strengthMaintenanceMaxReps: parseNullableNumber(e.target.value) ?? 8,
+                    })
+                  }
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-emerald-400/25 font-tabular text-sm text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-cyan-300">Long-Term RHR</span>
+                <input
+                  type="number"
+                  value={a.longTermRhrTarget}
+                  onChange={(e) =>
+                    onUpdateAssumptions({
+                      longTermRhrTarget: parseNullableNumber(e.target.value) ?? 52,
+                    })
+                  }
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-cyan-400/25 font-tabular text-sm text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-lime-300">Long-Term VO2</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={a.longTermVo2Target}
+                  onChange={(e) =>
+                    onUpdateAssumptions({
+                      longTermVo2Target: parseNullableNumber(e.target.value) ?? 54,
+                    })
+                  }
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-lime-400/25 font-tabular text-sm text-white"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* Quick Variation Presets */}
+          <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div>
+              <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
+                Quick Exercise Variation Presets
+              </h3>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Rotate accessory exercises in one tap while keeping your 3 main barbell lifts on default.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {VARIATION_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onApplyPreset(preset.id)}
+                  className="p-3 rounded-xl bg-white/[0.03] hover:bg-cyan-500/12 border border-white/10 hover:border-cyan-400/35 text-left transition-all cursor-pointer space-y-1"
+                >
+                  <div className="font-display font-bold text-xs text-cyan-200">
+                    {preset.label}
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-snug">
+                    {preset.description}
+                  </p>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* 29-Exercise Catalog */}
           <div className="glass-card rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between">
               <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
-                Exercise Calibration (29 Exercises)
+                Exercise Calibration (29 Slots · 115+ Variations)
               </h3>
             </div>
             <div className="overflow-x-auto max-h-[60vh]">
@@ -318,6 +439,7 @@ export function MoreView({
                 <thead className="bg-[#0B101C] text-slate-400 uppercase tracking-wider text-[10px] border-b border-white/10 sticky top-0 z-10">
                   <tr>
                     <th className="px-3 py-3">Exercise</th>
+                    <th className="px-3 py-3">Swap</th>
                     <th className="px-3 py-3">Day</th>
                     <th className="px-3 py-3">Load mode</th>
                     <th className="px-3 py-3">W1 Top lb</th>
@@ -328,9 +450,27 @@ export function MoreView({
                 <tbody className="divide-y divide-white/5">
                   {EXERCISE_TEMPLATES.map((ex) => {
                     const cfg = state.exerciseConfigs[ex.id];
+                    const resolved = resolveExerciseVariation(ex, cfg);
                     return (
                       <tr key={ex.id} className="hover:bg-white/[0.025]">
-                        <td className="px-3 py-2 font-medium text-white">{ex.name}</td>
+                        <td className="px-3 py-2 font-medium text-white">
+                          <div>{resolved.name}</div>
+                          {resolved.isSwapped && (
+                            <div className="text-[10px] text-cyan-300/80">
+                              Default: {ex.name}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenSwapModal(ex.id)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/6 hover:bg-cyan-500/20 text-slate-200 hover:text-cyan-200 border border-white/10 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <ArrowLeftRight className="w-3 h-3" />
+                            Swap
+                          </button>
+                        </td>
                         <td className="px-3 py-2 text-slate-400">{ex.day.slice(0, 3)}</td>
                         <td className="px-3 py-2">
                           <select
@@ -508,7 +648,7 @@ export function MoreView({
               Export to Excel (.xlsx)
             </h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Downloads a complete 9-sheet Excel workbook containing your current logs, pyramid targets, Garmin rolling averages, treadmill checks, and weekly metrics.
+              Downloads a complete 10-sheet Excel workbook containing your current logs, pyramid targets, Garmin rolling averages, treadmill checks, weekly metrics, and 4-phase roadmap.
             </p>
             <button
               type="button"
@@ -516,7 +656,7 @@ export function MoreView({
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-cyan-400 text-slate-950 font-bold text-sm hover:bg-cyan-300 cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              Download 9-Sheet Excel Workbook
+              Download 10-Sheet Excel Workbook
             </button>
           </div>
 

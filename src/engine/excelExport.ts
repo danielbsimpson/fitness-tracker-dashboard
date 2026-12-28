@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { MACRO_PHASES } from '../data/longTermRoadmap';
 import { EXERCISE_TEMPLATES, GUIDE_NOTES, GUIDE_STEPS } from '../data/templateData';
 import type { ComputedWorkbook, TrainingState } from './types';
 
@@ -139,6 +140,12 @@ export function exportWorkbookToXlsx(
     ['Bench goal (lb)', assumptions.benchGoalLb],
     ['Squat goal (lb)', assumptions.squatGoalLb],
     ['Deadlift goal (lb)', assumptions.deadliftGoalLb],
+    ['Active macro phase', assumptions.activeMacroPhase],
+    ['Warm-up load factor', assumptions.warmupLoadFactor],
+    ['Maintenance min reps', assumptions.strengthMaintenanceMinReps],
+    ['Maintenance max reps', assumptions.strengthMaintenanceMaxReps],
+    ['Long-term RHR target (bpm)', assumptions.longTermRhrTarget],
+    ['Long-term VO2 target', assumptions.longTermVo2Target],
   ];
   const assumRows: Array<Array<string | number>> = [
     [
@@ -402,6 +409,37 @@ export function exportWorkbookToXlsx(
     ...GUIDE_NOTES.map((n) => [n.title, n.body]),
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(guideRows), 'START.HERE');
+
+  // 10. 4-Phase Roadmap
+  const roadmapRows: Array<Array<string | number>> = [
+    [
+      'Phase',
+      'Name',
+      'Weeks',
+      'RHR Start (bpm)',
+      'RHR Target (bpm)',
+      'VO2 Target Delta',
+      'Treadmill Delta',
+      'Weekly Cardio',
+      'Strength Strategy',
+      'Maintenance Rule',
+      'Graduation Criteria',
+    ],
+    ...MACRO_PHASES.map((p) => [
+      `Phase ${p.phaseNumber}`,
+      p.name,
+      p.weeksRange,
+      p.rhrStartBpm,
+      p.rhrTargetBpm,
+      p.vo2DeltaLabel,
+      p.treadmillTargetDelta,
+      p.weeklyCardioRange,
+      p.strengthStrategy,
+      p.maintenanceRule,
+      p.graduationCriteria.join(' | '),
+    ]),
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(roadmapRows), '4-Phase Roadmap');
 
   const today = new Date();
   const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;

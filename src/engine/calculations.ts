@@ -2,8 +2,10 @@ import {
   EXERCISE_TEMPLATES,
   SESSION_TEMPLATES,
   TREADMILL_TEST_WEEKS,
+  WEEKS_ORDER,
   getWeekPhase,
 } from '../data/templateData';
+import { resolveExerciseVariation } from '../data/exerciseVariations';
 import type {
   ComputedDashboard,
   ComputedExercisePlan,
@@ -150,6 +152,15 @@ function getPlanSetsAndReps(
   ex: ExerciseTemplate,
   phase: Phase
 ): { planSets: number; reps: number[] } {
+  if (phase === 'Warm-up') {
+    const reps =
+      ex.category === 'Isolation' || ex.category === 'Core'
+        ? [12, 12]
+        : ex.id === 'deadlift'
+          ? [8, 6]
+          : [10, 8];
+    return { planSets: 2, reps };
+  }
   if (phase === 'Introduce') {
     return { planSets: ex.setsIntro, reps: ex.repsIntro };
   }
@@ -157,6 +168,16 @@ function getPlanSetsAndReps(
     return { planSets: ex.setsDeload, reps: ex.repsDeload };
   }
   return { planSets: ex.setsBuild, reps: ex.repsBuild };
+}
+
+function getGoalWeightForExercise(
+  exerciseId: string,
+  assumptions: GlobalAssumptions
+): number | null {
+  if (exerciseId === 'bench-press') return assumptions.benchGoalLb;
+  if (exerciseId === 'back-squat') return assumptions.squatGoalLb;
+  if (exerciseId === 'deadlift') return assumptions.deadliftGoalLb;
+  return null;
 }
 
 function meanOfNonNull(values: Array<number | null>): number | null {
@@ -233,14 +254,15 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     };
   });
 
-  // 2. Exercise Plan (348 rows) & Set Log (1,164 rows)
+  // 2. Exercise Plan (377 rows: W0–W12) & Set Log (1,261 rows)
   const exercisePlans: ComputedExercisePlan[] = [];
   const setLogs: ComputedSetLog[] = [];
   const nextBaseByWeekEx = new Map<string, number | null>();
   const epByWeekEx = new Map<string, ComputedExercisePlan>();
+  const maintenanceReachedByEx = new Set<string>();
   let globalSetCounter = 0;
 
-  for (let week = 1; week <= 12; week++) {
+  for (const week of WEEKS_ORDER) {
     const phase = getWeekPhase(week);
     for (const ex of EXERCISE_TEMPLATES) {
       const config = state.exerciseConfigs[ex.id] ?? {
@@ -249,11 +271,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         incrementLb: ex.defaultIncrementLb,
         ratios: ex.defaultRatios,
       };
+      const resolvedVar = resolveExerciseVariation(ex, config);
       const loadMode = config.loadMode;
       const isBodyweight = loadMode === 'Bodyweight';
       const inc = config.incrementLb;
       const ratios =
         config.ratios.length >= 3 ? config.ratios : ex.defaultRatios;
+      const goalWeightLb = getGoalWeightForExercise(ex.id, assumptions);
 
       const { planSets, reps } = getPlanSetsAndReps(ex, phase);
       const dt = addUtcDays(assumptions.week1Monday, (week - 1) * 7 + ex.dayOffset);
@@ -261,11 +285,11 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const shortDate = formatShortDate(dt);
       const epKey = exercisePlanKey(week, ex.id);
 
-      // Base top lb (W5 skips W4, W9 skips W8)
+      // Base top lb (W0 & W1 start from calibrated W1 load; W5 skips W4, W9 skips W8)
       let baseTopLb: number | null = null;
       if (isBodyweight) {
         baseTopLb = null;
-      } else if (week === 1) {
+      } else if (week === 0 || week === 1) {
         baseTopLb =
           config.topLoadLb !== null && Number.isFinite(config.topLoadLb)
             ? config.topLoadLb
@@ -277,10 +301,15 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         baseTopLb = prev !== undefined ? prev : null;
       }
 
-      // Plan top lb (Deload / Reassess applies deloadLoadFactor rounded to increment)
+      // Plan top lb (Warm-up uses warmupLoadFactor; Deload / Reassess uses deloadLoadFactor)
       let planTopLb: number | null = null;
       if (!isBodyweight && baseTopLb !== null) {
-        if ((phase === 'Deload' || phase === 'Reassess') && inc && inc > 0) {
+        if (phase === 'Warm-up' && inc && inc > 0) {
+          planTopLb = roundToIncrement(
+            baseTopLb * assumptions.warmupLoadFactor,
+            inc
+          );
+        } else if ((phase === 'Deload' || phase === 'Reassess') && inc && inc > 0) {
           planTopLb = roundToIncrement(
             baseTopLb * assumptions.deloadLoadFactor,
             inc
@@ -296,14 +325,18 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       let completedSets = 0;
       let volumeSum = 0;
 
-      // Denominator matches Excel: ratio at planSets (1-indexed)
-      const denomRatio = ratios[planSets - 1] ?? 1;
+      // Denominator matches Excel: ratio at planSets (1-indexed); Warm-up uses [0.85, 1.0]
+      const warmupRatios = [0.85, 1.0];
+      const denomRatio = phase === 'Warm-up' ? 1 : (ratios[planSets - 1] ?? 1);
 
       for (let s = 1; s <= numSlots; s++) {
         globalSetCounter++;
         const planActive = s <= planSets;
         const planReps = planActive ? (reps[s - 1] ?? null) : null;
-        const ratio = ratios[s - 1] ?? 1;
+        const ratio =
+          phase === 'Warm-up'
+            ? (warmupRatios[s - 1] ?? 1)
+            : (ratios[s - 1] ?? 1);
 
         let planLb: number | null = null;
         if (
@@ -366,7 +399,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           key: slKey,
           exercisePlanKey: epKey,
           exerciseId: ex.id,
-          exerciseName: ex.name,
+          exerciseName: resolvedVar.name,
           category: ex.category,
           week,
           day: ex.day,
@@ -408,7 +441,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           : null;
 
       let action: ProgressionAction = '';
-      if (phase === 'Deload' || phase === 'Reassess') {
+      if (phase === 'Warm-up') {
+        action = 'Warm-up';
+      } else if (phase === 'Deload' || phase === 'Reassess') {
         action = 'Deload';
       } else if (completedSets === 0) {
         action = '';
@@ -420,6 +455,16 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         (finalReps < ex.targetFinalReps || finalRpe >= 10)
       ) {
         action = isBodyweight ? 'Reduce reps' : 'Reduce';
+      } else if (
+        ex.tracksE1rm &&
+        goalWeightLb !== null &&
+        finalLb !== null &&
+        finalReps !== null &&
+        finalLb >= goalWeightLb &&
+        finalReps >= assumptions.strengthMaintenanceMinReps
+      ) {
+        action = 'Maintain';
+        maintenanceReachedByEx.add(ex.id);
       } else if (
         finalReps !== null &&
         finalRpe !== null &&
@@ -433,15 +478,25 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
       let nextBaseLb: number | null = null;
       if (!isBodyweight) {
-        if (action === 'Deload' || action === 'Log all sets' || action === '') {
+        if (
+          action === 'Warm-up' ||
+          action === 'Deload' ||
+          action === 'Log all sets' ||
+          action === ''
+        ) {
           nextBaseLb = baseTopLb;
+        } else if (action === 'Maintain' && goalWeightLb !== null) {
+          nextBaseLb = goalWeightLb;
         } else if (action === 'Reduce' && finalLb !== null && inc && inc > 0) {
           nextBaseLb = Math.max(
             inc,
             roundToIncrement(finalLb * (1 - assumptions.reduceLoadFraction), inc)
           );
         } else if (action === 'Increase' && finalLb !== null && inc && inc > 0) {
-          nextBaseLb = finalLb + inc;
+          nextBaseLb =
+            ex.tracksE1rm && goalWeightLb !== null
+              ? Math.min(goalWeightLb, finalLb + inc)
+              : finalLb + inc;
         } else if (action === 'Repeat' && finalLb !== null) {
           nextBaseLb = finalLb;
         } else {
@@ -450,6 +505,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       }
 
       nextBaseByWeekEx.set(epKey, nextBaseLb);
+
+      const inMaintenanceMode = Boolean(
+        goalWeightLb !== null &&
+          (action === 'Maintain' ||
+            maintenanceReachedByEx.has(ex.id) ||
+            (baseTopLb !== null && baseTopLb >= goalWeightLb))
+      );
 
       const computedEp: ComputedExercisePlan = {
         key: epKey,
@@ -460,7 +522,18 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         shortDate,
         phase,
         exerciseId: ex.id,
-        exerciseName: ex.name,
+        exerciseName: resolvedVar.name,
+        baseExerciseName: ex.name,
+        activeVariationId: resolvedVar.activeVariationId,
+        isSwapped: resolvedVar.isSwapped,
+        variationEquipment: resolvedVar.equipment,
+        variationCue: resolvedVar.cue,
+        goalWeightLb,
+        inMaintenanceMode,
+        maintenanceRepRangeLabel:
+          goalWeightLb !== null
+            ? `${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps @ ${goalWeightLb} lb`
+            : null,
         category: ex.category,
         loadMode,
         tracksE1rm: ex.tracksE1rm,
@@ -486,9 +559,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     }
   }
 
-  // 3. Garmin Daily (84 calendar days: offsets 0..83)
+  // 3. Garmin Daily (91 calendar days: offsets -7..83 covering W0–W12)
   const garminDays: ComputedGarminDay[] = [];
-  for (let i = 0; i < 84; i++) {
+  for (let i = -7; i < 84; i++) {
     const dt = addUtcDays(assumptions.week1Monday, i);
     const input = state.garminDaily[i];
     const rhr = input?.rhr ?? null;
@@ -499,17 +572,18 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     const fatigue = input?.fatigue ?? null;
     const notes = input?.notes ?? '';
 
-    const rhrWindow7 = [...garminDays.slice(Math.max(0, i - 6)).map((d) => d.rhr), rhr];
-    const rhrWindow28 = [...garminDays.slice(Math.max(0, i - 27)).map((d) => d.rhr), rhr];
-    const hrvWindow7 = [...garminDays.slice(Math.max(0, i - 6)).map((d) => d.hrv), hrv];
-    const hrvWindow28 = [...garminDays.slice(Math.max(0, i - 27)).map((d) => d.hrv), hrv];
-    const sleepWindow7 = [...garminDays.slice(Math.max(0, i - 6)).map((d) => d.sleepH), sleepH];
-    const sleepWindow28 = [...garminDays.slice(Math.max(0, i - 27)).map((d) => d.sleepH), sleepH];
-    const vo2Window7 = [...garminDays.slice(Math.max(0, i - 6)).map((d) => d.vo2), vo2];
+    const arrLen = garminDays.length;
+    const rhrWindow7 = [...garminDays.slice(Math.max(0, arrLen - 6)).map((d) => d.rhr), rhr];
+    const rhrWindow28 = [...garminDays.slice(Math.max(0, arrLen - 27)).map((d) => d.rhr), rhr];
+    const hrvWindow7 = [...garminDays.slice(Math.max(0, arrLen - 6)).map((d) => d.hrv), hrv];
+    const hrvWindow28 = [...garminDays.slice(Math.max(0, arrLen - 27)).map((d) => d.hrv), hrv];
+    const sleepWindow7 = [...garminDays.slice(Math.max(0, arrLen - 6)).map((d) => d.sleepH), sleepH];
+    const sleepWindow28 = [...garminDays.slice(Math.max(0, arrLen - 27)).map((d) => d.sleepH), sleepH];
+    const vo2Window7 = [...garminDays.slice(Math.max(0, arrLen - 6)).map((d) => d.vo2), vo2];
 
     garminDays.push({
       dayIndex: i,
-      week: Math.floor(i / 7) + 1,
+      week: i < 0 ? 0 : Math.floor(i / 7) + 1,
       dateIso: dt ? formatIsoUtc(dt) : '',
       dateLabel: formatDayMonthLabel(dt),
       rhr,
@@ -591,12 +665,12 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const treadmillByWeek = new Map<number, ComputedTreadmillTest>();
   for (const t of treadmillTests) treadmillByWeek.set(t.week, t);
 
-  // 5. Weekly Metrics (12 rows)
+  // 5. Weekly Metrics (13 rows: W0–W12)
   const weeklyMetrics: ComputedWeeklyMetric[] = [];
-  for (let week = 1; week <= 12; week++) {
+  for (const week of WEEKS_ORDER) {
     const wSessions = sessions.filter((s) => s.week === week);
     const wEps = exercisePlans.filter((ep) => ep.week === week);
-    const wGarmin = garminDays.slice((week - 1) * 7, week * 7);
+    const wGarmin = garminDays.filter((d) => d.week === week);
     const sundayGarmin = wGarmin[6];
 
     const sessionsDone = wSessions.filter((s) => s.status === 'Done').length;
@@ -705,13 +779,55 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const setsDoneTotal = weeklyMetrics.reduce((a, w) => a + w.loggedSets, 0);
   const setsPlannedTotal = weeklyMetrics.reduce((a, w) => a + w.plannedSets, 0);
 
+  const findBestWorkingSet = (
+    exerciseId: string,
+    minGoalLb?: number
+  ): { weightLb: number; reps: number; rpe: number | null } | null => {
+    let best: { weightLb: number; reps: number; rpe: number | null } | null = null;
+    for (const sl of setLogs) {
+      if (sl.exerciseId !== exerciseId || !sl.isLogged || sl.actualLb === null || sl.actualReps === null) {
+        continue;
+      }
+      if (minGoalLb !== undefined) {
+        if (
+          sl.actualLb < minGoalLb ||
+          sl.actualReps < assumptions.strengthMaintenanceMinReps ||
+          (sl.rpe !== null && sl.rpe >= 10)
+        ) {
+          continue;
+        }
+      }
+      if (
+        !best ||
+        sl.actualLb > best.weightLb ||
+        (sl.actualLb === best.weightLb && sl.actualReps > best.reps)
+      ) {
+        best = { weightLb: sl.actualLb, reps: sl.actualReps, rpe: sl.rpe };
+      }
+    }
+    return best;
+  };
+
+  const maintenanceRepRange = `${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps`;
+  const benchBestOverall = findBestWorkingSet('bench-press');
+  const benchBestAtGoal = findBestWorkingSet('bench-press', assumptions.benchGoalLb);
+  const squatBestOverall = findBestWorkingSet('back-squat');
+  const squatBestAtGoal = findBestWorkingSet('back-squat', assumptions.squatGoalLb);
+  const deadliftBestOverall = findBestWorkingSet('deadlift');
+  const deadliftBestAtGoal = findBestWorkingSet('deadlift', assumptions.deadliftGoalLb);
+
   const dashboard: ComputedDashboard = {
     strengthMilestones: [
       {
         id: 'bench',
         label: 'Bench press',
+        plateLabel: '2 plates',
+        maintenanceRepRange,
         reportedE1rm: benchReported,
         bestLoggedE1rm: benchBest,
+        bestWorkingSetOverall: benchBestOverall,
+        bestWorkingSetAtGoal: benchBestAtGoal,
+        isMaintaining: benchBestAtGoal !== null,
         goalLb: assumptions.benchGoalLb,
         pctOfGoal:
           benchBest !== null && assumptions.benchGoalLb > 0
@@ -723,8 +839,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       {
         id: 'squat',
         label: 'Squat',
+        plateLabel: '3 plates',
+        maintenanceRepRange,
         reportedE1rm: squatReported,
         bestLoggedE1rm: squatBest,
+        bestWorkingSetOverall: squatBestOverall,
+        bestWorkingSetAtGoal: squatBestAtGoal,
+        isMaintaining: squatBestAtGoal !== null,
         goalLb: assumptions.squatGoalLb,
         pctOfGoal:
           squatBest !== null && assumptions.squatGoalLb > 0
@@ -736,8 +857,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       {
         id: 'deadlift',
         label: 'Deadlift',
+        plateLabel: '3 plates',
+        maintenanceRepRange,
         reportedE1rm: deadliftReported,
         bestLoggedE1rm: deadliftBest,
+        bestWorkingSetOverall: deadliftBestOverall,
+        bestWorkingSetAtGoal: deadliftBestAtGoal,
+        isMaintaining: deadliftBestAtGoal !== null,
         goalLb: assumptions.deadliftGoalLb,
         pctOfGoal:
           deadliftBest !== null && assumptions.deadliftGoalLb > 0
@@ -818,6 +944,24 @@ export function buildIntervalProtocolForWeek(
 ): IntervalProtocol {
   const intervalLabel = `${hrZones.intervalLow}–${hrZones.intervalHigh} bpm`;
   const easyLabel = `${hrZones.aerobicLow}–${hrZones.aerobicHigh} bpm`;
+
+  if (week === 0) {
+    return {
+      id: 'w0-warmup',
+      title: 'Warm-up Primer (2 × 1 min)',
+      summary: '8m easy warm-up · 2×1m brisk pickups / 2m easy recovery · 7m cooldown',
+      weeksLabel: 'Week 0 (Warm-up)',
+      totalMinutes: 20,
+      steps: [
+        { label: 'Easy Warm-up', kind: 'warmup', durationSec: 8 * 60, targetHrLabel: easyLabel },
+        { label: 'Brisk Pickup 1/2', kind: 'hard', durationSec: 1 * 60, targetHrLabel: 'Moderate-hard (~85%)' },
+        { label: 'Easy Recovery 1/1', kind: 'recovery', durationSec: 2 * 60, targetHrLabel: easyLabel },
+        { label: 'Brisk Pickup 2/2', kind: 'hard', durationSec: 1 * 60, targetHrLabel: 'Moderate-hard (~85%)' },
+        { label: 'Easy Recovery', kind: 'recovery', durationSec: 1 * 60, targetHrLabel: easyLabel },
+        { label: 'Cooldown', kind: 'cooldown', durationSec: 7 * 60, targetHrLabel: 'Easy < 130 bpm' },
+      ],
+    };
+  }
 
   if (week === 4 || week === 8) {
     const steps: IntervalStep[] = [
@@ -1036,14 +1180,19 @@ export function detectTodayWeekAndDay(week1Monday: string): {
   if (!start) return { week: 1, day: 'Monday', dayIndex: 0 };
 
   const diffDays = Math.floor((todayUtc - start.getTime()) / 86_400_000);
-  const clampedDayIndex = Math.max(0, Math.min(83, diffDays));
+  const clampedDayIndex = Math.max(-7, Math.min(83, diffDays));
+  const days: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
+  if (diffDays < -7) {
+    return { week: 0, day: 'Monday', dayIndex: -7 };
+  }
   if (diffDays < 0) {
-    return { week: 1, day: 'Monday', dayIndex: 0 };
+    const dow0 = diffDays + 7; // 0..6
+    const day = dow0 <= 4 ? days[dow0] : 'Friday';
+    return { week: 0, day, dayIndex: diffDays };
   }
   const week = Math.min(12, Math.floor(diffDays / 7) + 1);
   const dow = diffDays % 7;
-  const days: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   const day = dow <= 4 ? days[dow] : 'Friday';
   return { week, day, dayIndex: clampedDayIndex };
 }

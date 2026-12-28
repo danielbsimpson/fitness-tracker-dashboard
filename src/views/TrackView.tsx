@@ -1,5 +1,6 @@
 import { Flame, HeartPulse, Play } from 'lucide-react';
 import { useState } from 'react';
+import { WEEKS_ORDER } from '../data/templateData';
 import { detectTodayWeekAndDay } from '../engine/calculations';
 import type {
   ComputedWorkbook,
@@ -34,7 +35,9 @@ export function TrackView({
   const [weekFilter, setWeekFilter] = useState<string>('all');
 
   const todayInfo = detectTodayWeekAndDay(week1Monday);
-  const todayGarmin = computed.garminDays[todayInfo.dayIndex];
+  const todayGarmin =
+    computed.garminDays.find((d) => d.dayIndex === todayInfo.dayIndex) ??
+    computed.garminDays[0];
 
   const filteredGarmin = computed.garminDays.filter((d) =>
     weekFilter === 'all' ? true : d.week === Number(weekFilter)
@@ -186,10 +189,10 @@ export function TrackView({
               onChange={(e) => setWeekFilter(e.target.value)}
               className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
             >
-              <option value="all">All 84 days (W1–W12)</option>
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => (
+              <option value="all">All {computed.garminDays.length} days (W0–W12)</option>
+              {WEEKS_ORDER.map((w) => (
                 <option key={w} value={String(w)}>
-                  Week {w}
+                  {w === 0 ? 'Week 0 (Warm-up)' : `Week ${w}`}
                 </option>
               ))}
             </select>

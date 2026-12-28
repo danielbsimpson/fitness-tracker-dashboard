@@ -2,6 +2,7 @@ import type { Phase, ProgressionAction } from '../engine/types';
 
 export function PhaseBadge({ phase }: { phase: Phase }) {
   const styles: Record<Phase, string> = {
+    'Warm-up': 'bg-teal-500/15 text-teal-300 border-teal-400/35',
     Introduce: 'bg-sky-500/15 text-sky-300 border-sky-400/30',
     Build: 'bg-lime-500/15 text-lime-300 border-lime-400/30',
     Deload: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
@@ -31,9 +32,17 @@ export function ActionBadge({
     );
   }
   const map: Record<Exclude<ProgressionAction, ''>, { cls: string; text: string }> = {
+    'Warm-up': {
+      cls: 'bg-teal-500/15 text-teal-300 border-teal-400/35',
+      text: 'Warm-up',
+    },
     Increase: {
       cls: 'bg-lime-500/15 text-lime-300 border-lime-400/35',
       text: incrementLb ? `+${incrementLb} lb` : 'Increase',
+    },
+    Maintain: {
+      cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40',
+      text: 'Maintain ✓',
     },
     'Build reps': {
       cls: 'bg-lime-500/15 text-lime-300 border-lime-400/35',

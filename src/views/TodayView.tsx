@@ -1,21 +1,23 @@
 import {
+  ArrowLeftRight,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Crosshair,
   Flame,
   HeartPulse,
   MapPin,
   Play,
+  ShieldCheck,
   Sparkles,
   Timer,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DAYS_ORDER,
   TREADMILL_TEST_WEEKS,
+  WEEKS_ORDER,
 } from '../data/templateData';
 import {
   getSuggestedRestSeconds,
@@ -50,6 +52,7 @@ interface TodayViewProps {
   onLaunchTreadmillTimer: () => void;
   onTriggerAutoRest: (seconds: number, label: string) => void;
   onQuickOpenRest: (seconds: number, label: string) => void;
+  onOpenSwapModal: (slotId: string) => void;
   autoStartRest: boolean;
 }
 
@@ -68,31 +71,90 @@ export function TodayView({
   onLaunchTreadmillTimer,
   onTriggerAutoRest,
   onQuickOpenRest,
+  onOpenSwapModal,
   autoStartRest,
 }: TodayViewProps) {
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
   const [showOptionalSets, setShowOptionalSets] = useState(false);
+  const [manualExpanded, setManualExpanded] = useState<Record<string, boolean>>({});
+  const [focusedEpKey, setFocusedEpKey] = useState<string | null>(null);
+  const [pendingCollapse, setPendingCollapse] = useState<Record<string, boolean>>({});
+  const [cardioManualOpen, setCardioManualOpen] = useState<boolean | null>(null);
+  const [cardioFocused, setCardioFocused] = useState(false);
+  const collapseTimersRef = useRef<Record<string, number>>({});
 
   const activeSession: ComputedSession =
     computed.sessions.find((s) => s.week === week && s.day === day) ??
     computed.sessions[0];
 
+  useEffect(() => {
+    setCardioManualOpen(null);
+    setCardioFocused(false);
+  }, [activeSession.key]);
+
+  useEffect(() => {
+    return () => {
+      for (const timerId of Object.values(collapseTimersRef.current)) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, []);
+
+  const scheduleAutoCollapse = (epKey: string) => {
+    if (collapseTimersRef.current[epKey]) {
+      window.clearTimeout(collapseTimersRef.current[epKey]);
+    }
+    setPendingCollapse((prev) => ({ ...prev, [epKey]: true }));
+    setManualExpanded((prev) => {
+      const next = { ...prev };
+      delete next[epKey];
+      return next;
+    });
+    collapseTimersRef.current[epKey] = window.setTimeout(() => {
+      setPendingCollapse((prev) => {
+        const next = { ...prev };
+        delete next[epKey];
+        return next;
+      });
+      delete collapseTimersRef.current[epKey];
+    }, 350);
+  };
+
   const dayExercises: ComputedExercisePlan[] = computed.exercisePlans.filter(
     (ep) => ep.week === week && ep.day === day
   );
 
+  const completedExercisesCount = dayExercises.filter(
+    (ep) => ep.planSets > 0 && ep.completedSets >= ep.planSets
+  ).length;
+  const allCompletedExpanded =
+    completedExercisesCount > 0 &&
+    dayExercises
+      .filter((ep) => ep.planSets > 0 && ep.completedSets >= ep.planSets)
+      .every((ep) => Boolean(manualExpanded[ep.key]));
+
   const totalSetsPlanned = dayExercises.reduce((acc, e) => acc + e.planSets, 0);
   const totalSetsDone = dayExercises.reduce((acc, e) => acc + e.completedSets, 0);
+  const isWarmupWeek = week === 0;
   const isIntervalDay = activeSession.hrZoneType === 'interval';
+  const isWarmupPrimerDay = week === 0 && day === 'Monday';
   const isTreadmillTestDay =
     day === 'Thursday' &&
     (TREADMILL_TEST_WEEKS as readonly number[]).includes(week);
+
+  const cardioComplete =
+    (activeSession.actualMin !== null && activeSession.actualMin > 0) ||
+    activeSession.status === 'Done';
+  const isCardioExpanded =
+    cardioFocused || (cardioManualOpen !== null ? cardioManualOpen : !cardioComplete);
 
   const hrZoneColor =
     activeSession.hrZoneType === 'interval'
       ? 'from-rose-500/25 via-amber-500/15 to-transparent border-rose-400/35 text-rose-200'
       : activeSession.hrZoneType === 'conversational'
-        ? 'from-cyan-500/25 via-sky-500/10 to-transparent border-cyan-400/35 text-cyan-200'
+        ? isWarmupWeek
+          ? 'from-teal-500/25 via-cyan-500/10 to-transparent border-teal-400/35 text-teal-200'
+          : 'from-cyan-500/25 via-sky-500/10 to-transparent border-cyan-400/35 text-cyan-200'
         : 'from-lime-500/20 via-emerald-500/10 to-transparent border-lime-400/30 text-lime-200';
 
   const handleStatusToggle = (next: SessionStatus) => {
@@ -102,14 +164,19 @@ export function TodayView({
   };
 
   const handleFillExercisePlanned = (ep: ComputedExercisePlan) => {
+    let anyLoggedNow = false;
     for (const sl of ep.sets) {
       if (!sl.planActive) continue;
       if (sl.isLogged) continue;
+      anyLoggedNow = true;
       onUpdateSet(sl.key, {
         actualLb: ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb),
         actualReps: sl.actualReps ?? sl.planReps,
-        rpe: sl.rpe ?? (ep.category === 'Main' ? 8 : 7),
+        rpe: sl.rpe ?? (ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7),
       });
+    }
+    if (anyLoggedNow && ep.planSets > 0) {
+      scheduleAutoCollapse(ep.key);
     }
   };
 
@@ -125,15 +192,41 @@ export function TodayView({
     const nextLb =
       ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb);
     const nextReps = sl.actualReps ?? sl.planReps;
-    const nextRpe = sl.rpe ?? (ep.category === 'Main' ? 8 : 7);
+    const nextRpe = sl.rpe ?? (ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7);
     onUpdateSet(sl.key, {
       actualLb: nextLb,
       actualReps: nextReps,
       rpe: nextRpe,
     });
+    const willBeComplete =
+      ep.completedSets + 1 >= ep.planSets &&
+      (ep.loadMode === 'Bodyweight' || nextLb !== null) &&
+      nextReps !== null;
+    if (willBeComplete) {
+      scheduleAutoCollapse(ep.key);
+    }
     if (autoStartRest) {
       const restSec = getSuggestedRestSeconds(ep.category);
       onTriggerAutoRest(restSec, `${ep.category} rest`);
+    }
+  };
+
+  const handleToggleExpandAllDone = () => {
+    const completedKeys = dayExercises
+      .filter((ep) => ep.planSets > 0 && ep.completedSets >= ep.planSets)
+      .map((ep) => ep.key);
+    if (allCompletedExpanded) {
+      setManualExpanded((prev) => {
+        const next = { ...prev };
+        for (const k of completedKeys) delete next[k];
+        return next;
+      });
+    } else {
+      setManualExpanded((prev) => {
+        const next = { ...prev };
+        for (const k of completedKeys) next[k] = true;
+        return next;
+      });
     }
   };
 
@@ -157,24 +250,35 @@ export function TodayView({
 
         {/* Week pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => {
+          {WEEKS_ORDER.map((w) => {
             const active = w === week;
+            const isWarmup = w === 0;
             const isDeload = w === 4 || w === 8 || w === 12;
-            const wDone = computed.weeklyMetrics[w - 1]?.sessionsDone ?? 0;
+            const wDone =
+              computed.weeklyMetrics.find((m) => m.week === w)?.sessionsDone ?? 0;
             return (
               <button
                 key={w}
                 type="button"
                 onClick={() => onSelectWeekDay(w, day)}
-                className={`relative shrink-0 min-w-[44px] h-11 px-2.5 rounded-xl text-xs font-tabular font-bold border transition-all cursor-pointer flex flex-col items-center justify-center ${
+                className={`relative shrink-0 min-w-[44px] h-11 px-2.5 rounded-xl text-xs font-tabular font-bold border transition-all cursor-pointer flex flex-col items-center justify-center leading-tight ${
                   active
-                    ? 'bg-cyan-400 text-slate-950 border-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.35)]'
-                    : isDeload
-                      ? 'bg-amber-500/10 text-amber-200 border-amber-400/25 hover:bg-amber-500/20'
-                      : 'bg-white/5 text-slate-300 border-white/8 hover:bg-white/10'
+                    ? isWarmup
+                      ? 'bg-teal-400 text-slate-950 border-teal-300 shadow-[0_0_18px_rgba(45,212,191,0.35)]'
+                      : 'bg-cyan-400 text-slate-950 border-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.35)]'
+                    : isWarmup
+                      ? 'bg-teal-500/15 text-teal-200 border-teal-400/35 hover:bg-teal-500/25'
+                      : isDeload
+                        ? 'bg-amber-500/10 text-amber-200 border-amber-400/25 hover:bg-amber-500/20'
+                        : 'bg-white/5 text-slate-300 border-white/8 hover:bg-white/10'
                 }`}
               >
                 <span>W{w}</span>
+                {isWarmup && (
+                  <span className="text-[8px] font-sans font-bold uppercase tracking-wider opacity-85">
+                    WU
+                  </span>
+                )}
                 {wDone > 0 && !active && (
                   <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-lime-400 text-slate-950 text-[9px] font-bold flex items-center justify-center">
                     {wDone}
@@ -284,165 +388,325 @@ export function TodayView({
         </div>
       </div>
 
-      {/* Cardio & Heart Rate Zone Card */}
-      <div className={`rounded-2xl p-4 sm:p-5 bg-gradient-to-br border ${hrZoneColor} bg-[#0D1320]`}>
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <HeartPulse className="w-4 h-4" />
-              <span className="text-[11px] font-bold uppercase tracking-wider">
-                Cardio Target · {activeSession.intensity}
-              </span>
+      {/* Warm-up Week Banner */}
+      {isWarmupWeek && (
+        <div className="rounded-2xl p-4 bg-gradient-to-r from-teal-500/15 via-cyan-500/10 to-transparent border border-teal-400/35 flex items-start gap-3">
+          <Sparkles className="w-5 h-5 text-teal-300 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="text-xs font-bold uppercase tracking-wider text-teal-200">
+              Week 0 · Warm-Up Week Primer
             </div>
-            <h3 className="font-display text-lg font-bold text-white">
-              {activeSession.plannedCardio}
-            </h3>
-            <p className="text-xs text-slate-300 font-tabular">
-              {activeSession.planMin} min planned · Target zone{' '}
-              <strong className="text-white">
-                {activeSession.hrLow}–{activeSession.hrHigh} bpm
-              </strong>
+            <p className="text-xs text-slate-200 leading-relaxed">
+              2 light sets at ~{Math.round((computed.exercisePlans[0]?.planTopLb && computed.exercisePlans[0]?.baseTopLb ? computed.exercisePlans[0].planTopLb / computed.exercisePlans[0].baseTopLb : 0.7) * 100)}% working load (target <strong>RPE 5–6</strong>). Groove technique, rehearse treadmill pace, and calibrate HR zones — <strong>does not alter Week 1 starting weights</strong>.
             </p>
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            {isIntervalDay && (
-              <button
-                type="button"
-                onClick={onLaunchIntervalTimer}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 text-white font-bold text-xs shadow-[0_0_20px_rgba(244,63,94,0.35)] hover:bg-rose-400 cursor-pointer min-h-[44px]"
-              >
-                <Play className="w-3.5 h-3.5" />
-                Launch Interval Timer
-              </button>
-            )}
-            {isTreadmillTestDay && (
-              <button
-                type="button"
-                onClick={onLaunchTreadmillTimer}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs shadow-[0_0_20px_rgba(251,191,36,0.3)] hover:bg-amber-300 cursor-pointer min-h-[44px]"
-              >
-                <Flame className="w-3.5 h-3.5" />
-                Launch Test Timer
-              </button>
-            )}
-          </div>
         </div>
+      )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <label className="space-y-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Actual min
-            </span>
-            <input
-              type="number"
-              inputMode="decimal"
-              placeholder={String(activeSession.planMin)}
-              value={activeSession.actualMin ?? ''}
-              onChange={(e) =>
-                onUpdateSession(activeSession.key, {
-                  actualMin: parseNullableNumber(e.target.value),
-                })
-              }
-              className="w-full h-11 px-3 rounded-xl bg-[#070B14]/90 border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Avg HR (bpm)
-            </span>
-            <input
-              type="number"
-              inputMode="numeric"
-              placeholder={`${activeSession.hrLow}–${activeSession.hrHigh}`}
-              value={activeSession.avgHr ?? ''}
-              onChange={(e) =>
-                onUpdateSession(activeSession.key, {
-                  avgHr: parseNullableNumber(e.target.value),
-                })
-              }
-              className="w-full h-11 px-3 rounded-xl bg-[#070B14]/90 border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Hard min
-            </span>
-            <input
-              type="number"
-              inputMode="decimal"
-              placeholder={isIntervalDay ? '8' : '—'}
-              value={activeSession.hardMin ?? ''}
-              onChange={(e) =>
-                onUpdateSession(activeSession.key, {
-                  hardMin: parseNullableNumber(e.target.value),
-                })
-              }
-              className="w-full h-11 px-3 rounded-xl bg-[#070B14]/90 border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Actual mode
-            </span>
+      {/* Cardio & Heart Rate Zone Card (Collapsible once logged) */}
+      <div
+        onFocusCapture={() => setCardioFocused(true)}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setCardioFocused(false);
+          }
+        }}
+        className={`rounded-2xl bg-gradient-to-br border ${
+          !isCardioExpanded
+            ? 'border-lime-400/35 from-lime-500/10 via-transparent to-transparent'
+            : hrZoneColor
+        } bg-[#0D1320] overflow-hidden transition-all`}
+      >
+        {!isCardioExpanded ? (
+          <button
+            type="button"
+            onClick={() => setCardioManualOpen(true)}
+            className="w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" />
+              <div className="min-w-0">
+                <div className="font-display font-bold text-sm text-white truncate">
+                  {activeSession.actualMode || activeSession.plannedCardio}
+                </div>
+                <div className="font-tabular text-[11px] text-slate-300 flex flex-wrap items-center gap-2">
+                  <span>{activeSession.actualMin ?? activeSession.planMin} min</span>
+                  {activeSession.avgHr !== null && <span>· Avg {activeSession.avgHr} bpm</span>}
+                  {activeSession.hardMin !== null && <span>· {activeSession.hardMin}m hard</span>}
+                  <span className="text-lime-300 font-semibold">· Cardio logged</span>
+                </div>
+              </div>
+            </div>
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
+        ) : (
+          <div className="p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <HeartPulse className="w-4 h-4" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider">
+                    Cardio Target · {activeSession.intensity}
+                  </span>
+                </div>
+                <h3 className="font-display text-lg font-bold text-white">
+                  {activeSession.plannedCardio}
+                </h3>
+                <p className="text-xs text-slate-300 font-tabular">
+                  {activeSession.planMin} min planned · Target zone{' '}
+                  <strong className="text-white">
+                    {activeSession.hrLow}–{activeSession.hrHigh} bpm
+                  </strong>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {(isIntervalDay || isWarmupPrimerDay) && (
+                  <button
+                    type="button"
+                    onClick={onLaunchIntervalTimer}
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs cursor-pointer min-h-[44px] ${
+                      isWarmupPrimerDay
+                        ? 'bg-teal-400 text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.3)] hover:bg-teal-300'
+                        : 'bg-rose-500 text-white shadow-[0_0_20px_rgba(244,63,94,0.35)] hover:bg-rose-400'
+                    }`}
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    {isWarmupPrimerDay ? 'Launch Warm-up Timer' : 'Launch Interval Timer'}
+                  </button>
+                )}
+                {isTreadmillTestDay && (
+                  <button
+                    type="button"
+                    onClick={onLaunchTreadmillTimer}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs shadow-[0_0_20px_rgba(251,191,36,0.3)] hover:bg-amber-300 cursor-pointer min-h-[44px]"
+                  >
+                    <Flame className="w-3.5 h-3.5" />
+                    Launch Test Timer
+                  </button>
+                )}
+                {cardioComplete && (
+                  <button
+                    type="button"
+                    onClick={() => setCardioManualOpen(false)}
+                    aria-label="Collapse cardio tile"
+                    title="Collapse cardio"
+                    className="p-2.5 rounded-xl bg-white/8 hover:bg-white/15 text-slate-300 border border-white/10 cursor-pointer"
+                  >
+                    <ChevronUp className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Actual min
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  placeholder={String(activeSession.planMin)}
+                  value={activeSession.actualMin ?? ''}
+                  onChange={(e) =>
+                    onUpdateSession(activeSession.key, {
+                      actualMin: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#070B14]/90 border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Avg HR (bpm)
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  placeholder={`${activeSession.hrLow}–${activeSession.hrHigh}`}
+                  value={activeSession.avgHr ?? ''}
+                  onChange={(e) =>
+                    onUpdateSession(activeSession.key, {
+                      avgHr: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#070B14]/90 border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Hard min
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  placeholder={isIntervalDay ? '8' : '—'}
+                  value={activeSession.hardMin ?? ''}
+                  onChange={(e) =>
+                    onUpdateSession(activeSession.key, {
+                      hardMin: parseNullableNumber(e.target.value),
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#070B14]/90 border border-white/10 font-tabular text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Actual mode
+                </span>
+                <input
+                  type="text"
+                  placeholder={activeSession.plannedCardio}
+                  value={activeSession.actualMode}
+                  onChange={(e) =>
+                    onUpdateSession(activeSession.key, {
+                      actualMode: e.target.value,
+                    })
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#070B14]/90 border border-white/10 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                />
+              </label>
+            </div>
+
             <input
               type="text"
-              placeholder={activeSession.plannedCardio}
-              value={activeSession.actualMode}
+              placeholder="Cardio or session notes..."
+              value={activeSession.notes}
               onChange={(e) =>
-                onUpdateSession(activeSession.key, {
-                  actualMode: e.target.value,
-                })
+                onUpdateSession(activeSession.key, { notes: e.target.value })
               }
-              className="w-full h-11 px-3 rounded-xl bg-[#070B14]/90 border border-white/10 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+              className="mt-2.5 w-full h-10 px-3 rounded-xl bg-[#070B14]/70 border border-white/10 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/60"
             />
-          </label>
-        </div>
-
-        <input
-          type="text"
-          placeholder="Cardio or session notes..."
-          value={activeSession.notes}
-          onChange={(e) =>
-            onUpdateSession(activeSession.key, { notes: e.target.value })
-          }
-          className="mt-2.5 w-full h-10 px-3 rounded-xl bg-[#070B14]/70 border border-white/10 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/60"
-        />
+          </div>
+        )}
       </div>
 
       {/* Strength Pyramid Header */}
-      <div className="flex items-center justify-between gap-2 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2">
           <h3 className="font-display text-base font-bold text-white">
             Strength Pyramid ({dayExercises.length} exercises)
           </h3>
+          {completedExercisesCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-tabular font-bold bg-lime-500/15 text-lime-300 border border-lime-400/30">
+              {completedExercisesCount}/{dayExercises.length} done
+            </span>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => setShowOptionalSets((v) => !v)}
-          className="text-xs font-medium text-slate-400 hover:text-cyan-300 cursor-pointer"
-        >
-          {showOptionalSets ? 'Hide optional sets' : 'Show optional sets'}
-        </button>
+        <div className="flex items-center gap-3">
+          {completedExercisesCount > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleExpandAllDone}
+              className="text-xs font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer"
+            >
+              {allCompletedExpanded ? 'Collapse done' : 'Expand all'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowOptionalSets((v) => !v)}
+            className="text-xs font-medium text-slate-400 hover:text-cyan-300 cursor-pointer"
+          >
+            {showOptionalSets ? 'Hide optional sets' : 'Show optional sets'}
+          </button>
+        </div>
       </div>
 
       {/* Exercise Cards */}
       <div className="space-y-3.5">
         {dayExercises.map((ep) => {
           const isBw = ep.loadMode === 'Bodyweight';
+          const isComplete = ep.planSets > 0 && ep.completedSets >= ep.planSets;
+          const isExpanded =
+            focusedEpKey === ep.key ||
+            Boolean(pendingCollapse[ep.key]) ||
+            (manualExpanded[ep.key] !== undefined
+              ? manualExpanded[ep.key]
+              : !isComplete);
           const visibleSets = showOptionalSets
             ? ep.sets
             : ep.sets.filter((s) => s.planActive);
           const noteOpen = Boolean(expandedNotes[ep.key]) || ep.notes.length > 0;
           const restSec = getSuggestedRestSeconds(ep.category);
 
+          if (!isExpanded) {
+            return (
+              <div
+                key={ep.key}
+                className="glass-card rounded-2xl border border-lime-400/30 bg-lime-500/[0.04] overflow-hidden transition-all"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setManualExpanded((prev) => ({ ...prev, [ep.key]: true }))
+                  }
+                  className="w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
+                        <span className="truncate">{ep.exerciseName}</span>
+                        {ep.isSwapped && (
+                          <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
+                            Swapped
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-tabular text-[11px] text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                        <span className="text-lime-300 font-semibold">
+                          {ep.completedSets}/{ep.planSets} sets
+                        </span>
+                        {ep.finalReps !== null && (
+                          <span>
+                            ·{' '}
+                            {isBw
+                              ? `BW × ${ep.finalReps}`
+                              : `${ep.finalLb !== null ? fmtNum(ep.finalLb, 1) : '—'} lb × ${ep.finalReps}`}
+                            {ep.finalRpe !== null ? ` @ RPE ${ep.finalRpe}` : ''}
+                          </span>
+                        )}
+                        {ep.tracksE1rm && ep.finalE1rmLb !== null ? (
+                          <span className="text-lime-200">· e1RM {fmtNum(ep.finalE1rmLb, 1)}</span>
+                        ) : (
+                          ep.volumeLbReps !== null &&
+                          ep.volumeLbReps > 0 && (
+                            <span className="text-slate-400">
+                              · Vol {Math.round(ep.volumeLbReps).toLocaleString()}
+                            </span>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <ActionBadge action={ep.action} incrementLb={ep.incrementLb} />
+                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                  </div>
+                </button>
+              </div>
+            );
+          }
+
           return (
             <div
               key={ep.key}
+              onFocusCapture={() => setFocusedEpKey(ep.key)}
+              onBlurCapture={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setFocusedEpKey((cur) => (cur === ep.key ? null : cur));
+                }
+              }}
               className={`glass-card rounded-2xl overflow-hidden border transition-all ${
                 ep.category === 'Main'
-                  ? 'border-cyan-400/25 shadow-[0_10px_28px_-14px_rgba(34,211,238,0.28)]'
-                  : 'border-white/8'
+                  ? ep.inMaintenanceMode
+                    ? 'border-emerald-400/35 shadow-[0_10px_28px_-14px_rgba(16,185,129,0.28)]'
+                    : 'border-cyan-400/25 shadow-[0_10px_28px_-14px_rgba(34,211,238,0.28)]'
+                  : isComplete
+                    ? 'border-lime-400/30'
+                    : 'border-white/8'
               }`}
             >
               {/* Card Header */}
@@ -463,8 +727,25 @@ export function TodayView({
                         {ep.loadMode}
                       </span>
                       <span className="font-tabular text-[10px] text-slate-400">
-                        Target final: {ep.targetFinalReps} reps
+                        Target final: {ep.phase === 'Warm-up' ? `${ep.sets[1]?.planReps ?? 8} reps @ RPE 5–6` : `${ep.targetFinalReps} reps`}
                       </span>
+                      {ep.isSwapped && (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
+                          Swapped · Default: {ep.baseExerciseName}
+                        </span>
+                      )}
+                      {ep.category === 'Main' && ep.goalWeightLb !== null && (
+                        ep.inMaintenanceMode ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+                            <ShieldCheck className="w-3 h-3" />
+                            Maintaining ✓ · {ep.maintenanceRepRangeLabel}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-200 border border-sky-400/25">
+                            Goal: {ep.maintenanceRepRangeLabel}
+                          </span>
+                        )
+                      )}
                     </div>
                     <h4 className="font-display font-bold text-white text-base leading-snug">
                       {ep.exerciseName}
@@ -472,7 +753,26 @@ export function TodayView({
                   </div>
 
                   <div className="flex flex-col items-end gap-1.5 shrink-0">
-                    <ActionBadge action={ep.action} incrementLb={ep.incrementLb} />
+                    <div className="flex items-center gap-1.5">
+                      <ActionBadge action={ep.action} incrementLb={ep.incrementLb} />
+                      {isComplete && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setManualExpanded((prev) => {
+                              const next = { ...prev };
+                              delete next[ep.key];
+                              return next;
+                            })
+                          }
+                          aria-label={`Collapse ${ep.exerciseName}`}
+                          title="Collapse completed exercise"
+                          className="p-1.5 rounded-lg bg-white/6 hover:bg-white/12 text-slate-300 border border-white/10 cursor-pointer"
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                     <span className="font-tabular text-xs font-semibold text-slate-300">
                       {ep.completedSets}/{ep.planSets} sets
                     </span>
@@ -511,6 +811,14 @@ export function TodayView({
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenSwapModal(ep.exerciseId)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-[11px] font-semibold border border-white/10 cursor-pointer"
+                    >
+                      <ArrowLeftRight className="w-3 h-3 text-cyan-300" />
+                      Swap
+                    </button>
                     <button
                       type="button"
                       onClick={() => onQuickOpenRest(restSec, `${ep.category} rest`)}
@@ -673,7 +981,6 @@ export function TodayView({
                   }
                   className="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
-                  <Clock className="w-3 h-3 hidden" />
                   {noteOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                   {ep.notes ? 'Exercise note' : 'Add exercise note'}
                 </button>

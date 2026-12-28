@@ -49,8 +49,8 @@ export function createSampleTrainingState(): TrainingState {
     }
   }
 
-  // Populate Weeks 1–4 sessions & sets iteratively so progression cascades cleanly
-  for (let week = 1; week <= 4; week++) {
+  // Populate Weeks 0–4 sessions & sets iteratively so progression cascades cleanly
+  for (let week = 0; week <= 4; week++) {
     const computed = computeWorkbook(state);
     const wSessions = SESSION_TEMPLATES.filter((s) => s.week === week);
     for (const s of wSessions) {
@@ -63,11 +63,16 @@ export function createSampleTrainingState(): TrainingState {
           s.hrZoneType === 'interval'
             ? 158
             : s.hrZoneType === 'conversational'
-              ? 141
+              ? week === 0 ? 132 : 141
               : 126,
         hardMin: s.hrZoneType === 'interval' ? (week === 4 ? 6 : 8) : null,
         status: 'Done',
-        notes: week === 4 ? 'Deload felt crisp & recovered.' : '',
+        notes:
+          week === 0
+            ? 'Warm-up week — crisp movement & easy breathing.'
+            : week === 4
+              ? 'Deload felt crisp & recovered.'
+              : '',
       };
     }
 
@@ -81,18 +86,21 @@ export function createSampleTrainingState(): TrainingState {
         const isFinal = sl.setNumber === ep.planSets;
         // Simulate steady progression: Week 1 & 2 push main lifts +1 rep @ RPE 8
         const pushExtraRep =
+          week >= 1 &&
           isFinal &&
           ex.tracksE1rm &&
           (week === 1 || week === 3 || (week === 2 && ex.id === 'back-squat'));
         const reps = (sl.planReps ?? ex.targetFinalReps) + (pushExtraRep ? 1 : 0);
         const rpe =
-          week === 4
-            ? 6
-            : isFinal
-              ? ex.tracksE1rm
-                ? 8
-                : 7.5
-              : 7;
+          week === 0
+            ? 5.5
+            : week === 4
+              ? 6
+              : isFinal
+                ? ex.tracksE1rm
+                  ? 8
+                  : 7.5
+                : 7;
         state.setLogs[setLogKey(week, ex.id, sl.setNumber)] = {
           actualLb: ex.loadMode === 'Bodyweight' ? null : sl.planLb,
           actualReps: reps,
@@ -103,7 +111,20 @@ export function createSampleTrainingState(): TrainingState {
     }
   }
 
-  // Populate 28 days of Garmin Daily metrics
+  // Populate Week 0 Garmin Daily (-7..-1) plus 28 days of Weeks 1–4
+  const w0Rhr = [68, 67, 68, 67, 66, 67, 67];
+  for (let i = -7; i < 0; i++) {
+    state.garminDaily[i] = {
+      rhr: w0Rhr[i + 7],
+      hrv: 44 + ((i + 7) % 3),
+      vo2: i === -7 ? 45.0 : null,
+      sleepH: Number((7.2 + ((i + 7) % 4) * 0.1).toFixed(1)),
+      bodyWtLb: Number((185.0 - (i + 7) * 0.05).toFixed(1)),
+      fatigue: 2,
+      notes: 'Warm-up week baseline',
+    };
+  }
+
   const rhrPattern = [
     67, 66, 67, 65, 66, 65, 66,
     65, 65, 64, 65, 64, 63, 64,

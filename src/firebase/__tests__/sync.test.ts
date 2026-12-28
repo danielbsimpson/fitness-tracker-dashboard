@@ -114,4 +114,56 @@ describe('Firebase sync serialization helpers', () => {
     expect(restored!.sessionLogs['w1-Monday'].actualMin).toBe(30);
     expect('plannedCardio' in parsed.state.sessionLogs['w1-Monday']).toBe(false);
   });
+
+  it('migrates legacy v1 state and stays strictly within firestore.rules map-size bounds', () => {
+    const legacy = {
+      version: 1,
+      assumptions: {
+        week1Monday: '2027-01-04',
+        age: 37,
+        baselineRhr: 67,
+        benchGoalLb: 225,
+      },
+      exerciseConfigs: {
+        'bench-press': {
+          loadMode: 'Total',
+          topLoadLb: 195,
+          incrementLb: 5,
+          ratios: [0.784, 0.838, 0.919, 1],
+        },
+      },
+      sessionLogs: {},
+      setLogs: {},
+      exerciseNotes: {},
+      garminDaily: {},
+      treadmillTests: {},
+    };
+
+    const migrated = validateAndNormalizeState(legacy);
+    expect(migrated).not.toBeNull();
+    expect(migrated!.assumptions.activeMacroPhase).toBe(1);
+    expect(migrated!.assumptions.warmupLoadFactor).toBe(0.7);
+    expect(migrated!.assumptions.strengthMaintenanceMinReps).toBe(5);
+    expect(migrated!.assumptions.strengthMaintenanceMaxReps).toBe(8);
+    expect(migrated!.exerciseConfigs['bench-press'].topLoadLb).toBe(195);
+
+    const payload = serializeWorkbookPayload(migrated!);
+    expect(Object.keys(payload.state).sort()).toEqual([
+      'assumptions',
+      'exerciseConfigs',
+      'exerciseNotes',
+      'garminDaily',
+      'sessionLogs',
+      'setLogs',
+      'treadmillTests',
+      'version',
+    ]);
+    expect(Object.keys(payload.state.assumptions).length).toBeLessThanOrEqual(40);
+    expect(Object.keys(payload.state.exerciseConfigs).length).toBeLessThanOrEqual(50);
+    expect(Object.keys(payload.state.sessionLogs).length).toBeLessThanOrEqual(100);
+    expect(Object.keys(payload.state.setLogs).length).toBeLessThanOrEqual(1500);
+    expect(Object.keys(payload.state.exerciseNotes).length).toBeLessThanOrEqual(400);
+    expect(Object.keys(payload.state.garminDaily).length).toBeLessThanOrEqual(120);
+    expect(Object.keys(payload.state.treadmillTests).length).toBeLessThanOrEqual(20);
+  });
 });

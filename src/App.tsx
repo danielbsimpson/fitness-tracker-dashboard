@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
+import { ExerciseSwapModal } from './components/ExerciseSwapModal';
 import { GymTimerDrawer } from './components/GymTimerDrawer';
 import { NavShell, type NavTab } from './components/NavShell';
+import { VARIATION_PRESETS, getVariationsForSlot } from './data/exerciseVariations';
 import { createSampleTrainingState } from './data/sampleData';
-import { createDefaultTrainingState, getWeekPhase } from './data/templateData';
+import {
+  EXERCISE_TEMPLATES,
+  createDefaultTrainingState,
+  getWeekPhase,
+} from './data/templateData';
 import {
   buildIntervalProtocolForWeek,
   buildTreadmillTestProtocol,
@@ -65,6 +71,7 @@ export default function App() {
   const [timerOpen, setTimerOpen] = useState(false);
   const [timerMode, setTimerMode] = useState<'rest' | 'interval'>('rest');
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [swapModalSlotId, setSwapModalSlotId] = useState<string | null>(null);
   const [showSignInHint, setShowSignInHint] = useState(() => {
     try {
       return localStorage.getItem('hybrid_training_hide_signin_hint') !== '1';
@@ -167,6 +174,49 @@ export default function App() {
     },
     []
   );
+
+  const handleApplyPreset = useCallback((presetId: string) => {
+    const preset = VARIATION_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    setState((prev) => {
+      const nextConfigs = { ...prev.exerciseConfigs };
+      for (const slot of EXERCISE_TEMPLATES) {
+        const cur = nextConfigs[slot.id];
+        if (!cur) continue;
+        const targetVarId = preset.mapping[slot.id];
+        if (!targetVarId) {
+          // Reset slot back to canonical default
+          const modeChanged = cur.loadMode !== slot.loadMode;
+          nextConfigs[slot.id] = {
+            ...cur,
+            selectedVariationId: undefined,
+            customVariationName: undefined,
+            loadMode: slot.loadMode,
+            incrementLb: slot.defaultIncrementLb,
+            ...(modeChanged ? { topLoadLb: slot.defaultTopLoadLb } : {}),
+          };
+          continue;
+        }
+        const variation = getVariationsForSlot(slot.id).find((v) => v.id === targetVarId);
+        if (!variation) continue;
+        const modeChanged = cur.loadMode !== variation.loadMode;
+        nextConfigs[slot.id] = {
+          ...cur,
+          selectedVariationId: variation.id,
+          customVariationName: undefined,
+          loadMode: variation.loadMode,
+          incrementLb: variation.incrementLb,
+          ...(variation.loadMode === 'Bodyweight' || modeChanged
+            ? { topLoadLb: null }
+            : {}),
+        };
+      }
+      return {
+        ...prev,
+        exerciseConfigs: nextConfigs,
+      };
+    });
+  }, []);
 
   const handleUpdateSession = useCallback(
     (key: string, patch: Partial<SessionLogInput>) => {
@@ -369,6 +419,7 @@ export default function App() {
     <NavShell
       activeTab={activeTab}
       onTabChange={handleTabChange}
+      activeMacroPhase={state.assumptions.activeMacroPhase}
       activeWeek={selectedWeek}
       activePhase={getWeekPhase(selectedWeek)}
       isDemoMode={isDemoMode}
@@ -400,6 +451,7 @@ export default function App() {
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
           onTriggerAutoRest={handleTriggerAutoRest}
           onQuickOpenRest={handleQuickOpenRest}
+          onOpenSwapModal={(slotId) => setSwapModalSlotId(slotId)}
           autoStartRest={prefs.autoStartRestTimer}
         />
       )}
@@ -407,6 +459,8 @@ export default function App() {
       {activeTab === 'dashboard' && (
         <DashboardView
           computed={computed}
+          assumptions={state.assumptions}
+          onUpdateAssumptions={handleUpdateAssumptions}
           isDemoMode={isDemoMode}
           onEnableDemo={handleEnableDemo}
         />
@@ -439,6 +493,8 @@ export default function App() {
           isDemoMode={isDemoMode}
           onUpdateAssumptions={handleUpdateAssumptions}
           onUpdateExerciseConfig={handleUpdateExerciseConfig}
+          onApplyPreset={handleApplyPreset}
+          onOpenSwapModal={(slotId) => setSwapModalSlotId(slotId)}
           onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
           onExportJson={() => exportStateAsJson(state)}
           onImportJson={handleImportJson}
@@ -451,6 +507,13 @@ export default function App() {
           onOpenAuth={() => setAuthModalOpen(true)}
         />
       )}
+
+      <ExerciseSwapModal
+        slotId={swapModalSlotId}
+        config={swapModalSlotId ? (state.exerciseConfigs[swapModalSlotId] ?? null) : null}
+        onClose={() => setSwapModalSlotId(null)}
+        onApply={handleUpdateExerciseConfig}
+      />
 
       <AuthModal
         open={authModalOpen}

@@ -11,13 +11,29 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, Flame, HeartPulse, Sparkles, TrendingUp, Trophy } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  Flame,
+  HeartPulse,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  Trophy,
+} from 'lucide-react';
+import { useState } from 'react';
 import { ProgressRing } from '../components/ProgressRing';
-import { fmtNum } from '../components/ui';
-import type { ComputedWorkbook } from '../engine/types';
+import { RoadmapPanel } from '../components/RoadmapPanel';
+import { SegmentedTabs, fmtNum } from '../components/ui';
+import { MACRO_PHASES } from '../data/longTermRoadmap';
+import type { ComputedWorkbook, GlobalAssumptions } from '../engine/types';
+
+type DashboardSubTab = 'telemetry' | 'roadmap';
 
 interface DashboardViewProps {
   computed: ComputedWorkbook;
+  assumptions: GlobalAssumptions;
+  onUpdateAssumptions: (patch: Partial<GlobalAssumptions>) => void;
   isDemoMode: boolean;
   onEnableDemo: () => void;
 }
@@ -41,9 +57,12 @@ function EmptyChartNote({ text }: { text: string }) {
 
 export function DashboardView({
   computed,
+  assumptions,
+  onUpdateAssumptions,
   isDemoMode,
   onEnableDemo,
 }: DashboardViewProps) {
+  const [subTab, setSubTab] = useState<DashboardSubTab>('telemetry');
   const { dashboard, weeklyMetrics } = computed;
   const { adherence, strengthMilestones, recoveryMilestones } = dashboard;
 
@@ -96,24 +115,89 @@ export function DashboardView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300/80">
-            12-Week Hybrid Telemetry
+            {subTab === 'telemetry'
+              ? `Phase ${assumptions.activeMacroPhase} · W0–W12 Hybrid Telemetry`
+              : '48-Week Cardiovascular & Strength Journey'}
           </p>
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight mt-0.5">
-            Performance Dashboard
+            {subTab === 'telemetry' ? 'Performance Dashboard' : '4-Phase Long-Term Roadmap'}
           </h2>
         </div>
 
-        {!hasAnyData && !isDemoMode && (
-          <button
-            type="button"
-            onClick={onEnableDemo}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/35 text-xs font-semibold cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4" />
-            Preview with Sample Data
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedTabs
+            value={subTab}
+            onChange={setSubTab}
+            options={[
+              { id: 'telemetry', label: 'Phase 1 Telemetry' },
+              { id: 'roadmap', label: '4-Phase Roadmap' },
+            ]}
+          />
+          {subTab === 'telemetry' && !hasAnyData && !isDemoMode && (
+            <button
+              type="button"
+              onClick={onEnableDemo}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/35 text-xs font-semibold cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              Sample Data
+            </button>
+          )}
+        </div>
       </div>
+
+      {subTab === 'roadmap' ? (
+        <RoadmapPanel
+          computed={computed}
+          assumptions={assumptions}
+          onUpdateAssumptions={onUpdateAssumptions}
+        />
+      ) : (
+        <>
+          {/* Compact 4-Phase Long-Term Journey Strip */}
+          <section className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-400/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-2 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+                  4-Phase Long-Term Journey
+                </span>
+                <span className="text-[11px] font-tabular text-slate-400">
+                  RHR Goal: {assumptions.baselineRhr} → {assumptions.longTermRhrTarget} bpm
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {MACRO_PHASES.map((p) => {
+                  const active = assumptions.activeMacroPhase === p.phaseNumber;
+                  return (
+                    <div
+                      key={p.phaseNumber}
+                      className={`px-3 py-2 rounded-xl border text-left ${
+                        active
+                          ? 'bg-cyan-500/15 border-cyan-400/40 text-white'
+                          : 'bg-white/[0.025] border-white/8 text-slate-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
+                        <span>P{p.phaseNumber}</span>
+                        <span className="font-tabular opacity-80">{p.weeksRange.replace('Weeks ', 'W')}</span>
+                      </div>
+                      <div className="font-tabular text-[11px] mt-0.5 truncate">
+                        RHR {p.phaseNumber === 4 ? `≤${p.rhrTargetBpm}` : `→${p.rhrTargetBpm}`} · {p.vo2DeltaLabel.split(' ')[0]}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubTab('roadmap')}
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-cyan-400/15 hover:bg-cyan-400/25 text-cyan-200 border border-cyan-400/35 text-xs font-bold cursor-pointer"
+            >
+              Open Roadmap
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </section>
 
       {/* Plan Adherence Hero Strip */}
       <section className="glass-card rounded-2xl p-5 sm:p-6">
@@ -166,11 +250,21 @@ export function DashboardView({
                   : { bar: 'from-indigo-400 to-violet-400', text: 'text-indigo-300', ring: 'border-indigo-400/20' };
             const pct = m.pctOfGoal !== null ? Math.min(1.15, m.pctOfGoal) : 0;
             return (
-              <div key={m.id} className={`glass-card rounded-2xl p-4 sm:p-5 border ${accent.ring}`}>
+              <div
+                key={m.id}
+                className={`glass-card rounded-2xl p-4 sm:p-5 border ${
+                  m.isMaintaining ? 'border-emerald-400/40' : accent.ring
+                }`}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      {m.label}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        {m.label}
+                      </span>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/6 text-slate-300">
+                        {m.plateLabel}
+                      </span>
                     </div>
                     <div className="font-tabular text-2xl font-bold text-white mt-1">
                       {m.bestLoggedE1rm !== null
@@ -192,20 +286,40 @@ export function DashboardView({
                     </div>
                   </div>
                 </div>
-                <div className="mt-4 h-2 rounded-full bg-white/8 overflow-hidden">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {m.isMaintaining ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+                      <ShieldCheck className="w-3 h-3" />
+                      Maintaining ✓ ({m.maintenanceRepRange})
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 text-slate-300 border border-white/10">
+                      Maintain at {m.goalLb} lb × {m.maintenanceRepRange}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-3 h-2 rounded-full bg-white/8 overflow-hidden">
                   <div
-                    className={`h-full rounded-full bg-gradient-to-r ${accent.bar} transition-all duration-700`}
+                    className={`h-full rounded-full bg-gradient-to-r ${
+                      m.isMaintaining ? 'from-emerald-400 to-lime-400' : accent.bar
+                    } transition-all duration-700`}
                     style={{ width: `${Math.min(100, pct * 100)}%` }}
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 mt-2">
-                  <span>Baseline: {fmtNum(m.reportedE1rm, 1)} lb</span>
                   <span>
-                    {m.bestLoggedE1rm !== null
-                      ? m.bestLoggedE1rm >= m.goalLb
-                        ? 'Goal reached!'
-                        : `${fmtNum(m.goalLb - m.bestLoggedE1rm, 1)} lb to go`
-                      : 'Log final set to track'}
+                    {m.bestWorkingSetOverall
+                      ? `Best set: ${m.bestWorkingSetOverall.weightLb}×${m.bestWorkingSetOverall.reps}`
+                      : `Baseline: ${fmtNum(m.reportedE1rm, 1)} lb`}
+                  </span>
+                  <span>
+                    {m.isMaintaining
+                      ? 'Goal standard locked'
+                      : m.bestLoggedE1rm !== null
+                        ? m.bestLoggedE1rm >= m.goalLb
+                          ? 'Hit goal × 5–8 to maintain'
+                          : `${fmtNum(m.goalLb - m.bestLoggedE1rm, 1)} lb to go`
+                        : 'Log final set to track'}
                   </span>
                 </div>
               </div>
@@ -406,6 +520,8 @@ export function DashboardView({
       <p className="text-[11px] text-slate-500 text-center pt-1">
         Actual charts populate as training is logged. e1RM is an estimate, not a tested maximum.
       </p>
+        </>
+      )}
     </div>
   );
 }

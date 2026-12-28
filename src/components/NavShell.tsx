@@ -29,6 +29,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Dumbbell }> = [
 interface NavShellProps {
   activeTab: NavTab;
   onTabChange: (tab: NavTab) => void;
+  activeMacroPhase: number;
   activeWeek: number;
   activePhase: string;
   isDemoMode: boolean;
@@ -48,6 +49,7 @@ interface NavShellProps {
 export function NavShell({
   activeTab,
   onTabChange,
+  activeMacroPhase,
   activeWeek,
   activePhase,
   isDemoMode,
@@ -127,7 +129,7 @@ export function NavShell({
                 HYBRID 12
               </h1>
               <p className="text-[11px] font-medium text-cyan-300/80 mt-1 tracking-wider uppercase">
-                W{activeWeek} · {activePhase}
+                P{activeMacroPhase} · W{activeWeek} · {activePhase}
               </p>
             </div>
           </div>
@@ -264,7 +266,7 @@ export function NavShell({
                 HYBRID 12
               </div>
               <div className="text-[10px] font-semibold text-cyan-300/85 tracking-wider uppercase truncate">
-                W{activeWeek} · {activePhase}
+                P{activeMacroPhase} · W{activeWeek} · {activePhase}
               </div>
             </div>
           </div>
