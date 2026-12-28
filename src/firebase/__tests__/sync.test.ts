@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { createDefaultTrainingState } from '../../data/templateData';
+import { validateAndNormalizeState } from '../../engine/storage';
+import {
+  hasUserLoggedData,
+  serializeWorkbookPayload,
+  stripUndefinedDeep,
+  summarizeTrainingState,
+} from '../sync';
+
+describe('Firebase sync serialization helpers', () => {
+  it('strips undefined values and converts NaN/Infinity to null recursively', () => {
+    const dirty = {
+      a: 1,
+      b: undefined,
+      c: Number.NaN,
+      d: Number.POSITIVE_INFINITY,
+      nested: {
+        ok: 'hi',
+        drop: undefined,
+        arr: [1, undefined, Number.NaN, { x: 2, y: undefined }],
+      },
+    };
+    const cleaned = stripUndefinedDeep(dirty);
+    expect(cleaned).toEqual({
+      a: 1,
+      c: null,
+      d: null,
+      nested: {
+        ok: 'hi',
+        arr: [1, null, null, { x: 2 }],
+      },
+    });
+    expect('b' in cleaned).toBe(false);
+    expect('drop' in (cleaned.nested as Record<string, unknown>)).toBe(false);
+  });
+
+  it('detects blank vs populated TrainingState accurately', () => {
+    const blank = createDefaultTrainingState();
+    expect(hasUserLoggedData(blank)).toBe(false);
+    expect(summarizeTrainingState(blank)).toEqual({
+      sets: 0,
+      sessions: 0,
+      garminDays: 0,
+      treadmillTests: 0,
+    });
+
+    const withSet = createDefaultTrainingState();
+    withSet.setLogs['w1-bench-press-s1'] = {
+      actualLb: 145,
+      actualReps: 8,
+      rpe: 7,
+      notes: '',
+    };
+    expect(hasUserLoggedData(withSet)).toBe(true);
+    expect(summarizeTrainingState(withSet).sets).toBe(1);
+
+    const withAssumption = createDefaultTrainingState();
+    withAssumption.assumptions.benchGoalLb = 245;
+    expect(hasUserLoggedData(withAssumption)).toBe(true);
+  });
+
+  it('round-trips TrainingState with numeric garminDaily & treadmillTests keys cleanly', () => {
+    const state = createDefaultTrainingState();
+    state.sessionLogs['w1-Monday'] = {
+      plannedCardio: undefined,
+      planMin: undefined,
+      actualMin: 30,
+      actualMode: 'Elliptical',
+      avgHr: 158,
+      hardMin: 8,
+      status: 'Done',
+      notes: 'Solid start',
+    };
+    state.garminDaily[0] = {
+      rhr: 65,
+      hrv: 52,
+      vo2: 46.1,
+      sleepH: 7.4,
+      bodyWtLb: 184,
+      fatigue: 2,
+      notes: '',
+    };
+    state.treadmillTests[1] = {
+      actualDate: '2027-01-07',
+      final5mHr: 146,
+      rpe: 5,
+      actualSpeed: 3.2,
+      actualIncline: 5,
+      actualMin: 20,
+      notes: '',
+    };
+
+    const payload = serializeWorkbookPayload(state, 1798494000000);
+    expect(payload.version).toBe(1);
+    expect(payload.updatedAt).toBe(1798494000000);
+    expect(Object.keys(payload.state).sort()).toEqual([
+      'assumptions',
+      'exerciseConfigs',
+      'exerciseNotes',
+      'garminDaily',
+      'sessionLogs',
+      'setLogs',
+      'treadmillTests',
+      'version',
+    ]);
+    // Ensure zero undefined values remain after JSON round-trip (Firestore parity)
+    const rawJson = JSON.stringify(payload);
+    const parsed = JSON.parse(rawJson);
+    const restored = validateAndNormalizeState(parsed.state);
+    expect(restored).not.toBeNull();
+    expect(restored!.garminDaily[0].rhr).toBe(65);
+    expect(restored!.treadmillTests[1].final5mHr).toBe(146);
+    expect(restored!.sessionLogs['w1-Monday'].actualMin).toBe(30);
+    expect('plannedCardio' in parsed.state.sessionLogs['w1-Monday']).toBe(false);
+  });
+});

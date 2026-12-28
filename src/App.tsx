@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthModal } from './components/AuthModal';
 import { GymTimerDrawer } from './components/GymTimerDrawer';
 import { NavShell, type NavTab } from './components/NavShell';
 import { createSampleTrainingState } from './data/sampleData';
@@ -32,6 +33,7 @@ import type {
   TrainingState,
   TreadmillTestInput,
 } from './engine/types';
+import { useCloudSync } from './hooks/useCloudSync';
 import { formatMmSs, useTimers } from './hooks/useTimers';
 import { DashboardView } from './views/DashboardView';
 import { MoreView } from './views/MoreView';
@@ -62,8 +64,43 @@ export default function App() {
 
   const [timerOpen, setTimerOpen] = useState(false);
   const [timerMode, setTimerMode] = useState<'rest' | 'interval'>('rest');
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [showSignInHint, setShowSignInHint] = useState(() => {
+    try {
+      return localStorage.getItem('hybrid_training_hide_signin_hint') !== '1';
+    } catch {
+      return true;
+    }
+  });
 
   const timers = useTimers(prefs.timerSoundEnabled);
+
+  const handleApplyRemoteState = useCallback((next: TrainingState) => {
+    setState(next);
+    saveTrainingState(next);
+  }, []);
+
+  const cloudSync = useCloudSync({
+    state,
+    isDemoMode,
+    onApplyRemoteState: handleApplyRemoteState,
+  });
+
+  // Automatically open conflict resolution modal if both local & cloud have data
+  useEffect(() => {
+    if (cloudSync.pendingConflict) {
+      setAuthModalOpen(true);
+    }
+  }, [cloudSync.pendingConflict]);
+
+  const handleDismissSignInHint = useCallback(() => {
+    setShowSignInHint(false);
+    try {
+      localStorage.setItem('hybrid_training_hide_signin_hint', '1');
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Sync URL hash for zero-404 GitHub Pages navigation
   useEffect(() => {
@@ -340,6 +377,11 @@ export default function App() {
       onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
       timerBadgeText={timerBadgeText}
       timerActive={timerActive}
+      syncStatus={cloudSync.syncStatus}
+      userEmail={cloudSync.user?.email ?? null}
+      onOpenAuth={() => setAuthModalOpen(true)}
+      showSignInHint={showSignInHint}
+      onDismissSignInHint={handleDismissSignInHint}
     >
       {activeTab === 'today' && (
         <TodayView
@@ -403,8 +445,33 @@ export default function App() {
           onEnableDemo={handleEnableDemo}
           onExitDemo={handleExitDemo}
           onResetAll={handleResetAll}
+          syncStatus={cloudSync.syncStatus}
+          userEmail={cloudSync.user?.email ?? null}
+          lastSyncedAt={cloudSync.lastSyncedAt}
+          onOpenAuth={() => setAuthModalOpen(true)}
         />
       )}
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        isConfigured={cloudSync.isConfigured}
+        user={cloudSync.user}
+        authError={cloudSync.authError}
+        onClearError={cloudSync.clearAuthError}
+        syncStatus={cloudSync.syncStatus}
+        lastSyncedAt={cloudSync.lastSyncedAt}
+        syncError={cloudSync.syncError}
+        pendingConflict={cloudSync.pendingConflict}
+        isDemoMode={isDemoMode}
+        onSignInGoogle={cloudSync.signInWithGoogle}
+        onSignInEmail={cloudSync.signInWithEmail}
+        onSignUpEmail={cloudSync.signUpWithEmail}
+        onSignOut={cloudSync.signOutUser}
+        onSyncNow={cloudSync.forceSyncNow}
+        onUseCloud={cloudSync.resolveConflictUseCloud}
+        onUseLocal={cloudSync.resolveConflictUseLocal}
+      />
 
       <GymTimerDrawer
         open={timerOpen}

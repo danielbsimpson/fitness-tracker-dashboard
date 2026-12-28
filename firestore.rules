@@ -1,0 +1,127 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structure:
+//
+// Collection path: /users/{userId}/workbooks/{workbookId}
+// Allowed document ID: 'hybrid12' only
+// Access pattern: Authenticated owner only (get, create, update).
+//   list and delete are explicitly denied; resets overwrite the document
+//   with a clean blank `state` map via setDoc.
+//   No parent /users/{userId} document is required or accessible.
+//
+// Document fields (exact keys required; no extra fields permitted):
+//   - version: int (required, must equal 1) - document schema version
+//   - updatedAt: int (required, > 0) - client update timestamp (e.g., epoch ms)
+//   - state: map (required, exact keys below) - workbook payload
+//
+// Nested `state` map fields (exact keys required; no extra fields permitted):
+//   - version: int (required, must equal 1) - state schema version
+//   - assumptions: map (required, size <= 40) - training assumptions
+//   - exerciseConfigs: map (required, size <= 50) - exercise definitions/config
+//   - sessionLogs: map (required, size <= 100) - logged training sessions
+//   - setLogs: map (required, size <= 1500) - individual set logs
+//   - exerciseNotes: map (required, size <= 400) - per-exercise notes
+//   - garminDaily: map (required, size <= 120) - daily Garmin metrics
+//   - treadmillTests: map (required, size <= 20) - treadmill test entries
+//
+// Note: Individual entry schemas inside the seven `state.*` sub-maps are
+// currently bounded by entry count (and Firestore's 1 MiB document limit),
+// not deeply validated per key/value.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path scoped by userId.
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Restrict access strictly to the single supported workbook document ID.
+    function isHybridWorkbook(workbookId) {
+      return workbookId == 'hybrid12';
+    }
+
+    // Verify a value is a map containing all required keys and no extra keys.
+    function hasExactKeys(mapData, keys) {
+      return mapData is map &&
+        mapData.keys().hasAll(keys) &&
+        mapData.keys().hasOnly(keys);
+    }
+
+    // Verify a value is a map within the allowed maximum entry count.
+    function isBoundedMap(value, maxSize) {
+      return value is map && value.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators (used in both create and update)
+    // ===============================================================
+
+    // Validate the nested workbook `state` map structure and sub-map bounds.
+    function isValidWorkbookState(state) {
+      let requiredStateKeys = [
+        'version',
+        'assumptions',
+        'exerciseConfigs',
+        'sessionLogs',
+        'setLogs',
+        'exerciseNotes',
+        'garminDaily',
+        'treadmillTests'
+      ];
+      return hasExactKeys(state, requiredStateKeys) &&
+        state.version is int &&
+        state.version == 1 &&
+        isBoundedMap(state.assumptions, 40) &&
+        isBoundedMap(state.exerciseConfigs, 50) &&
+        isBoundedMap(state.sessionLogs, 100) &&
+        isBoundedMap(state.setLogs, 1500) &&
+        isBoundedMap(state.exerciseNotes, 400) &&
+        isBoundedMap(state.garminDaily, 120) &&
+        isBoundedMap(state.treadmillTests, 20);
+    }
+
+    // Validate the top-level /users/{userId}/workbooks/hybrid12 document.
+    function isValidWorkbook(data) {
+      let requiredKeys = ['version', 'updatedAt', 'state'];
+      return hasExactKeys(data, requiredKeys) &&
+        data.version is int &&
+        data.version == 1 &&
+        data.updatedAt is int &&
+        data.updatedAt > 0 &&
+        isValidWorkbookState(data.state);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId}/workbooks/{workbookId} {
+      allow get: if isOwner(userId) && isHybridWorkbook(workbookId);
+      allow create, update: if isOwner(userId) &&
+        isHybridWorkbook(workbookId) &&
+        isValidWorkbook(request.resource.data);
+      allow list, delete: if false;
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

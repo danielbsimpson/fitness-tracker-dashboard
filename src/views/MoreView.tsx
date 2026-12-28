@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   BookOpen,
+  Cloud,
   Download,
   FileJson,
   RefreshCcw,
@@ -9,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { SyncStatus } from '../hooks/useCloudSync';
 import {
   EXERCISE_TEMPLATES,
   GUIDE_NOTES,
@@ -40,6 +42,10 @@ interface MoreViewProps {
   onEnableDemo: () => void;
   onExitDemo: () => void;
   onResetAll: () => void;
+  syncStatus: SyncStatus;
+  userEmail: string | null;
+  lastSyncedAt: number | null;
+  onOpenAuth: () => void;
 }
 
 export function MoreView({
@@ -54,6 +60,10 @@ export function MoreView({
   onEnableDemo,
   onExitDemo,
   onResetAll,
+  syncStatus,
+  userEmail,
+  lastSyncedAt,
+  onOpenAuth,
 }: MoreViewProps) {
   const [subTab, setSubTab] = useState<MoreSubTab>('assumptions');
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -435,6 +445,64 @@ export function MoreView({
       {/* DATA & BACKUP */}
       {subTab === 'data' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="glass-card rounded-2xl p-5 space-y-3 md:col-span-2 border border-cyan-400/25">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Cloud className="w-4 h-4 text-cyan-300" />
+                  <h3 className="font-display font-bold text-white text-base">
+                    Cloud Sync (Firebase)
+                  </h3>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      syncStatus === 'synced'
+                        ? 'bg-lime-500/15 text-lime-300 border-lime-400/35'
+                        : syncStatus === 'syncing' || syncStatus === 'connecting'
+                          ? 'bg-cyan-500/15 text-cyan-200 border-cyan-400/35'
+                          : syncStatus === 'offline'
+                            ? 'bg-amber-500/15 text-amber-200 border-amber-400/35'
+                            : syncStatus === 'error'
+                              ? 'bg-rose-500/15 text-rose-200 border-rose-400/35'
+                              : 'bg-white/5 text-slate-400 border-white/10'
+                    }`}
+                  >
+                    {syncStatus === 'signed-out'
+                      ? 'Not signed in'
+                      : syncStatus === 'synced'
+                        ? 'Synced'
+                        : syncStatus === 'syncing'
+                          ? 'Syncing…'
+                          : syncStatus === 'connecting'
+                            ? 'Connecting…'
+                            : syncStatus === 'offline'
+                              ? 'Offline'
+                              : 'Error'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {userEmail ? (
+                    <>
+                      Connected as <strong className="text-white">{userEmail}</strong>.{' '}
+                      {lastSyncedAt
+                        ? `Last synced ${new Date(lastSyncedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`
+                        : 'Every edit auto-saves to Cloud Firestore.'}
+                    </>
+                  ) : (
+                    'Sign in with Google or email to automatically save and sync every workout across your phone and laptop.'
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs hover:bg-cyan-300 cursor-pointer min-h-[42px]"
+              >
+                <Cloud className="w-4 h-4" />
+                {userEmail ? 'Manage Sync & Account' : 'Sign In to Enable Sync'}
+              </button>
+            </div>
+          </div>
+
           <div className="glass-card rounded-2xl p-5 space-y-3">
             <h3 className="font-display font-bold text-white text-base">
               Export to Excel (.xlsx)

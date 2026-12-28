@@ -3,13 +3,17 @@ import {
   BarChart3,
   CalendarRange,
   CheckCircle2,
+  Cloud,
+  CloudOff,
   Download,
   Dumbbell,
+  Loader2,
   SlidersHorizontal,
   Timer,
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { SyncStatus } from '../hooks/useCloudSync';
 import { formatMmSs } from '../hooks/useTimers';
 
 export type NavTab = 'today' | 'dashboard' | 'plan' | 'track' | 'more';
@@ -33,6 +37,11 @@ interface NavShellProps {
   onExportXlsx: () => void;
   timerBadgeText: string | null;
   timerActive: boolean;
+  syncStatus: SyncStatus;
+  userEmail: string | null;
+  onOpenAuth: () => void;
+  showSignInHint: boolean;
+  onDismissSignInHint: () => void;
   children: ReactNode;
 }
 
@@ -47,8 +56,61 @@ export function NavShell({
   onExportXlsx,
   timerBadgeText,
   timerActive,
+  syncStatus,
+  userEmail,
+  onOpenAuth,
+  showSignInHint,
+  onDismissSignInHint,
   children,
 }: NavShellProps) {
+  const syncPillMeta = (() => {
+    switch (syncStatus) {
+      case 'synced':
+        return {
+          text: 'Synced',
+          cls: 'bg-lime-500/15 text-lime-200 border-lime-400/30',
+          dot: 'bg-lime-400',
+        };
+      case 'syncing':
+      case 'connecting':
+        return {
+          text: syncStatus === 'connecting' ? 'Connecting' : 'Syncing',
+          cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/35',
+          dot: null,
+        };
+      case 'offline':
+        return {
+          text: 'Offline',
+          cls: 'bg-amber-500/15 text-amber-200 border-amber-400/35',
+          dot: 'bg-amber-400',
+        };
+      case 'error':
+        return {
+          text: 'Sync err',
+          cls: 'bg-rose-500/15 text-rose-200 border-rose-400/35',
+          dot: 'bg-rose-400',
+        };
+      default:
+        return {
+          text: 'Sign in',
+          cls: 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10',
+          dot: null,
+        };
+    }
+  })();
+
+  const renderSyncIcon = () => {
+    if (syncStatus === 'syncing' || syncStatus === 'connecting') {
+      return <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-300" />;
+    }
+    if (syncStatus === 'signed-out') {
+      return <CloudOff className="w-3.5 h-3.5 text-slate-400" />;
+    }
+    if (syncPillMeta.dot) {
+      return <span className={`w-2 h-2 rounded-full ${syncPillMeta.dot}`} />;
+    }
+    return <Cloud className="w-3.5 h-3.5" />;
+  };
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
@@ -93,6 +155,22 @@ export function NavShell({
         </nav>
 
         <div className="p-4 border-t border-white/8 space-y-2.5">
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${syncPillMeta.cls}`}
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              {renderSyncIcon()}
+              <span className="truncate">
+                {userEmail ? userEmail.split('@')[0] : 'Sign in to Sync'}
+              </span>
+            </span>
+            <span className="text-[10px] uppercase tracking-wider opacity-85 shrink-0 ml-1">
+              {syncStatus === 'signed-out' ? '' : syncPillMeta.text}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenTimer}
@@ -145,9 +223,37 @@ export function NavShell({
           </div>
         )}
 
+        {showSignInHint && syncStatus === 'signed-out' && !isDemoMode && (
+          <div className="bg-cyan-500/12 border-b border-cyan-400/25 px-4 py-2 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-cyan-100 min-w-0">
+              <Cloud className="w-4 h-4 shrink-0 text-cyan-300" />
+              <span className="truncate sm:whitespace-normal">
+                Sign in to auto-save &amp; sync workouts across phone &amp; desktop.
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-bold text-[11px] hover:bg-cyan-300 cursor-pointer"
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={onDismissSignInHint}
+                aria-label="Dismiss sign-in hint"
+                className="p-1 rounded-lg text-cyan-200/70 hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Mobile Sticky Top Header */}
-        <header className="lg:hidden sticky top-0 z-30 glass-nav border-b border-white/8 px-4 safe-pt pb-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="lg:hidden sticky top-0 z-30 glass-nav border-b border-white/8 px-3 safe-pt pb-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <img
               src="./icon.svg"
               alt="Hybrid 12"
@@ -163,20 +269,31 @@ export function NavShell({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenTimer}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer shrink-0 ${
-              timerActive
-                ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/45 shadow-[0_0_16px_rgba(34,211,238,0.22)]'
-                : 'bg-white/5 text-slate-200 border-white/10'
-            }`}
-          >
-            <Timer className={`w-3.5 h-3.5 ${timerActive ? 'text-cyan-300 animate-pulse' : ''}`} />
-            <span className="font-tabular">
-              {timerBadgeText ?? formatMmSs(90)}
-            </span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer ${syncPillMeta.cls}`}
+            >
+              {renderSyncIcon()}
+              <span>{syncPillMeta.text}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenTimer}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer shrink-0 ${
+                timerActive
+                  ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/45 shadow-[0_0_16px_rgba(34,211,238,0.22)]'
+                  : 'bg-white/5 text-slate-200 border-white/10'
+              }`}
+            >
+              <Timer className={`w-3.5 h-3.5 ${timerActive ? 'text-cyan-300 animate-pulse' : ''}`} />
+              <span className="font-tabular">
+                {timerBadgeText ?? formatMmSs(90)}
+              </span>
+            </button>
+          </div>
         </header>
 
         {/* Scrollable Content */}
