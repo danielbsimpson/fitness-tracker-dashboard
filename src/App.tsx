@@ -476,6 +476,13 @@ export default function App() {
       onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
       timerBadgeText={timerBadgeText}
       timerActive={timerActive}
+      timerRemainingSec={
+        timers.intervalState.running
+          ? timers.intervalState.remainingSec
+          : timers.rest.running
+            ? timers.rest.remainingSec
+            : null
+      }
       syncStatus={cloudSync.syncStatus}
       userEmail={cloudSync.user?.email ?? null}
       onOpenAuth={() => setAuthModalOpen(true)}

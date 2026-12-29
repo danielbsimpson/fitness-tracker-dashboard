@@ -1,37 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clampRestSeconds } from '../engine/restTimer';
+import { createCountdownCue } from '../engine/timerCues';
 import type { IntervalProtocol } from '../engine/types';
-
-function playChime(type: 'done' | 'step', enabled: boolean) {
-  if (!enabled) return;
-  try {
-    if (navigator.vibrate) {
-      navigator.vibrate(type === 'done' ? [220, 100, 220, 100, 320] : [140, 80, 140]);
-    }
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const notes = type === 'done' ? [523.25, 659.25, 783.99] : [659.25, 880];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.14);
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + i * 0.14 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.14 + 0.28);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + i * 0.14);
-      osc.stop(ctx.currentTime + i * 0.14 + 0.3);
-    });
-    window.setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 900);
-  } catch {
-    // Ignore audio errors when autoplay is restricted
-  }
-}
+import { playTimerSound, unlockTimerAudio } from './timerAudio';
 
 export interface RestTimerState {
   running: boolean;
@@ -76,6 +47,8 @@ export function useTimers(soundEnabled: boolean) {
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
+  const [restCue] = useState(createCountdownCue);
+  const [intervalCue] = useState(createCountdownCue);
 
   // Timestamp-driven tick so timers stay accurate across phone sleep / tab switches
   useEffect(() => {
@@ -85,8 +58,9 @@ export function useTimers(soundEnabled: boolean) {
 
       if (rest.running && rest.endAtMs !== null) {
         const rem = Math.max(0, Math.ceil((rest.endAtMs - now) / 1000));
+        if (restCue.shouldDing(rem)) playTimerSound('countdown', soundRef.current);
         if (rem <= 0) {
-          playChime('done', soundRef.current);
+          playTimerSound('done', soundRef.current);
           setRest((prev) => ({
             ...prev,
             running: false,
@@ -100,10 +74,11 @@ export function useTimers(soundEnabled: boolean) {
 
       if (intervalState.running && intervalState.stepEndAtMs !== null && intervalState.protocol) {
         const rem = Math.max(0, Math.ceil((intervalState.stepEndAtMs - now) / 1000));
+        if (intervalCue.shouldDing(rem)) playTimerSound('countdown', soundRef.current);
         if (rem <= 0) {
           const nextIdx = intervalState.stepIndex + 1;
           if (nextIdx >= intervalState.protocol.steps.length) {
-            playChime('done', soundRef.current);
+            playTimerSound('done', soundRef.current);
             setIntervalState((prev) => ({
               ...prev,
               running: false,
@@ -113,7 +88,7 @@ export function useTimers(soundEnabled: boolean) {
             }));
           } else {
             const nextStep = intervalState.protocol.steps[nextIdx];
-            playChime('step', soundRef.current);
+            playTimerSound('step', soundRef.current);
             setIntervalState((prev) => ({
               ...prev,
               stepIndex: nextIdx,
@@ -129,13 +104,14 @@ export function useTimers(soundEnabled: boolean) {
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [rest.running, rest.endAtMs, intervalState.running, intervalState.stepEndAtMs, intervalState.protocol, intervalState.stepIndex]);
+  }, [rest.running, rest.endAtMs, intervalState.running, intervalState.stepEndAtMs, intervalState.protocol, intervalState.stepIndex, restCue, intervalCue]);
 
   const startRest = useCallback((
     seconds: number,
     label = 'Rest timer',
     ownerKey: string | null = null
   ) => {
+    unlockTimerAudio(soundRef.current);
     const clean = clampRestSeconds(seconds);
     setRest({
       running: true,
@@ -149,6 +125,7 @@ export function useTimers(soundEnabled: boolean) {
   }, []);
 
   const toggleRest = useCallback(() => {
+    unlockTimerAudio(soundRef.current);
     setRest((prev) => {
       if (prev.running) {
         const rem = prev.endAtMs ? Math.max(0, Math.ceil((prev.endAtMs - Date.now()) / 1000)) : prev.remainingSec;
@@ -199,6 +176,7 @@ export function useTimers(soundEnabled: boolean) {
   }, []);
 
   const toggleInterval = useCallback(() => {
+    unlockTimerAudio(soundRef.current);
     setIntervalState((prev) => {
       if (!prev.protocol || prev.completed) return prev;
       if (prev.running) {
@@ -217,7 +195,7 @@ export function useTimers(soundEnabled: boolean) {
       if (!prev.protocol) return prev;
       const nextIdx = prev.stepIndex + 1;
       if (nextIdx >= prev.protocol.steps.length) {
-        playChime('done', soundRef.current);
+        playTimerSound('done', soundRef.current);
         return {
           ...prev,
           running: false,

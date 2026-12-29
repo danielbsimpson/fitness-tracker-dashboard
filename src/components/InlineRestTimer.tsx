@@ -2,6 +2,7 @@ import { Check, Pause, Pencil, Play, RotateCcw, Timer, X } from 'lucide-react';
 import { useState } from 'react';
 import { clampRestSeconds } from '../engine/restTimer';
 import { formatMmSs, type RestTimerState } from '../hooks/useTimers';
+import { CountdownFlash } from './CountdownFlash';
 import { parseNullableNumber } from './ui';
 
 export interface RestTimerControls {
@@ -82,7 +83,8 @@ export function InlineRestTimer({
             : 'bg-white/[0.03] border-white/8'
       }`}
     >
-      <div className="flex items-center gap-1.5 p-1.5 pl-2.5">
+      {isMine && <CountdownFlash running={rest.running} remainingSec={rest.remainingSec} className="rounded-xl" />}
+      <div className="relative flex items-center gap-1.5 p-1.5 pl-2.5">
         <Timer
           className={`w-3.5 h-3.5 shrink-0 ${isDone ? 'text-lime-300' : 'text-cyan-300'}`}
         />
