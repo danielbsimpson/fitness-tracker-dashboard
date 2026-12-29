@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
-import { ExerciseSwapModal } from './components/ExerciseSwapModal';
+import {
+  ExerciseSwapModal,
+  type SwapModalContext,
+} from './components/ExerciseSwapModal';
 import { GymTimerDrawer } from './components/GymTimerDrawer';
 import { NavShell, type NavTab } from './components/NavShell';
-import { VARIATION_PRESETS, getVariationsForSlot } from './data/exerciseVariations';
 import { createSampleTrainingState } from './data/sampleData';
 import {
   EXERCISE_TEMPLATES,
@@ -16,7 +18,15 @@ import {
   computeWorkbook,
   detectTodayWeekAndDay,
   sessionKey,
+  setLogKey,
 } from './engine/calculations';
+import {
+  applyExerciseSwap,
+  applyVariationPresetSafely,
+  revertSessionExerciseSwap,
+  setSessionGymOverride,
+  type ApplySwapParams,
+} from './engine/swaps';
 import { exportWorkbookToXlsx } from './engine/excelExport';
 import {
   exportStateAsJson,
@@ -34,6 +44,7 @@ import type {
   ExerciseConfigOverride,
   GarminDailyInput,
   GlobalAssumptions,
+  GymLocation,
   SessionLogInput,
   SetLogInput,
   TrainingState,
@@ -71,7 +82,11 @@ export default function App() {
   const [timerOpen, setTimerOpen] = useState(false);
   const [timerMode, setTimerMode] = useState<'rest' | 'interval'>('rest');
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [swapModalSlotId, setSwapModalSlotId] = useState<string | null>(null);
+  const [swapModalTarget, setSwapModalTarget] = useState<{
+    slotId: string;
+    week?: number;
+    day?: DayOfWeek;
+  } | null>(null);
   const [showSignInHint, setShowSignInHint] = useState(() => {
     try {
       return localStorage.getItem('hybrid_training_hide_signin_hint') !== '1';
@@ -175,48 +190,60 @@ export default function App() {
     []
   );
 
+  const handleApplySwap = useCallback((params: ApplySwapParams) => {
+    setState((prev) => applyExerciseSwap(prev, params));
+  }, []);
+
+  const handleRevertSessionSwap = useCallback(
+    (week: number, day: DayOfWeek, slotId: string) => {
+      setState((prev) => revertSessionExerciseSwap(prev, week, day, slotId));
+    },
+    []
+  );
+
+  const handleToggleSessionGym = useCallback(
+    (week: number, day: DayOfWeek, nextGym: GymLocation) => {
+      setState((prev) => setSessionGymOverride(prev, week, day, nextGym));
+    },
+    []
+  );
+
   const handleApplyPreset = useCallback((presetId: string) => {
-    const preset = VARIATION_PRESETS.find((p) => p.id === presetId);
-    if (!preset) return;
-    setState((prev) => {
-      const nextConfigs = { ...prev.exerciseConfigs };
-      for (const slot of EXERCISE_TEMPLATES) {
-        const cur = nextConfigs[slot.id];
-        if (!cur) continue;
-        const targetVarId = preset.mapping[slot.id];
-        if (!targetVarId) {
-          // Reset slot back to canonical default
-          const modeChanged = cur.loadMode !== slot.loadMode;
-          nextConfigs[slot.id] = {
-            ...cur,
-            selectedVariationId: undefined,
-            customVariationName: undefined,
-            loadMode: slot.loadMode,
-            incrementLb: slot.defaultIncrementLb,
-            ...(modeChanged ? { topLoadLb: slot.defaultTopLoadLb } : {}),
-          };
-          continue;
+    setState((prev) => applyVariationPresetSafely(prev, presetId));
+  }, []);
+
+  const swapModalContext = useMemo<SwapModalContext | null>(() => {
+    if (!swapModalTarget) return null;
+    const slot = EXERCISE_TEMPLATES.find((e) => e.id === swapModalTarget.slotId);
+    if (!slot) return null;
+    const { week, day } = swapModalTarget;
+    if (week !== undefined && day !== undefined) {
+      const session = computed.sessions.find((s) => s.week === week && s.day === day);
+      const currentPlan = computed.exercisePlans.find(
+        (ep) => ep.week === week && ep.exerciseId === slot.id
+      );
+      let hasEnteredSetWeights = false;
+      for (let s = 1; s <= slot.defaultRatios.length; s++) {
+        const raw = state.setLogs[setLogKey(week, slot.id, s)];
+        if (raw && raw.actualLb !== null) {
+          hasEnteredSetWeights = true;
+          break;
         }
-        const variation = getVariationsForSlot(slot.id).find((v) => v.id === targetVarId);
-        if (!variation) continue;
-        const modeChanged = cur.loadMode !== variation.loadMode;
-        nextConfigs[slot.id] = {
-          ...cur,
-          selectedVariationId: variation.id,
-          customVariationName: undefined,
-          loadMode: variation.loadMode,
-          incrementLb: variation.incrementLb,
-          ...(variation.loadMode === 'Bodyweight' || modeChanged
-            ? { topLoadLb: null }
-            : {}),
-        };
       }
       return {
-        ...prev,
-        exerciseConfigs: nextConfigs,
+        slotId: slot.id,
+        week,
+        day,
+        gym: session?.gym ?? slot.gym,
+        currentPlan,
+        hasEnteredSetWeights,
       };
-    });
-  }, []);
+    }
+    return {
+      slotId: slot.id,
+      gym: slot.gym,
+    };
+  }, [swapModalTarget, computed, state.setLogs]);
 
   const handleUpdateSession = useCallback(
     (key: string, patch: Partial<SessionLogInput>) => {
@@ -451,7 +478,9 @@ export default function App() {
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
           onTriggerAutoRest={handleTriggerAutoRest}
           onQuickOpenRest={handleQuickOpenRest}
-          onOpenSwapModal={(slotId) => setSwapModalSlotId(slotId)}
+          onOpenSwapModal={(slotId, w, d) => setSwapModalTarget({ slotId, week: w, day: d })}
+          onToggleSessionGym={handleToggleSessionGym}
+          onRevertSessionSwap={handleRevertSessionSwap}
           autoStartRest={prefs.autoStartRestTimer}
         />
       )}
@@ -494,7 +523,7 @@ export default function App() {
           onUpdateAssumptions={handleUpdateAssumptions}
           onUpdateExerciseConfig={handleUpdateExerciseConfig}
           onApplyPreset={handleApplyPreset}
-          onOpenSwapModal={(slotId) => setSwapModalSlotId(slotId)}
+          onOpenSwapModal={(slotId) => setSwapModalTarget({ slotId })}
           onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
           onExportJson={() => exportStateAsJson(state)}
           onImportJson={handleImportJson}
@@ -509,10 +538,14 @@ export default function App() {
       )}
 
       <ExerciseSwapModal
-        slotId={swapModalSlotId}
-        config={swapModalSlotId ? (state.exerciseConfigs[swapModalSlotId] ?? null) : null}
-        onClose={() => setSwapModalSlotId(null)}
-        onApply={handleUpdateExerciseConfig}
+        context={swapModalContext}
+        config={
+          swapModalTarget ? (state.exerciseConfigs[swapModalTarget.slotId] ?? null) : null
+        }
+        computed={computed}
+        onClose={() => setSwapModalTarget(null)}
+        onApplySwap={handleApplySwap}
+        onRevertSessionSwap={handleRevertSessionSwap}
       />
 
       <AuthModal

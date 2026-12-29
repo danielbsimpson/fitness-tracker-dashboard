@@ -229,7 +229,14 @@ export function PlanView({
                         <ArrowUpRight className="w-3 h-3" />
                       </button>
                     </td>
-                    <td className="px-3 py-2 text-slate-400">{s.gym}</td>
+                    <td className="px-3 py-2 text-slate-400">
+                      <span>{s.gym}</span>
+                      {s.isGymOverridden && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/15 text-amber-200 border border-amber-400/30">
+                          switched
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-2">
                       <PhaseBadge phase={s.phase} />
                     </td>
@@ -368,7 +375,19 @@ export function PlanView({
                     <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{ep.week}</td>
                     <td className="px-3 py-2 font-tabular text-slate-400">{ep.shortDate}</td>
                     <td className="px-3 py-2"><PhaseBadge phase={ep.phase} /></td>
-                    <td className="px-3 py-2 font-medium text-white">{ep.exerciseName}</td>
+                    <td className="px-3 py-2 font-medium text-white">
+                      <span>{ep.exerciseName}</span>
+                      {ep.isSessionSwap && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-violet-500/20 text-violet-200 border border-violet-400/35">
+                          Today
+                        </span>
+                      )}
+                      {ep.isHistoryLocked && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-white/10 text-slate-300 border border-white/15">
+                          History
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-2 text-slate-400">{ep.loadMode}</td>
                     <td className="px-3 py-2 font-tabular text-slate-300">{ep.planSets}</td>
                     <td className="px-3 py-2 font-tabular text-slate-300">{fmtNum(ep.baseTopLb, 1)}</td>

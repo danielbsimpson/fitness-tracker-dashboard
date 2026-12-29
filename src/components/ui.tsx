@@ -68,6 +68,10 @@ export function ActionBadge({
       cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30',
       text: 'Log all sets',
     },
+    'Session swap': {
+      cls: 'bg-violet-500/15 text-violet-200 border-violet-400/35',
+      text: 'Session swap',
+    },
   };
   const info = map[action];
   return (

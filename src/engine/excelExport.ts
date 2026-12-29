@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { MACRO_PHASES } from '../data/longTermRoadmap';
+import { resolveExerciseVariation } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES, GUIDE_NOTES, GUIDE_STEPS } from '../data/templateData';
 import type { ComputedWorkbook, TrainingState } from './types';
 
@@ -171,7 +172,7 @@ export function exportWorkbookToXlsx(
       sp ? sp[0] : '',
       sp ? sp[1] : '',
       '',
-      ex ? ex.name : '',
+      ex ? resolveExerciseVariation(ex, cfg).name : '',
       cfg ? cfg.loadMode : '',
       cfg?.topLoadLb ?? '',
       cfg?.incrementLb ?? '',

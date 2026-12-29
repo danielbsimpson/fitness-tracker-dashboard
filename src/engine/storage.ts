@@ -3,7 +3,14 @@ import {
   createDefaultExerciseConfigs,
   createDefaultTrainingState,
 } from '../data/templateData';
-import type { TrainingState } from './types';
+import type {
+  GymLocation,
+  LoadMode,
+  ScheduledVariationChange,
+  SessionExerciseSwap,
+  SessionLogInput,
+  TrainingState,
+} from './types';
 
 export const STORAGE_KEY = 'hybrid_training_12w_v1';
 export const DEMO_BACKUP_KEY = 'hybrid_training_12w_real_stash_v1';
@@ -47,6 +54,101 @@ export function savePreferences(prefs: AppPreferences): void {
   }
 }
 
+const VALID_LOAD_MODES: LoadMode[] = ['Total', 'Per hand', 'Per side', 'Bodyweight'];
+const VALID_GYMS: GymLocation[] = ['Apartment', 'Office'];
+
+function normalizeSwapSelection(raw: unknown): {
+  variationId?: string;
+  customName?: string;
+  loadMode: LoadMode;
+  incrementLb: number | null;
+  topLoadLb?: number | null;
+} | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (!VALID_LOAD_MODES.includes(obj.loadMode as LoadMode)) return null;
+  const loadMode = obj.loadMode as LoadMode;
+  const out: {
+    variationId?: string;
+    customName?: string;
+    loadMode: LoadMode;
+    incrementLb: number | null;
+    topLoadLb?: number | null;
+  } = {
+    loadMode,
+    incrementLb:
+      obj.incrementLb === null || typeof obj.incrementLb === 'number'
+        ? obj.incrementLb
+        : null,
+  };
+  if (obj.topLoadLb === null || (typeof obj.topLoadLb === 'number' && Number.isFinite(obj.topLoadLb))) {
+    out.topLoadLb = obj.topLoadLb;
+  }
+  if (typeof obj.variationId === 'string' && obj.variationId.length > 0) {
+    out.variationId = obj.variationId;
+  }
+  if (typeof obj.customName === 'string' && obj.customName.trim().length > 0) {
+    out.customName = obj.customName.trim();
+  }
+  return out;
+}
+
+function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
+  if (!raw || typeof raw !== 'object') return {};
+  const src = raw as Record<string, unknown>;
+  const out: TrainingState['sessionLogs'] = {};
+  for (const [key, val] of Object.entries(src)) {
+    if (!val || typeof val !== 'object') continue;
+    const item = val as Record<string, unknown>;
+    const normalized: SessionLogInput = {
+      ...(typeof item.plannedCardio === 'string' ? { plannedCardio: item.plannedCardio } : {}),
+      ...(typeof item.planMin === 'number' && Number.isFinite(item.planMin)
+        ? { planMin: item.planMin }
+        : {}),
+      actualMin:
+        typeof item.actualMin === 'number' && Number.isFinite(item.actualMin)
+          ? item.actualMin
+          : null,
+      actualMode: typeof item.actualMode === 'string' ? item.actualMode : '',
+      avgHr:
+        typeof item.avgHr === 'number' && Number.isFinite(item.avgHr)
+          ? item.avgHr
+          : null,
+      hardMin:
+        typeof item.hardMin === 'number' && Number.isFinite(item.hardMin)
+          ? item.hardMin
+          : null,
+      status:
+        item.status === 'In progress' || item.status === 'Done' || item.status === 'Skipped'
+          ? item.status
+          : '',
+      notes: typeof item.notes === 'string' ? item.notes : '',
+    };
+    if (VALID_GYMS.includes(item.gymOverride as GymLocation)) {
+      normalized.gymOverride = item.gymOverride as GymLocation;
+    }
+    if (item.exerciseSwaps && typeof item.exerciseSwaps === 'object') {
+      const swaps: Record<string, SessionExerciseSwap> = {};
+      for (const [slotId, rawSwap] of Object.entries(
+        item.exerciseSwaps as Record<string, unknown>
+      )) {
+        const swapObj = rawSwap as Record<string, unknown> | null;
+        if (!swapObj || (swapObj.kind !== 'session' && swapObj.kind !== 'history-lock')) {
+          continue;
+        }
+        const sel = normalizeSwapSelection(swapObj);
+        if (!sel) continue;
+        swaps[slotId] = { kind: swapObj.kind, ...sel };
+      }
+      if (Object.keys(swaps).length > 0) {
+        normalized.exerciseSwaps = swaps;
+      }
+    }
+    out[key] = normalized;
+  }
+  return out;
+}
+
 export function validateAndNormalizeState(raw: unknown): TrainingState | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
@@ -69,6 +171,20 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
   for (const key of Object.keys(defaultConfigs)) {
     const candidate = rawConfigs[key] as Partial<(typeof defaultConfigs)[string]> | undefined;
     if (candidate && typeof candidate === 'object') {
+      const scheduledChanges: ScheduledVariationChange[] = [];
+      if (Array.isArray(candidate.scheduledChanges)) {
+        for (const rawCh of candidate.scheduledChanges) {
+          const chObj = rawCh as unknown as Record<string, unknown> | null;
+          if (!chObj || typeof chObj.fromWeek !== 'number' || !Number.isFinite(chObj.fromWeek)) {
+            continue;
+          }
+          const sel = normalizeSwapSelection(chObj);
+          if (!sel) continue;
+          scheduledChanges.push({ fromWeek: chObj.fromWeek, ...sel });
+        }
+        scheduledChanges.sort((a, b) => a.fromWeek - b.fromWeek);
+      }
+
       exerciseConfigs[key] = {
         loadMode: candidate.loadMode ?? defaultConfigs[key].loadMode,
         topLoadLb:
@@ -89,6 +205,7 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
         ...(typeof candidate.customVariationName === 'string' && candidate.customVariationName.trim().length > 0
           ? { customVariationName: candidate.customVariationName.trim() }
           : {}),
+        ...(scheduledChanges.length > 0 ? { scheduledChanges } : {}),
       };
     }
   }
@@ -99,7 +216,7 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
     exerciseConfigs,
     sessionLogs:
       obj.sessionLogs && typeof obj.sessionLogs === 'object'
-        ? (obj.sessionLogs as TrainingState['sessionLogs'])
+        ? normalizeSessionLogs(obj.sessionLogs)
         : defaults.sessionLogs,
     setLogs:
       obj.setLogs && typeof obj.setLogs === 'object'

@@ -166,4 +166,94 @@ describe('Firebase sync serialization helpers', () => {
     expect(Object.keys(payload.state.garminDaily).length).toBeLessThanOrEqual(120);
     expect(Object.keys(payload.state.treadmillTests).length).toBeLessThanOrEqual(20);
   });
+
+  it('round-trips session gymOverride, exerciseSwaps, and scheduledChanges inside the 8 Firestore keys', () => {
+    const state = createDefaultTrainingState();
+    state.sessionLogs['w2-Friday'] = {
+      actualMin: null,
+      actualMode: '',
+      avgHr: null,
+      hardMin: null,
+      status: '',
+      notes: '',
+      gymOverride: 'Apartment',
+      exerciseSwaps: {
+        'leg-press': {
+          kind: 'session',
+          variationId: 'smith-squat-lp-apt',
+          loadMode: 'Total',
+          incrementLb: 5,
+          topLoadLb: 185,
+        },
+        'back-squat': {
+          kind: 'history-lock',
+          loadMode: 'Total',
+          incrementLb: 5,
+          topLoadLb: 275,
+        },
+      },
+    };
+    state.exerciseConfigs['leg-press'].scheduledChanges = [
+      {
+        fromWeek: 5,
+        variationId: 'cable-leg-press',
+        loadMode: 'Total',
+        incrementLb: 5,
+        topLoadLb: 200,
+      },
+    ];
+
+    expect(hasUserLoggedData(state)).toBe(true);
+
+    const payload = serializeWorkbookPayload(state, 1798494000000);
+    expect(Object.keys(payload.state).sort()).toEqual([
+      'assumptions',
+      'exerciseConfigs',
+      'exerciseNotes',
+      'garminDaily',
+      'sessionLogs',
+      'setLogs',
+      'treadmillTests',
+      'version',
+    ]);
+
+    const restored = validateAndNormalizeState(JSON.parse(JSON.stringify(payload.state)));
+    expect(restored).not.toBeNull();
+    expect(restored!.sessionLogs['w2-Friday'].gymOverride).toBe('Apartment');
+    expect(restored!.sessionLogs['w2-Friday'].exerciseSwaps?.['leg-press']).toEqual({
+      kind: 'session',
+      variationId: 'smith-squat-lp-apt',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 185,
+    });
+    expect(restored!.sessionLogs['w2-Friday'].exerciseSwaps?.['back-squat']).toEqual({
+      kind: 'history-lock',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 275,
+    });
+    expect(restored!.exerciseConfigs['leg-press'].scheduledChanges).toEqual([
+      {
+        fromWeek: 5,
+        variationId: 'cable-leg-press',
+        loadMode: 'Total',
+        incrementLb: 5,
+        topLoadLb: 200,
+      },
+    ]);
+
+    // gymOverride alone counts as user data
+    const gymOnly = createDefaultTrainingState();
+    gymOnly.sessionLogs['w3-Tuesday'] = {
+      actualMin: null,
+      actualMode: '',
+      avgHr: null,
+      hardMin: null,
+      status: '',
+      notes: '',
+      gymOverride: 'Apartment',
+    };
+    expect(hasUserLoggedData(gymOnly)).toBe(true);
+  });
 });

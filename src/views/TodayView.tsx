@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowLeftRight,
   Check,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   HeartPulse,
   MapPin,
   Play,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Timer,
@@ -28,6 +30,7 @@ import type {
   ComputedSession,
   ComputedWorkbook,
   DayOfWeek,
+  GymLocation,
   SessionLogInput,
   SessionStatus,
   SetLogInput,
@@ -52,7 +55,9 @@ interface TodayViewProps {
   onLaunchTreadmillTimer: () => void;
   onTriggerAutoRest: (seconds: number, label: string) => void;
   onQuickOpenRest: (seconds: number, label: string) => void;
-  onOpenSwapModal: (slotId: string) => void;
+  onOpenSwapModal: (slotId: string, week: number, day: DayOfWeek) => void;
+  onToggleSessionGym: (week: number, day: DayOfWeek, nextGym: GymLocation) => void;
+  onRevertSessionSwap: (week: number, day: DayOfWeek, slotId: string) => void;
   autoStartRest: boolean;
 }
 
@@ -72,6 +77,8 @@ export function TodayView({
   onTriggerAutoRest,
   onQuickOpenRest,
   onOpenSwapModal,
+  onToggleSessionGym,
+  onRevertSessionSwap,
   autoStartRest,
 }: TodayViewProps) {
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
@@ -331,10 +338,29 @@ export function TodayView({
                 {activeSession.dateLabel}
               </span>
               <PhaseBadge phase={activeSession.phase} />
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-white/8 text-slate-200 border border-white/10">
-                <MapPin className="w-3 h-3 text-slate-400" />
-                {activeSession.gym}
-              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onToggleSessionGym(
+                    week,
+                    day,
+                    activeSession.gym === 'Apartment' ? 'Office' : 'Apartment'
+                  )
+                }
+                title="Switch gym location for this workout only"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                  activeSession.isGymOverridden
+                    ? 'bg-amber-500/15 text-amber-200 border-amber-400/40 hover:bg-amber-500/25'
+                    : 'bg-white/8 text-slate-200 border-white/10 hover:bg-white/14'
+                }`}
+              >
+                <MapPin className="w-3 h-3 opacity-80" />
+                <span>{activeSession.gym}</span>
+                {activeSession.isGymOverridden && (
+                  <span className="text-[9px] uppercase tracking-wider opacity-85">Switched</span>
+                )}
+                <ArrowLeftRight className="w-2.5 h-2.5 opacity-65" />
+              </button>
             </div>
             <h2 className="font-display text-2xl font-bold text-white tracking-tight">
               {activeSession.trainingFocus}
@@ -649,10 +675,16 @@ export function TodayView({
                     <div className="min-w-0">
                       <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
                         <span className="truncate">{ep.exerciseName}</span>
-                        {ep.isSwapped && (
-                          <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
-                            Swapped
+                        {ep.isSessionSwap ? (
+                          <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/35">
+                            Today only
                           </span>
+                        ) : (
+                          ep.isSwapped && (
+                            <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
+                              Swapped
+                            </span>
+                          )
                         )}
                       </div>
                       <div className="font-tabular text-[11px] text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
@@ -729,10 +761,16 @@ export function TodayView({
                       <span className="font-tabular text-[10px] text-slate-400">
                         Target final: {ep.phase === 'Warm-up' ? `${ep.sets[1]?.planReps ?? 8} reps @ RPE 5–6` : `${ep.targetFinalReps} reps`}
                       </span>
-                      {ep.isSwapped && (
-                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
-                          Swapped · Default: {ep.baseExerciseName}
+                      {ep.isSessionSwap ? (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-violet-500/18 text-violet-200 border border-violet-400/35">
+                          Today only · Planned: {ep.plannedExerciseName}
                         </span>
+                      ) : (
+                        ep.isSwapped && (
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
+                            Swapped · Default: {ep.baseExerciseName}
+                          </span>
+                        )
                       )}
                       {ep.category === 'Main' && ep.goalWeightLb !== null && (
                         ep.inMaintenanceMode ? (
@@ -811,9 +849,19 @@ export function TodayView({
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    {ep.isSessionSwap && (
+                      <button
+                        type="button"
+                        onClick={() => onRevertSessionSwap(week, day, ep.exerciseId)}
+                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-violet-500/12 hover:bg-violet-500/22 text-violet-200 text-[11px] font-semibold border border-violet-400/30 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Revert
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => onOpenSwapModal(ep.exerciseId)}
+                      onClick={() => onOpenSwapModal(ep.exerciseId, week, day)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-[11px] font-semibold border border-white/10 cursor-pointer"
                     >
                       <ArrowLeftRight className="w-3 h-3 text-cyan-300" />
@@ -837,6 +885,38 @@ export function TodayView({
                     </button>
                   </div>
                 </div>
+
+                {!ep.isAvailableAtGym && (
+                  <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
+                    <span className="inline-flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      Not available at <strong>{activeSession.gym}</strong> gym
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSwapModal(ep.exerciseId, week, day)}
+                      className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-bold border border-amber-400/40 cursor-pointer"
+                    >
+                      Swap for {activeSession.gym}
+                    </button>
+                  </div>
+                )}
+
+                {ep.dbRackWarning && (
+                  <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-400/30 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-200">
+                    <span className="inline-flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      {ep.dbRackWarning}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSwapModal(ep.exerciseId, week, day)}
+                      className="px-2 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-100 font-semibold border border-amber-400/30 cursor-pointer"
+                    >
+                      Swap
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Set Rows */}

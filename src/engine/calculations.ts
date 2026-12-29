@@ -5,7 +5,8 @@ import {
   WEEKS_ORDER,
   getWeekPhase,
 } from '../data/templateData';
-import { resolveExerciseVariation } from '../data/exerciseVariations';
+import { resolveVariationSelection } from '../data/exerciseVariations';
+import { getApartmentDbRackWarning, isVariationAvailableAtGym } from './swaps';
 import type {
   ComputedDashboard,
   ComputedExercisePlan,
@@ -210,11 +211,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const { assumptions } = state;
   const hrZones = computeHrZones(assumptions);
 
-  // 1. Sessions (60 rows)
+  // 1. Sessions (65 rows)
+  const sessionByWeekDay = new Map<string, ComputedSession>();
   const sessions: ComputedSession[] = SESSION_TEMPLATES.map((tpl) => {
     const key = sessionKey(tpl.week, tpl.day);
     const input = state.sessionLogs[key];
     const dt = addUtcDays(assumptions.week1Monday, tpl.dateOffset);
+    const effectiveGym = input?.gymOverride ?? tpl.gym;
     const hrLow =
       tpl.hrZoneType === 'interval'
         ? hrZones.intervalLow
@@ -227,7 +230,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         : tpl.hrZoneType === 'conversational'
           ? hrZones.aerobicHigh
           : hrZones.recoveryHigh;
-    return {
+    const row: ComputedSession = {
       key,
       week: tpl.week,
       day: tpl.day,
@@ -236,7 +239,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       dateIso: dt ? formatIsoUtc(dt) : '',
       dateLabel: formatDayMonthLabel(dt),
       shortDate: formatShortDate(dt),
-      gym: tpl.gym,
+      gym: effectiveGym,
+      defaultGym: tpl.gym,
+      isGymOverridden: effectiveGym !== tpl.gym,
       trainingFocus: tpl.trainingFocus,
       phase: tpl.phase,
       plannedCardio: input?.plannedCardio ?? tpl.plannedCardio,
@@ -252,12 +257,15 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       status: input?.status ?? '',
       notes: input?.notes ?? '',
     };
+    sessionByWeekDay.set(key, row);
+    return row;
   });
 
   // 2. Exercise Plan (377 rows: W0–W12) & Set Log (1,261 rows)
   const exercisePlans: ComputedExercisePlan[] = [];
   const setLogs: ComputedSetLog[] = [];
   const nextBaseByWeekEx = new Map<string, number | null>();
+  const plannedTrackKeyByWeekEx = new Map<string, string>();
   const epByWeekEx = new Map<string, ComputedExercisePlan>();
   const maintenanceReachedByEx = new Set<string>();
   let globalSetCounter = 0;
@@ -271,13 +279,54 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         incrementLb: ex.defaultIncrementLb,
         ratios: ex.defaultRatios,
       };
-      const resolvedVar = resolveExerciseVariation(ex, config);
-      const loadMode = config.loadMode;
+      const sk = sessionKey(week, ex.day);
+      const sessionGym = sessionByWeekDay.get(sk)?.gym ?? ex.gym;
+
+      // Resolve week-effective scheduled variation (latest entry with fromWeek <= week)
+      const scheduledChanges = config.scheduledChanges ?? [];
+      let activeScheduled = null as (typeof scheduledChanges)[number] | null;
+      for (const ch of scheduledChanges) {
+        if (ch.fromWeek <= week && (!activeScheduled || ch.fromWeek >= activeScheduled.fromWeek)) {
+          activeScheduled = ch;
+        }
+      }
+
+      const plannedSelection = activeScheduled
+        ? { variationId: activeScheduled.variationId, customName: activeScheduled.customName }
+        : { variationId: config.selectedVariationId, customName: config.customVariationName };
+      const plannedVar = resolveVariationSelection(ex, plannedSelection);
+      const plannedLoadMode = activeScheduled ? activeScheduled.loadMode : config.loadMode;
+      const plannedInc = activeScheduled ? activeScheduled.incrementLb : config.incrementLb;
+      const plannedStartingTopLb = activeScheduled
+        ? (activeScheduled.topLoadLb ?? null)
+        : (config.topLoadLb !== null && Number.isFinite(config.topLoadLb)
+            ? config.topLoadLb
+            : null);
+
+      const sessionSwap = state.sessionLogs[sk]?.exerciseSwaps?.[ex.id];
+      const isSessionSwap = sessionSwap?.kind === 'session';
+      const isHistoryLocked = sessionSwap?.kind === 'history-lock';
+
+      const resolvedVar = sessionSwap
+        ? resolveVariationSelection(ex, {
+            variationId: sessionSwap.variationId,
+            customName: sessionSwap.customName,
+          })
+        : plannedVar;
+
+      const loadMode = sessionSwap ? sessionSwap.loadMode : plannedLoadMode;
       const isBodyweight = loadMode === 'Bodyweight';
-      const inc = config.incrementLb;
+      const inc = sessionSwap ? sessionSwap.incrementLb : plannedInc;
       const ratios =
         config.ratios.length >= 3 ? config.ratios : ex.defaultRatios;
       const goalWeightLb = getGoalWeightForExercise(ex.id, assumptions);
+
+      const plannedTrackKey = isHistoryLocked
+        ? `${resolvedVar.activeVariationId}|${loadMode}`
+        : `${plannedVar.activeVariationId}|${plannedLoadMode}`;
+      const trackStartTopLb = isHistoryLocked
+        ? (sessionSwap?.topLoadLb ?? null)
+        : plannedStartingTopLb;
 
       const { planSets, reps } = getPlanSetsAndReps(ex, phase);
       const dt = addUtcDays(assumptions.week1Monday, (week - 1) * 7 + ex.dayOffset);
@@ -285,25 +334,44 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const shortDate = formatShortDate(dt);
       const epKey = exercisePlanKey(week, ex.id);
 
-      // Base top lb (W0 & W1 start from calibrated W1 load; W5 skips W4, W9 skips W8)
-      let baseTopLb: number | null = null;
-      if (isBodyweight) {
-        baseTopLb = null;
+      // Compute incoming base top load along the matching variation track
+      let incomingBaseTopLb: number | null = null;
+      const trackIsBw = isHistoryLocked ? isBodyweight : plannedLoadMode === 'Bodyweight';
+      if (trackIsBw) {
+        incomingBaseTopLb = null;
       } else if (week === 0 || week === 1) {
-        baseTopLb =
-          config.topLoadLb !== null && Number.isFinite(config.topLoadLb)
-            ? config.topLoadLb
+        incomingBaseTopLb =
+          trackStartTopLb !== null && Number.isFinite(trackStartTopLb)
+            ? trackStartTopLb
             : null;
       } else {
         const srcWeek = getSourceWeekForBase(week);
         const srcKey = exercisePlanKey(srcWeek, ex.id);
-        const prev = nextBaseByWeekEx.get(srcKey);
-        baseTopLb = prev !== undefined ? prev : null;
+        if (plannedTrackKeyByWeekEx.get(srcKey) === plannedTrackKey) {
+          const prev = nextBaseByWeekEx.get(srcKey);
+          incomingBaseTopLb = prev !== undefined ? prev : null;
+        } else {
+          // Track changed (e.g., remaining-week swap or history lock) -> start fresh
+          incomingBaseTopLb =
+            trackStartTopLb !== null && Number.isFinite(trackStartTopLb)
+              ? trackStartTopLb
+              : null;
+        }
       }
 
-      // Plan top lb (Warm-up uses warmupLoadFactor; Deload / Reassess uses deloadLoadFactor)
+      const baseTopLb: number | null = incomingBaseTopLb;
+
+      // Plan top lb (explicit single-session swap topLoadLb applies directly even on Deload)
       let planTopLb: number | null = null;
-      if (!isBodyweight && baseTopLb !== null) {
+      if (isSessionSwap) {
+        planTopLb =
+          !isBodyweight &&
+          sessionSwap?.topLoadLb !== undefined &&
+          sessionSwap?.topLoadLb !== null &&
+          Number.isFinite(sessionSwap.topLoadLb)
+            ? sessionSwap.topLoadLb
+            : null;
+      } else if (!isBodyweight && baseTopLb !== null) {
         if (phase === 'Warm-up' && inc && inc > 0) {
           planTopLb = roundToIncrement(
             baseTopLb * assumptions.warmupLoadFactor,
@@ -318,6 +386,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           planTopLb = baseTopLb;
         }
       }
+
+      // Single-session swaps never count toward Big 3 barbell e1RM / milestones
+      const effectiveTracksE1rm = !isSessionSwap && ex.tracksE1rm && loadMode === 'Total';
 
       const numSlots = ex.defaultRatios.length; // 3 or 4 rows per exercise in Set Log
       const firstGlobalSet = globalSetCounter + 1;
@@ -391,7 +462,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         }
 
         const e1rmLb =
-          ex.tracksE1rm && isLogged && actualLb !== null && actualReps !== null
+          effectiveTracksE1rm && isLogged && actualLb !== null && actualReps !== null
             ? actualLb * (1 + actualReps / 30)
             : null;
 
@@ -415,7 +486,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           isLogged,
           volumeLbReps,
           e1rmLb,
-          tracksE1rm: ex.tracksE1rm,
+          tracksE1rm: effectiveTracksE1rm,
           loadMode,
           status,
           notes,
@@ -436,12 +507,14 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const finalRpe =
         finalActiveSet && finalActiveSet.isLogged ? finalActiveSet.rpe : null;
       const finalE1rmLb =
-        ex.tracksE1rm && finalActiveSet && finalActiveSet.isLogged
+        effectiveTracksE1rm && finalActiveSet && finalActiveSet.isLogged
           ? finalActiveSet.e1rmLb
           : null;
 
       let action: ProgressionAction = '';
-      if (phase === 'Warm-up') {
+      if (isSessionSwap) {
+        action = 'Session swap';
+      } else if (phase === 'Warm-up') {
         action = 'Warm-up';
       } else if (phase === 'Deload' || phase === 'Reassess') {
         action = 'Deload';
@@ -456,7 +529,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       ) {
         action = isBodyweight ? 'Reduce reps' : 'Reduce';
       } else if (
-        ex.tracksE1rm &&
+        effectiveTracksE1rm &&
         goalWeightLb !== null &&
         finalLb !== null &&
         finalReps !== null &&
@@ -477,7 +550,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       }
 
       let nextBaseLb: number | null = null;
-      if (!isBodyweight) {
+      if (isSessionSwap) {
+        // Carry incoming base weight forward untouched across single-session swap
+        nextBaseLb = incomingBaseTopLb;
+      } else if (!isBodyweight) {
         if (
           action === 'Warm-up' ||
           action === 'Deload' ||
@@ -494,7 +570,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           );
         } else if (action === 'Increase' && finalLb !== null && inc && inc > 0) {
           nextBaseLb =
-            ex.tracksE1rm && goalWeightLb !== null
+            effectiveTracksE1rm && goalWeightLb !== null
               ? Math.min(goalWeightLb, finalLb + inc)
               : finalLb + inc;
         } else if (action === 'Repeat' && finalLb !== null) {
@@ -504,30 +580,49 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         }
       }
 
+      plannedTrackKeyByWeekEx.set(epKey, plannedTrackKey);
       nextBaseByWeekEx.set(epKey, nextBaseLb);
 
       const inMaintenanceMode = Boolean(
-        goalWeightLb !== null &&
+        !isSessionSwap &&
+          effectiveTracksE1rm &&
+          goalWeightLb !== null &&
           (action === 'Maintain' ||
             maintenanceReachedByEx.has(ex.id) ||
             (baseTopLb !== null && baseTopLb >= goalWeightLb))
+      );
+
+      const isAvailableAtGym = isVariationAvailableAtGym(resolvedVar.gymFit, sessionGym);
+      const dbRackWarning = getApartmentDbRackWarning(
+        sessionGym,
+        loadMode,
+        resolvedVar.equipment,
+        resolvedVar.name,
+        planTopLb,
+        epSets
       );
 
       const computedEp: ComputedExercisePlan = {
         key: epKey,
         week,
         day: ex.day,
-        gym: ex.gym,
+        gym: sessionGym,
         dateIso,
         shortDate,
         phase,
         exerciseId: ex.id,
         exerciseName: resolvedVar.name,
         baseExerciseName: ex.name,
+        plannedExerciseName: plannedVar.name,
         activeVariationId: resolvedVar.activeVariationId,
         isSwapped: resolvedVar.isSwapped,
+        isSessionSwap,
+        isHistoryLocked,
         variationEquipment: resolvedVar.equipment,
         variationCue: resolvedVar.cue,
+        variationGymFit: resolvedVar.gymFit,
+        isAvailableAtGym,
+        dbRackWarning,
         goalWeightLb,
         inMaintenanceMode,
         maintenanceRepRangeLabel:
@@ -536,7 +631,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             : null,
         category: ex.category,
         loadMode,
-        tracksE1rm: ex.tracksE1rm,
+        tracksE1rm: effectiveTracksE1rm,
         planSets,
         baseTopLb,
         planTopLb,
@@ -785,7 +880,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   ): { weightLb: number; reps: number; rpe: number | null } | null => {
     let best: { weightLb: number; reps: number; rpe: number | null } | null = null;
     for (const sl of setLogs) {
-      if (sl.exerciseId !== exerciseId || !sl.isLogged || sl.actualLb === null || sl.actualReps === null) {
+      if (
+        sl.exerciseId !== exerciseId ||
+        !sl.tracksE1rm ||
+        !sl.isLogged ||
+        sl.actualLb === null ||
+        sl.actualReps === null
+      ) {
         continue;
       }
       if (minGoalLb !== undefined) {

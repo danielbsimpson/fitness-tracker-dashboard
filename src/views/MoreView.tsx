@@ -431,7 +431,7 @@ export function MoreView({
           <div className="glass-card rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between">
               <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
-                Exercise Calibration (29 Slots · 115+ Variations)
+                Exercise Calibration (29 Slots · Apartment &amp; Office)
               </h3>
             </div>
             <div className="overflow-x-auto max-h-[60vh]">

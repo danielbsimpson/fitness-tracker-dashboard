@@ -18,7 +18,26 @@ export type ProgressionAction =
   | 'Repeat'
   | 'Reduce'
   | 'Build reps'
-  | 'Reduce reps';
+  | 'Reduce reps'
+  | 'Session swap';
+
+export type SwapScope = 'session' | 'remaining' | 'all-unlogged';
+
+export interface ExerciseSwapSelection {
+  variationId?: string;
+  customName?: string;
+  loadMode: LoadMode;
+  incrementLb: number | null;
+  topLoadLb?: number | null;
+}
+
+export interface SessionExerciseSwap extends ExerciseSwapSelection {
+  kind: 'session' | 'history-lock';
+}
+
+export interface ScheduledVariationChange extends ExerciseSwapSelection {
+  fromWeek: number; // 0..12
+}
 export type SetStatus = '' | 'Logged' | 'Incomplete' | 'Optional / off';
 export type SessionStatus = '' | 'In progress' | 'Done' | 'Skipped';
 export type HrZoneType = 'interval' | 'conversational' | 'recovery';
@@ -86,6 +105,7 @@ export interface ExerciseConfigOverride {
   ratios: number[];
   selectedVariationId?: string;
   customVariationName?: string;
+  scheduledChanges?: ScheduledVariationChange[];
 }
 
 export interface ExerciseVariation {
@@ -149,6 +169,8 @@ export interface SessionLogInput {
   hardMin: number | null;
   status: SessionStatus;
   notes: string;
+  gymOverride?: GymLocation;
+  exerciseSwaps?: Record<string, SessionExerciseSwap>;
 }
 
 export interface SetLogInput {
@@ -210,6 +232,8 @@ export interface ComputedSession {
   dateLabel: string; // e.g. "Mon 1/4"
   shortDate: string; // e.g. "1/4/27"
   gym: GymLocation;
+  defaultGym: GymLocation;
+  isGymOverridden: boolean;
   trainingFocus: string;
   phase: Phase;
   plannedCardio: string;
@@ -264,10 +288,16 @@ export interface ComputedExercisePlan {
   exerciseId: string;
   exerciseName: string;
   baseExerciseName: string;
+  plannedExerciseName: string;
   activeVariationId: string;
   isSwapped: boolean;
+  isSessionSwap: boolean;
+  isHistoryLocked: boolean;
   variationEquipment: string;
   variationCue: string;
+  variationGymFit: 'Apartment' | 'Office' | 'Both';
+  isAvailableAtGym: boolean;
+  dbRackWarning: string | null;
   goalWeightLb: number | null;
   inMaintenanceMode: boolean;
   maintenanceRepRangeLabel: string | null;
