@@ -534,7 +534,7 @@ export default function App() {
       syncStatus={cloudSync.syncStatus}
       userEmail={cloudSync.user?.email ?? null}
       onOpenAuth={() => setAuthModalOpen(true)}
-      showSignInHint={showSignInHint}
+      showSignInHint={showSignInHint && cloudSync.isConfigured}
       onDismissSignInHint={handleDismissSignInHint}
     >
       {activeTab === 'today' && (

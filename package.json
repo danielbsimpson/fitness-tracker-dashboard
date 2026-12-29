@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:firebase": "vite --mode firebase",
     "build": "tsc --noEmit && vite build",
+    "build:firebase": "tsc --noEmit && vite build --mode firebase",
+    "deploy:firebase": "npm run build:firebase && npx -y firebase-tools@latest deploy --only hosting,firestore:rules --project fitness-tracker-dashboar-3ffc2",
     "preview": "vite preview",
     "test": "vitest run"
   },

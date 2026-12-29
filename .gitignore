@@ -4,7 +4,9 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+.firebase/
 *.local
 *.local.md
 .DS_Store
 Thumbs.db
+.firebase/
