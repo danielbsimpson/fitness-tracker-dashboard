@@ -126,9 +126,17 @@ describe('actionable progression targets and decision reasons (#20)', () => {
     expect(plan(state, 3, 'reverse-crunch').action).toBe('Reduce reps');
     expect(plan(state, 3, 'reverse-crunch').nextTargetFinalReps).toBe(12);
 
-    // W4 Deload preserves [12, 12] and W5 inherits 12
-    expect(plan(state, 4, 'reverse-crunch').sets.slice(0, 2).map((s) => s.planReps)).toEqual([12, 12]);
+    // W4 Deload preserves [12, 12] while keeping next regular working target at 12
+    const w4 = plan(state, 4, 'reverse-crunch');
+    expect(w4.sets.slice(0, 2).map((s) => s.planReps)).toEqual([12, 12]);
+    expect(w4.nextTargetFinalReps).toBe(12);
     expect(plan(state, 5, 'reverse-crunch').targetFinalReps).toBe(12);
+
+    // W0 Warm-up preserves W1's working rep target instead of leaking warm-up 12/8 reps
+    const w0Bench = plan(state, 0, 'bench-press');
+    expect(w0Bench.sets.slice(0, 2).map((s) => s.planReps)).toEqual([10, 8]);
+    expect(w0Bench.nextTargetFinalReps).toBe(5);
+    expect(w0Bench.nextRegularTarget?.label).toBe('185 lb × 5');
   });
 
   it('enforces a 1-rep floor on Reduce reps so it never drops to 0 or displays an unapplicable change', () => {
@@ -257,6 +265,27 @@ describe('actionable progression targets and decision reasons (#20)', () => {
     expect(plan(kb, 1, 'db-rdl').action).toBe('Build reps');
     expect(plan(kb, 1, 'db-rdl').nextBaseLb).toBe(50);
     expect(plan(kb, 1, 'db-rdl').nextTargetFinalReps).toBe(9);
+
+    // 5. Apartment DB cap does not clobber unrestricted Office weight when switching gyms
+    let crossGym = createDefaultTrainingState();
+    crossGym.exerciseConfigs['db-rdl'].topLoadLb = 60;
+    crossGym = setSessionGymOverride(crossGym, 1, 'Monday', 'Office');
+    crossGym = logAllPlanned(crossGym, 1, 'db-rdl', [
+      { lb: 50, reps: 10, rpe: 6, rpeSource: 'confirmed' },
+      { lb: 55, reps: 8, rpe: 7, rpeSource: 'confirmed' },
+      { lb: 60, reps: 8, rpe: 7.5, rpeSource: 'confirmed' },
+    ]);
+    // W2 at Apartment caps to 50 lb and builds reps without lowering Office 60 lb
+    crossGym = logAllPlanned(crossGym, 2, 'db-rdl', [
+      { lb: 40, reps: 10, rpe: 6, rpeSource: 'confirmed' },
+      { lb: 45, reps: 8, rpe: 7, rpeSource: 'confirmed' },
+      { lb: 50, reps: 9, rpe: 7, rpeSource: 'confirmed' },
+    ]);
+    expect(plan(crossGym, 2, 'db-rdl').action).toBe('Build reps');
+    expect(plan(crossGym, 2, 'db-rdl').nextBaseLb).toBe(50);
+    crossGym = setSessionGymOverride(crossGym, 3, 'Monday', 'Office');
+    expect(plan(crossGym, 3, 'db-rdl').planTopLb).toBe(60);
+    expect(plan(crossGym, 3, 'db-rdl').targetFinalReps).toBe(8);
   });
 
   it('steps down coarse-increment reductions that would round back to the same weight (30 lb, 5 lb inc, 5%)', () => {

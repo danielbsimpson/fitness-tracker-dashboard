@@ -85,6 +85,14 @@ const preserveRpeSource = (
     ? sl.rpeSource
     : undefined;
 
+const shouldShowNextTarget = (ep: ComputedExercisePlan) =>
+  Boolean(
+    ep.nextRegularTarget &&
+      ep.action &&
+      ep.action !== 'Log all sets' &&
+      !(ep.isSessionSwap && ep.noRackNote !== null)
+  );
+
 const isExerciseComplete = (ep: ComputedExercisePlan) =>
   ep.totalSets > 0 && ep.completedSets >= ep.totalSets;
 
@@ -846,26 +854,6 @@ export function TodayView({
                             <span>{ep.noRackWarning}</span>
                           </div>
                         )}
-                        {ep.nextRegularTarget &&
-                          ep.action &&
-                          ep.action !== 'Log all sets' &&
-                          !(ep.isSessionSwap && ep.noRackNote !== null) && (
-                            <div className="mt-1 space-y-0.5 text-[11px] leading-snug">
-                              <div className="font-tabular text-cyan-200">
-                                Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
-                                <strong>{ep.nextRegularTarget.label}</strong>
-                                {ep.nextRegularTarget.interveningPrescriptionLabel && (
-                                  <span className="text-amber-200/90">
-                                    {' '}
-                                    · Before then: {ep.nextRegularTarget.interveningPrescriptionLabel}
-                                  </span>
-                                )}
-                              </div>
-                              {ep.decisionReason && (
-                                <p className="text-slate-300/90">{ep.decisionReason}</p>
-                              )}
-                            </div>
-                          )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -885,6 +873,23 @@ export function TodayView({
                     </button>
                   )}
                 </div>
+                {shouldShowNextTarget(ep) && ep.nextRegularTarget && (
+                  <div className="px-4 py-2 border-t border-white/6 bg-white/[0.015] space-y-0.5 text-[11px] leading-snug">
+                    <div className="font-tabular text-cyan-200">
+                      Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
+                      <strong>{ep.nextRegularTarget.label}</strong>
+                      {ep.nextRegularTarget.interveningPrescriptionLabel && (
+                        <span className="text-amber-200/90">
+                          {' '}
+                          · Before then: {ep.nextRegularTarget.interveningPrescriptionLabel}
+                        </span>
+                      )}
+                    </div>
+                    {ep.decisionReason && (
+                      <p className="text-slate-300/90">{ep.decisionReason}</p>
+                    )}
+                  </div>
+                )}
                 {renderRpeConfirmBanner(ep, 'mx-3 mb-3')}
                 {rest.ownerKey === ep.key && (
                   <div className="px-3 pb-3">{renderRestTimer(ep)}</div>
@@ -1024,8 +1029,7 @@ export function TodayView({
                       </span>
                     )}
                     {/* On a one-day no-rack swap, "next" is the planned lift's weight, not this one's */}
-                    {ep.nextRegularTarget && ep.action && ep.action !== 'Log all sets' &&
-                      !(ep.isSessionSwap && ep.noRackNote !== null) && (
+                    {shouldShowNextTarget(ep) && ep.nextRegularTarget && (
                       <span className="text-slate-400">
                         Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
                         <strong className="text-cyan-300">
@@ -1078,9 +1082,8 @@ export function TodayView({
                 {ep.decisionReason && ep.action && (
                   <div className="text-[11px] leading-snug text-slate-300 space-y-0.5">
                     <p>{ep.decisionReason}</p>
-                    {ep.nextRegularTarget?.interveningPrescriptionLabel &&
-                      ep.action !== 'Log all sets' &&
-                      !(ep.isSessionSwap && ep.noRackNote !== null) && (
+                    {shouldShowNextTarget(ep) &&
+                      ep.nextRegularTarget?.interveningPrescriptionLabel && (
                         <p className="font-tabular text-amber-200/90">
                           Before {ep.nextRegularTarget.weekLabel ?? 'next regular session'}:{' '}
                           {ep.nextRegularTarget.interveningPrescriptionLabel}

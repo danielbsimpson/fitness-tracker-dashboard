@@ -121,6 +121,10 @@ export function sanitizeNoRackLimits(raw: Partial<NoRackLimits>): NoRackLimits {
   };
 }
 
+export const APT_KB_MAX_LB = 50;
+export const APT_DB_GAP_LOW_LB = 50;
+export const APT_DB_MAX_LB = 75;
+
 export interface EquipmentCapInfo {
   kind: 'none' | 'no-rack' | 'apt-kb' | 'apt-db';
   limitLb: number | null;
@@ -128,7 +132,7 @@ export interface EquipmentCapInfo {
   trackToken: string;
 }
 
-const NO_EQUIPMENT_CAP: EquipmentCapInfo = {
+export const NO_EQUIPMENT_CAP: EquipmentCapInfo = {
   kind: 'none',
   limitLb: null,
   reason: null,
@@ -185,8 +189,8 @@ export function resolveEquipmentCap(params: {
   }
 
   if (isApartmentKettlebell(gym, loadMode, equipment, name)) {
-    const step = incrementLb && incrementLb > 0 ? Math.floor(50 / incrementLb) * incrementLb : 50;
-    const limitLb = step > 0 ? step : 50;
+    const step = incrementLb && incrementLb > 0 ? Math.floor(APT_KB_MAX_LB / incrementLb) * incrementLb : APT_KB_MAX_LB;
+    const limitLb = step > 0 ? step : APT_KB_MAX_LB;
     return {
       kind: 'apt-kb',
       limitLb,
@@ -196,19 +200,19 @@ export function resolveEquipmentCap(params: {
   }
 
   if (isApartmentDumbbell(gym, loadMode, equipment, name, noRackLift)) {
-    if (referenceLb !== null && Number.isFinite(referenceLb) && referenceLb >= 75) {
+    if (referenceLb !== null && Number.isFinite(referenceLb) && referenceLb >= APT_DB_MAX_LB) {
       return {
         kind: 'apt-db',
-        limitLb: 75,
-        reason: '75 lb Apartment DB max',
-        trackToken: 'apt-db:75',
+        limitLb: APT_DB_MAX_LB,
+        reason: `${APT_DB_MAX_LB} lb Apartment DB max`,
+        trackToken: `apt-db:${APT_DB_MAX_LB}`,
       };
     }
     return {
       kind: 'apt-db',
-      limitLb: 50,
-      reason: '50 lb Apartment DB cap (55–70 lb missing)',
-      trackToken: 'apt-db:50',
+      limitLb: APT_DB_GAP_LOW_LB,
+      reason: `${APT_DB_GAP_LOW_LB} lb Apartment DB cap (55–70 lb missing)`,
+      trackToken: `apt-db:${APT_DB_GAP_LOW_LB}`,
     };
   }
 
@@ -221,8 +225,8 @@ export function clampToEquipmentCap(
 ): number | null {
   if (lb === null || cap.limitLb === null) return lb;
   if (cap.kind === 'apt-db') {
-    if (lb > 75) return 75;
-    if (lb > 50 && lb < 75) return 50;
+    if (lb > APT_DB_MAX_LB) return APT_DB_MAX_LB;
+    if (lb > APT_DB_GAP_LOW_LB && lb < APT_DB_MAX_LB) return APT_DB_GAP_LOW_LB;
     return lb;
   }
   return Math.min(lb, cap.limitLb);
@@ -247,10 +251,10 @@ export function stepDownLoadable(
     : rawRounded;
 
   if (cap.kind === 'apt-db') {
-    if (candidate > 75) {
-      candidate = finalLb > 75 ? 75 : 50;
-    } else if (candidate > 50 && candidate < 75) {
-      candidate = 50;
+    if (candidate > APT_DB_MAX_LB) {
+      candidate = finalLb > APT_DB_MAX_LB ? APT_DB_MAX_LB : APT_DB_GAP_LOW_LB;
+    } else if (candidate > APT_DB_GAP_LOW_LB && candidate < APT_DB_MAX_LB) {
+      candidate = APT_DB_GAP_LOW_LB;
     }
   } else if (cap.limitLb !== null && candidate > cap.limitLb) {
     candidate =
@@ -280,8 +284,8 @@ export function stepUpLoadable(
   }
 
   if (cap.kind === 'apt-db') {
-    if (finalLb < 50) {
-      candidate = Math.min(50, candidate);
+    if (finalLb < APT_DB_GAP_LOW_LB) {
+      candidate = Math.min(APT_DB_GAP_LOW_LB, candidate);
     } else {
       return null;
     }

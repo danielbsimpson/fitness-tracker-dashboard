@@ -6,6 +6,9 @@ import {
 import { resolveVariationSelection } from '../data/exerciseVariations';
 import { getMacroPhase, getPhaseRhrRange } from '../data/longTermRoadmap';
 import {
+  APT_DB_GAP_LOW_LB,
+  APT_DB_MAX_LB,
+  NO_EQUIPMENT_CAP,
   clampToEquipmentCap,
   getApartmentDbRackWarning,
   getNoRackLimitLb,
@@ -439,7 +442,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             : freshStart;
       }
 
-      const activeEquipmentCap = resolveEquipmentCap({
+      const activeCapBase = {
         gym: sessionGym,
         loadMode,
         equipment: resolvedVar.equipment,
@@ -447,6 +450,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         noRackLift: resolvedVar.noRackLift,
         incrementLb: inc,
         limits: assumptions,
+      };
+      const activeEquipmentCap = resolveEquipmentCap({
+        ...activeCapBase,
         referenceLb: isSessionSwap
           ? (sessionSwap?.topLoadLb ?? null)
           : (incoming.limitedLb ?? incoming.normalLb),
@@ -464,7 +470,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             referenceLb: incoming.limitedLb ?? incoming.normalLb,
           })
         : activeEquipmentCap;
-      const isNoRackLimited = baseEquipmentCap.kind === 'no-rack';
+      const isEquipmentLimited = baseEquipmentCap.kind !== 'none';
       const noRackTrackLimit = activeEquipmentCap.kind === 'no-rack' ? activeEquipmentCap.limitLb : null;
 
       const variationIdentity =
@@ -486,7 +492,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           : (reps[planSets - 1] ?? ex.targetFinalReps);
 
       const baseTopLb: number | null =
-        !isNoRackLimited && baseEquipmentCap.limitLb === null
+        !isEquipmentLimited
           ? incoming.normalLb
           : clampToEquipmentCap(incoming.limitedLb ?? incoming.normalLb, baseEquipmentCap);
 
@@ -560,7 +566,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         if (isAdded && !isBodyweight) {
           planLb = clampToEquipmentCap(
             lastPlanned.actualLb ?? lastPlanned.planLb,
-            activeEquipmentCap.kind === 'no-rack' ? activeEquipmentCap : { kind: 'none', limitLb: null, reason: null, trackToken: 'none' }
+            activeEquipmentCap.kind === 'no-rack' ? activeEquipmentCap : NO_EQUIPMENT_CAP
           );
         } else if (
           isPlanned &&
@@ -575,16 +581,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             activeEquipmentCap.kind === 'apt-db'
               ? clampToEquipmentCap(
                   rounded,
-                  resolveEquipmentCap({
-                    gym: sessionGym,
-                    loadMode,
-                    equipment: resolvedVar.equipment,
-                    name: resolvedVar.name,
-                    noRackLift: resolvedVar.noRackLift,
-                    incrementLb: inc,
-                    limits: assumptions,
-                    referenceLb: rounded,
-                  })
+                  resolveEquipmentCap({ ...activeCapBase, referenceLb: rounded })
                 )
               : clampToEquipmentCap(rounded, activeEquipmentCap);
         }
@@ -749,22 +746,14 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
       const finalEquipmentCap =
         !isSessionSwap && !isBodyweight
-          ? resolveEquipmentCap({
-              gym: sessionGym,
-              loadMode,
-              equipment: resolvedVar.equipment,
-              name: resolvedVar.name,
-              noRackLift: resolvedVar.noRackLift,
-              incrementLb: inc,
-              limits: assumptions,
-              referenceLb: finalLb ?? planTopLb,
-            })
+          ? resolveEquipmentCap({ ...activeCapBase, referenceLb: finalLb ?? planTopLb })
           : activeEquipmentCap;
 
       let needsRpeConfirmation = false;
       let action: ProgressionAction = '';
       let nextBaseLb: number | null = isBodyweight ? null : baseTopLb;
-      let nextTargetFinalReps = effectiveTargetFinalReps;
+      let nextTargetFinalReps =
+        isRegularWeek && !isSessionSwap ? effectiveTargetFinalReps : carriedRepTarget;
       let decisionReason = '';
       const ceiling = assumptions.progressionRpeCeiling;
 
@@ -821,8 +810,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
               decisionReason = `${pct}% rounded to ${fmtLoadCompact(finalLb)} lb — stepping down to loadable ${fmtLoadCompact(stepDown.loadLb)} lb.`;
             } else if (
               finalEquipmentCap.kind === 'apt-db' &&
-              finalLb === 75 &&
-              stepDown.loadLb === 50
+              finalLb === APT_DB_MAX_LB &&
+              stepDown.loadLb === APT_DB_GAP_LOW_LB
             ) {
               decisionReason = `55–70 lb DBs unavailable — stepping down to ${fmtLoadCompact(stepDown.loadLb)} lb.`;
             } else {
@@ -910,7 +899,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       plannedTrackKeyByWeekEx.set(epKey, plannedTrackKey);
       if (isSessionSwap) {
         carriedByWeekEx.set(epKey, incoming);
-      } else if (!isNoRackLimited) {
+      } else if (!isEquipmentLimited) {
         carriedByWeekEx.set(epKey, {
           normalLb: nextBaseLb,
           limitedLb: completedPlannedSets === 0 ? incoming.limitedLb : null,
