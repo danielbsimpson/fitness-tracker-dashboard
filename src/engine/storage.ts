@@ -4,7 +4,7 @@ import {
   createDefaultExerciseConfigs,
   createDefaultTrainingState,
 } from '../data/templateData';
-import { sanitizeNoRackLimits } from './gymRules';
+import { sanitizeNoRackLimits, sanitizeTargetOverride } from './gymRules';
 import { clampRestSeconds } from './restTimer';
 import { sanitizeSchedule } from './schedule';
 import type {
@@ -152,17 +152,9 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
       for (const [slotId, rawOverride] of Object.entries(
         item.targetOverrides as Record<string, unknown>
       )) {
-        if (!rawOverride || typeof rawOverride !== 'object') continue;
-        const ov = rawOverride as Record<string, unknown>;
-        const repsValid = Number.isInteger(ov.reps) && (ov.reps as number) >= 1;
-        const loadValid =
-          ov.loadLb === null ||
-          (typeof ov.loadLb === 'number' && Number.isFinite(ov.loadLb) && ov.loadLb > 0);
-        if (!repsValid || !loadValid) continue;
-        overrides[slotId] = {
-          loadLb: ov.loadLb as number | null,
-          reps: ov.reps as number,
-        };
+        const sanitized = sanitizeTargetOverride(rawOverride);
+        if (!sanitized) continue;
+        overrides[slotId] = sanitized;
       }
       if (Object.keys(overrides).length > 0) {
         normalized.targetOverrides = overrides;

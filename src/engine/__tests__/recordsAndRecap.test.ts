@@ -192,4 +192,82 @@ describe('personal records and Mark Done session recap (#24)', () => {
     expect(benchNext?.nextTargetLabel).toBe('195 lb × 5');
     expect(benchNext?.isTargetOverridden).toBe(true);
   });
+
+  it('summarizes per-set deltas accurately for mixed/matching/regressing sessions and lists exact unlogged sets', () => {
+    let state = logAllPlanned(createDefaultTrainingState(), 1, 'bench-press', [
+      { lb: 145, reps: 8, rpe: 7, rpeSource: 'confirmed' },
+      { lb: 155, reps: 8, rpe: 7, rpeSource: 'confirmed' },
+      { lb: 170, reps: 6, rpe: 7.5, rpeSource: 'confirmed' },
+      { lb: 185, reps: 5, rpe: 8, rpeSource: 'confirmed' },
+    ]);
+    state = logAllPlanned(state, 1, 'reverse-crunch', [
+      { lb: null, reps: 12, rpe: 7, rpeSource: 'confirmed' },
+      { lb: null, reps: 12, rpe: 7, rpeSource: 'confirmed' },
+    ]);
+
+    // W2 bench: S1 improves (+5 lb), S2 matches -> deltaSummary must be "S1: +5 lb" (not null/blank)
+    //           S1 and S3 logged? Let's log S1, S2 on bench (S3, S4 unlogged)
+    state = logAllPlanned(state, 2, 'bench-press', [
+      { lb: 150, reps: 8, rpe: 7, rpeSource: 'confirmed' },
+      { lb: 155, reps: 8, rpe: 7, rpeSource: 'confirmed' },
+    ]);
+    // W2 reverse-crunch (different day, Friday — wait, let's check both sessions separately)
+    // W2 reverse-crunch regresses on S1 (-1 rep) and S2 matches -> in comparisons, NOT in improvements
+    state = logAllPlanned(state, 2, 'reverse-crunch', [
+      { lb: null, reps: 11, rpe: 7, rpeSource: 'confirmed' },
+      { lb: null, reps: 12, rpe: 7, rpeSource: 'confirmed' },
+    ]);
+
+    const computed1 = computeWorkbook(state);
+    const tuesday1 = computed1.sessions.find((s) => s.week === 2 && s.day === 'Tuesday')!;
+    const benchComp1 = tuesday1.recap.comparisons.find((c) => c.exerciseId === 'bench-press');
+    expect(benchComp1?.deltaSummary).toBe('S1: +5 lb');
+    expect(benchComp1?.hasImprovement).toBe(true);
+    expect(benchComp1?.hasRegression).toBe(false);
+    expect(benchComp1?.unloggedSetNumbers).toEqual([3, 4]);
+
+    const rcSession = computed1.sessions.find(
+      (s) => s.week === 2 && s.recap.comparisons.some((c) => c.exerciseId === 'reverse-crunch')
+    )!;
+    const rcComp = rcSession.recap.comparisons.find((c) => c.exerciseId === 'reverse-crunch')!;
+    expect(rcComp.deltaSummary).toBe('S1: -1 rep');
+    expect(rcComp.hasImprovement).toBe(false);
+    expect(rcComp.hasRegression).toBe(true);
+    expect(rcSession.recap.improvements.some((c) => c.exerciseId === 'reverse-crunch')).toBe(
+      false
+    );
+
+    // Mixed bench session: S1 improves (+5 lb), S2 regresses (-1 rep), S3 logged (matching), S4 unlogged
+    // Also test non-contiguous unlogged sets: log S1 and S3 only -> unloggedSetNumbers [2, 4]
+    state.setLogs[setLogKey(2, 'bench-press', 2)] = {
+      actualLb: 155,
+      actualReps: 7,
+      rpe: 7,
+      rpeSource: 'confirmed',
+      notes: '',
+    };
+    const computedMixed = computeWorkbook(state);
+    const tuesdayMixed = computedMixed.sessions.find((s) => s.week === 2 && s.day === 'Tuesday')!;
+    const benchMixed = tuesdayMixed.recap.comparisons.find((c) => c.exerciseId === 'bench-press');
+    expect(benchMixed?.deltaSummary).toBe('S1: +5 lb · S2: -1 rep');
+    expect(benchMixed?.hasImprovement).toBe(true);
+    expect(benchMixed?.hasRegression).toBe(true);
+
+    // Non-contiguous unlogged sets [2, 4]
+    delete state.setLogs[setLogKey(2, 'bench-press', 2)];
+    state.setLogs[setLogKey(2, 'bench-press', 3)] = {
+      actualLb: 170,
+      actualReps: 6,
+      rpe: 7.5,
+      rpeSource: 'confirmed',
+      notes: '',
+    };
+    const tuesdayGap = computeWorkbook(state).sessions.find(
+      (s) => s.week === 2 && s.day === 'Tuesday'
+    )!;
+    const benchInc = tuesdayGap.recap.incompleteExercises.find(
+      (c) => c.exerciseId === 'bench-press'
+    );
+    expect(benchInc?.unloggedSetNumbers).toEqual([2, 4]);
+  });
 });

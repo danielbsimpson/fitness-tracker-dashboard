@@ -4,6 +4,7 @@ import type {
   GlobalAssumptions,
   GymLocation,
   LoadMode,
+  NextTargetOverride,
   NoRackLift,
 } from './types';
 
@@ -295,4 +296,103 @@ export function stepUpLoadable(
   }
 
   return candidate > finalLb ? candidate : null;
+}
+
+export interface TargetOverrideValidation {
+  valid: boolean;
+  error: string | null;
+  loadError: string | null;
+  repsError: string | null;
+  normalized: NextTargetOverride | null;
+}
+
+export interface ValidateTargetOverrideParams {
+  loadMode: LoadMode;
+  incrementLb: number | null;
+  loadLb: number | null;
+  reps: number | null;
+  gym: GymLocation;
+  equipment: string;
+  name: string;
+  noRackLift?: NoRackLift;
+  limits: NoRackLimits;
+}
+
+export function sanitizeTargetOverride(raw: unknown): NextTargetOverride | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const ov = raw as Record<string, unknown>;
+  const repsValid =
+    typeof ov.reps === 'number' && Number.isInteger(ov.reps) && ov.reps >= 1;
+  const loadValid =
+    ov.loadLb === null ||
+    (typeof ov.loadLb === 'number' && Number.isFinite(ov.loadLb) && ov.loadLb > 0);
+  if (!repsValid || !loadValid) return null;
+  return {
+    loadLb: ov.loadLb as number | null,
+    reps: ov.reps as number,
+  };
+}
+
+export function validateTargetOverride(
+  params: ValidateTargetOverrideParams
+): TargetOverrideValidation {
+  const { loadMode, incrementLb, loadLb, reps, gym, equipment, name, noRackLift, limits } =
+    params;
+
+  let loadError: string | null = null;
+  let repsError: string | null = null;
+
+  if (reps === null || !Number.isFinite(reps) || reps < 1 || !Number.isInteger(reps)) {
+    repsError = 'Enter whole reps (1 or more)';
+  }
+
+  let normalizedLoad: number | null = null;
+  if (loadMode !== 'Bodyweight') {
+    if (loadLb === null || !Number.isFinite(loadLb) || loadLb <= 0) {
+      loadError = 'Enter a weight above 0 lb';
+    } else if (incrementLb !== null && Number.isFinite(incrementLb) && incrementLb > 0) {
+      const snapped = Math.round(loadLb / incrementLb) * incrementLb;
+      if (Math.abs(snapped - loadLb) > 1e-6) {
+        loadError = `Use a multiple of ${incrementLb} lb`;
+      }
+    }
+
+    if (!loadError && loadLb !== null) {
+      const cap = resolveEquipmentCap({
+        gym,
+        loadMode,
+        equipment,
+        name,
+        noRackLift,
+        incrementLb,
+        limits,
+        referenceLb: loadLb,
+      });
+      if (cap.kind === 'no-rack' && cap.limitLb !== null && loadLb > cap.limitLb) {
+        loadError = `Exceeds ${cap.limitLb} lb no-rack limit`;
+      } else if (cap.kind === 'apt-kb' && cap.limitLb !== null && loadLb > cap.limitLb) {
+        loadError = `Exceeds ${cap.limitLb} lb Apartment kettlebell max`;
+      } else if (cap.kind === 'apt-db') {
+        if (loadLb > APT_DB_MAX_LB) {
+          loadError = `Exceeds ${APT_DB_MAX_LB} lb Apartment DB max`;
+        } else if (loadLb > APT_DB_GAP_LOW_LB && loadLb < APT_DB_MAX_LB) {
+          loadError = `55–70 lb DBs unavailable at Apartment (use ≤${APT_DB_GAP_LOW_LB} or ${APT_DB_MAX_LB} lb)`;
+        }
+      }
+    }
+
+    if (!loadError && loadLb !== null) {
+      normalizedLoad = loadLb;
+    }
+  }
+
+  const valid = !loadError && !repsError;
+  const error = loadError ?? repsError;
+  return {
+    valid,
+    error,
+    loadError,
+    repsError,
+    normalized: valid && reps !== null ? { loadLb: normalizedLoad, reps } : null,
+  };
 }

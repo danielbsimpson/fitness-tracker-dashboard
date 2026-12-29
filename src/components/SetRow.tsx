@@ -102,6 +102,18 @@ export function SetRow({
   const hasNumbers = set.actualLb !== null || set.actualReps !== null || set.rpe !== null;
   const label = `${exerciseName} set ${set.setNumber}`;
   const prevText = formatPreviousSet(set);
+  const renderDeltaAndPrev = (className: string) =>
+    prevText || set.comparisonDelta ? (
+      <span className={className}>
+        {set.comparisonDelta && (
+          <span className="text-cyan-300 font-semibold">
+            {set.comparisonDelta.summary}
+            {prevText ? ' · ' : ''}
+          </span>
+        )}
+        {prevText}
+      </span>
+    ) : null;
 
   if (isFolded) {
     return (
@@ -129,17 +141,7 @@ export function SetRow({
                 @ {set.isRpeEstimated ? `Est. RPE ${set.rpe}` : `RPE ${set.rpe}`}
               </span>
             </span>
-            {(prevText || set.comparisonDelta) && (
-              <span className="block truncate font-tabular text-[10px] text-slate-400">
-                {set.comparisonDelta && (
-                  <span className="text-cyan-300 font-semibold">
-                    {set.comparisonDelta.summary}
-                    {prevText ? ' · ' : ''}
-                  </span>
-                )}
-                {prevText}
-              </span>
-            )}
+            {renderDeltaAndPrev('block truncate font-tabular text-[10px] text-slate-400')}
           </span>
           <Pencil className="w-3 h-3 shrink-0 text-slate-500" />
         </button>
@@ -307,17 +309,7 @@ export function SetRow({
         </button>
       </div>
 
-      {(prevText || set.comparisonDelta) && (
-        <div className="pl-13 font-tabular text-[11px] text-slate-400 truncate">
-          {set.comparisonDelta && (
-            <span className="text-cyan-300 font-semibold">
-              {set.comparisonDelta.summary}
-              {prevText ? ' · ' : ''}
-            </span>
-          )}
-          {prevText}
-        </div>
-      )}
+      {renderDeltaAndPrev('block pl-13 font-tabular text-[11px] text-slate-400 truncate')}
 
       {errorMessages.length > 0 && (
         <div role="alert" className="pl-13 space-y-0.5 text-[11px] font-medium text-rose-300">

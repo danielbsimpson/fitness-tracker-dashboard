@@ -312,7 +312,10 @@ export interface SessionRecapExerciseSummary {
   totalSets: number;
   volumeLbReps: number | null;
   deltaSummary: string | null;
+  hasImprovement: boolean;
+  hasRegression: boolean;
   isIncomplete: boolean;
+  unloggedSetNumbers: number[];
   nextTargetLabel: string | null;
   nextTargetWeekLabel: string | null;
   isTargetOverridden: boolean;
@@ -326,6 +329,7 @@ export interface ComputedSessionRecap {
   totalSets: number;
   totalVolumeLbReps: number;
   records: PersonalRecord[];
+  comparisons: SessionRecapExerciseSummary[];
   improvements: SessionRecapExerciseSummary[];
   incompleteExercises: SessionRecapExerciseSummary[];
   nextTargets: SessionRecapExerciseSummary[];
@@ -464,6 +468,7 @@ export interface NextTargetSummary {
   calculatedReps: number;
   calculatedLabel: string;
   isOverridden: boolean;
+  canAdjustNextTarget: boolean;
   interveningLightWeeks: string[];
   interveningPrescriptionLabel: string | null;
 }

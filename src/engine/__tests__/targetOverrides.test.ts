@@ -364,7 +364,7 @@ describe('adjustable next-workout target overrides (#23)', () => {
       scope: 'remaining',
       week: 2,
       day: 'Tuesday',
-      variationId: 'bench-db-flat',
+      variationId: 'flat-db-bench-office',
       loadMode: 'Per hand',
       incrementLb: 5,
       topLoadLb: 70,
@@ -376,12 +376,84 @@ describe('adjustable next-workout target overrides (#23)', () => {
     const afterAll = applyExerciseSwap(state, {
       slotId: 'bench-press',
       scope: 'all-unlogged',
-      variationId: 'bench-db-flat',
+      variationId: 'flat-db-bench-office',
       loadMode: 'Per hand',
       incrementLb: 5,
       topLoadLb: 70,
     });
     expect(afterAll.sessionLogs[sessionKey(2, 'Tuesday')]?.targetOverrides?.['bench-press']).toBeUndefined();
     expect(afterAll.sessionLogs[sessionKey(3, 'Tuesday')]?.targetOverrides?.['bench-press']).toBeUndefined();
+  });
+
+  it('rejects invalid overrides in setTargetOverride and computeWorkbook, and blocks overrides on started weeks', () => {
+    const base = createDefaultTrainingState();
+
+    // Non-multiple of increment
+    const badInc = setTargetOverride(base, 2, 'Tuesday', 'bench-press', {
+      loadLb: 187,
+      reps: 5,
+    });
+    expect(badInc.sessionLogs[sessionKey(2, 'Tuesday')]?.targetOverrides).toBeUndefined();
+
+    // Apartment DB rack gap (60 lb)
+    const dbBase = applyExerciseSwap(base, {
+      slotId: 'bench-press',
+      scope: 'remaining',
+      week: 2,
+      day: 'Tuesday',
+      variationId: 'flat-db-bench-office',
+      loadMode: 'Per hand',
+      incrementLb: 5,
+      topLoadLb: 50,
+    });
+    const aptDbState = setSessionGymOverride(dbBase, 2, 'Tuesday', 'Apartment');
+    const badGap = setTargetOverride(aptDbState, 2, 'Tuesday', 'bench-press', {
+      loadLb: 60,
+      reps: 8,
+    });
+    expect(badGap.sessionLogs[sessionKey(2, 'Tuesday')]?.targetOverrides).toBeUndefined();
+
+    // Over-no-rack override on floor press at Apartment
+    const floorState = setSessionGymOverride(
+      applyExerciseSwap(base, {
+        slotId: 'bench-press',
+        scope: 'remaining',
+        week: 2,
+        day: 'Tuesday',
+        variationId: 'barbell-floor-press',
+        loadMode: 'Total',
+        incrementLb: 5,
+        topLoadLb: 135,
+      }),
+      2,
+      'Tuesday',
+      'Apartment'
+    );
+    const badNoRack = setTargetOverride(floorState, 2, 'Tuesday', 'bench-press', {
+      loadLb: 165,
+      reps: 6,
+    });
+    expect(badNoRack.sessionLogs[sessionKey(2, 'Tuesday')]?.targetOverrides).toBeUndefined();
+
+    // Imported/saved override that violates rules after gym switch is ignored by computeWorkbook
+    const savedValidAtOffice = setTargetOverride(dbBase, 2, 'Tuesday', 'bench-press', {
+      loadLb: 60,
+      reps: 8,
+    });
+    expect(plan(savedValidAtOffice, 2, 'bench-press').isTargetOverridden).toBe(true);
+    const movedToApt = setSessionGymOverride(savedValidAtOffice, 2, 'Tuesday', 'Apartment');
+    expect(plan(movedToApt, 2, 'bench-press').isTargetOverridden).toBe(false);
+
+    // Already-started target week cannot be overridden and flips canAdjustNextTarget to false
+    expect(plan(base, 1, 'bench-press').nextRegularTarget?.canAdjustNextTarget).toBe(true);
+    const startedW2 = logAllPlanned(base, 2, 'bench-press', [
+      { lb: 145, reps: 8, rpe: 7, rpeSource: 'confirmed' },
+    ]);
+    expect(plan(startedW2, 1, 'bench-press').nextRegularTarget?.canAdjustNextTarget).toBe(false);
+    const blockedOnStarted = setTargetOverride(startedW2, 2, 'Tuesday', 'bench-press', {
+      loadLb: 195,
+      reps: 6,
+    });
+    expect(blockedOnStarted.sessionLogs[sessionKey(2, 'Tuesday')]?.targetOverrides).toBeUndefined();
   });
 });

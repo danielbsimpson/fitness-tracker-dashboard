@@ -18,6 +18,7 @@ import {
   resolveEquipmentCap,
   stepDownLoadable,
   stepUpLoadable,
+  validateTargetOverride,
 } from './gymRules';
 import {
   CALENDAR_DAYS,
@@ -225,7 +226,7 @@ function fmtLoadCompact(lb: number | null): string {
   return lb % 1 === 0 ? String(lb) : lb.toFixed(1);
 }
 
-function formatTargetLabel(loadMode: LoadMode, lb: number | null, reps: number): string {
+export function formatTargetLabel(loadMode: LoadMode, lb: number | null, reps: number): string {
   if (loadMode === 'Bodyweight') return `BW × ${reps}`;
   return lb !== null ? `${fmtLoadCompact(lb)} lb × ${reps}` : `${reps} reps`;
 }
@@ -459,6 +460,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         totalSets: 0,
         totalVolumeLbReps: 0,
         records: [],
+        comparisons: [],
         improvements: [],
         incompleteExercises: [],
         nextTargets: [],
@@ -635,20 +637,22 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         isRegularWeek && !isSessionSwap
           ? (state.sessionLogs[sk]?.targetOverrides?.[ex.id] ?? null)
           : null;
-      const hasValidTargetOverride =
-        rawTargetOverride !== null &&
-        Number.isInteger(rawTargetOverride.reps) &&
-        rawTargetOverride.reps >= 1 &&
-        (isBodyweight ||
-          (rawTargetOverride.loadLb !== null &&
-            Number.isFinite(rawTargetOverride.loadLb) &&
-            rawTargetOverride.loadLb > 0));
-      const targetOverride = hasValidTargetOverride
-        ? {
-            loadLb: isBodyweight ? null : rawTargetOverride!.loadLb,
-            reps: rawTargetOverride!.reps,
-          }
-        : null;
+      const overrideValidation =
+        rawTargetOverride !== null
+          ? validateTargetOverride({
+              loadMode,
+              incrementLb: inc,
+              loadLb: rawTargetOverride.loadLb,
+              reps: rawTargetOverride.reps,
+              gym: sessionGym,
+              equipment: resolvedVar.equipment,
+              name: resolvedVar.name,
+              noRackLift: resolvedVar.noRackLift,
+              limits: assumptions,
+            })
+          : null;
+      const targetOverride =
+        overrideValidation && overrideValidation.valid ? overrideValidation.normalized : null;
       const isTargetOverridden = targetOverride !== null;
 
       const baseTopLb: number | null = targetOverride
@@ -1166,7 +1170,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
       const records: PersonalRecord[] = [];
       if (calendarDay !== null) {
-        const recordTrackKey = `${ex.id}|${variationIdentity}|${loadMode}`;
+        // PR tracks span gym caps for the same exercise variation and load mode
+        const exerciseRecordTrackKey = `${ex.id}|${variationIdentity}|${loadMode}`;
         const eligibleSets = epSets.filter(
           (s) =>
             s.isLogged &&
@@ -1191,7 +1196,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
               }
             }
             if (bestWtSet && bestWtSet.actualLb !== null) {
-              const prevWt = weightBaselineByTrack.get(recordTrackKey);
+              const prevWt = weightBaselineByTrack.get(exerciseRecordTrackKey);
               if (prevWt !== undefined && bestWtSet.actualLb > prevWt) {
                 records.push({
                   kind: 'weight',
@@ -1208,7 +1213,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
                 });
               }
               if (prevWt === undefined || bestWtSet.actualLb > prevWt) {
-                weightBaselineByTrack.set(recordTrackKey, bestWtSet.actualLb);
+                weightBaselineByTrack.set(exerciseRecordTrackKey, bestWtSet.actualLb);
               }
             }
           }
@@ -1238,7 +1243,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             isAdded: boolean;
           } | null = null;
           for (const [loadToken, cand] of bestRepsByLoad.entries()) {
-            const repKey = `${recordTrackKey}|${loadToken}`;
+            const repKey = `${exerciseRecordTrackKey}|${loadToken}`;
             const prevReps = repsBaselineByTrackLoad.get(repKey);
             if (prevReps !== undefined && cand.reps > prevReps) {
               if (
@@ -1278,7 +1283,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
               0
             );
             if (eligibleVolume > 0) {
-              const prevVol = volumeBaselineByTrack.get(recordTrackKey);
+              const prevVol = volumeBaselineByTrack.get(exerciseRecordTrackKey);
               if (prevVol !== undefined && eligibleVolume > prevVol) {
                 records.push({
                   kind: 'volume',
@@ -1295,7 +1300,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
                 });
               }
               if (prevVol === undefined || eligibleVolume > prevVol) {
-                volumeBaselineByTrack.set(recordTrackKey, eligibleVolume);
+                volumeBaselineByTrack.set(exerciseRecordTrackKey, eligibleVolume);
               }
             }
           }
@@ -1310,7 +1315,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
               }
             }
             if (bestE1rmSet && bestE1rmSet.e1rmLb !== null) {
-              const prevE1rm = e1rmBaselineByTrack.get(recordTrackKey);
+              const prevE1rm = e1rmBaselineByTrack.get(exerciseRecordTrackKey);
               if (prevE1rm !== undefined && bestE1rmSet.e1rmLb > prevE1rm + 1e-9) {
                 records.push({
                   kind: 'e1rm',
@@ -1327,7 +1332,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
                 });
               }
               if (prevE1rm === undefined || bestE1rmSet.e1rmLb > prevE1rm) {
-                e1rmBaselineByTrack.set(recordTrackKey, bestE1rmSet.e1rmLb);
+                e1rmBaselineByTrack.set(exerciseRecordTrackKey, bestE1rmSet.e1rmLb);
               }
             }
           }
@@ -1525,6 +1530,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       calculatedReps,
       calculatedLabel,
       isOverridden,
+      canAdjustNextTarget: Boolean(
+        matchedNextWeek && nextRegularEp && nextRegularEp.completedSets === 0
+      ),
       interveningLightWeeks,
       interveningPrescriptionLabel,
     };
@@ -1555,7 +1563,43 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
     const toSummary = (ep: ComputedExercisePlan): SessionRecapExerciseSummary => {
       const next = ep.nextRegularTarget;
-      const delta = ep.liveFeedback.latestDeltaLabel;
+      const unloggedSetNumbers = ep.sets
+        .filter((sl) => sl.planActive && !sl.isLogged)
+        .map((sl) => sl.setNumber);
+      const comparedSets = ep.sets.filter((sl) => !sl.isAdded && sl.comparisonDelta !== null);
+      const hasImprovement = comparedSets.some(
+        (sl) =>
+          (sl.comparisonDelta!.loadDeltaLb ?? 0) > 0 ||
+          sl.comparisonDelta!.repsDelta > 0 ||
+          (sl.comparisonDelta!.rpeDelta ?? 0) < 0
+      );
+      const hasRegression = comparedSets.some(
+        (sl) =>
+          (sl.comparisonDelta!.loadDeltaLb ?? 0) < 0 ||
+          sl.comparisonDelta!.repsDelta < 0 ||
+          (sl.comparisonDelta!.rpeDelta ?? 0) > 0
+      );
+
+      let deltaSummary: string | null = null;
+      if (comparedSets.length > 0) {
+        const nonMatched = comparedSets.filter(
+          (sl) => sl.comparisonDelta!.summary !== 'Matched last'
+        );
+        if (nonMatched.length === 0) {
+          deltaSummary = 'Matched last';
+        } else if (nonMatched.length === 1) {
+          const only = nonMatched[0];
+          deltaSummary =
+            only.setNumber === ep.planSets || comparedSets.length === 1
+              ? only.comparisonDelta!.summary
+              : `S${only.setNumber}: ${only.comparisonDelta!.summary}`;
+        } else {
+          deltaSummary = nonMatched
+            .map((sl) => `S${sl.setNumber}: ${sl.comparisonDelta!.summary}`)
+            .join(' · ');
+        }
+      }
+
       return {
         exerciseId: ep.exerciseId,
         exerciseName: ep.exerciseName,
@@ -1563,8 +1607,11 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         plannedSets: ep.planSets,
         totalSets: ep.totalSets,
         volumeLbReps: ep.volumeLbReps,
-        deltaSummary: delta && delta !== 'Matched last' ? delta : null,
+        deltaSummary,
+        hasImprovement,
+        hasRegression,
         isIncomplete: ep.completedSets < ep.totalSets,
+        unloggedSetNumbers,
         nextTargetLabel: next?.label ?? null,
         nextTargetWeekLabel: next?.weekLabel ?? null,
         isTargetOverridden: Boolean(next?.isOverridden),
@@ -1574,18 +1621,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     };
 
     const summaries = sEps.map(toSummary);
-    const improvements = summaries.filter((s) => {
-      if (s.records.length > 0) return true;
-      const ep = sEps.find((e) => e.exerciseId === s.exerciseId);
-      if (!ep) return false;
-      return ep.sets.some(
-        (sl) =>
-          sl.comparisonDelta !== null &&
-          ((sl.comparisonDelta.loadDeltaLb ?? 0) > 0 ||
-            sl.comparisonDelta.repsDelta > 0 ||
-            (sl.comparisonDelta.rpeDelta ?? 0) < 0)
-      );
-    });
+    const comparisons = summaries.filter((s) => s.deltaSummary !== null || s.records.length > 0);
+    const improvements = summaries.filter((s) => s.hasImprovement || s.records.length > 0);
     const incompleteExercises = summaries.filter((s) => s.isIncomplete);
     const nextTargets = summaries.filter((s) => s.nextTargetLabel !== null);
 
@@ -1595,6 +1632,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       totalSets,
       totalVolumeLbReps,
       records: dedupedRecords,
+      comparisons,
       improvements,
       incompleteExercises,
       nextTargets,

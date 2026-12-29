@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
 import { EXERCISE_TEMPLATES } from '../data/templateData';
+import { formatTargetLabel } from '../engine/calculations';
 import { CALENDAR_DAYS, weekLabel, weekName } from '../engine/schedule';
 import type {
   ComputedWorkbook,
@@ -13,7 +14,6 @@ import {
   ActionBadge,
   PhaseBadge,
   SegmentedTabs,
-  fmtLb,
   fmtNum,
   parseNullableNumber,
 } from '../components/ui';
@@ -454,9 +454,11 @@ export function PlanView({
                           </span>
                           <span className="text-slate-400">
                             Calc:{' '}
-                            {ep.loadMode === 'Bodyweight'
-                              ? `BW×${ep.calculatedTargetFinalReps}`
-                              : `${fmtLb(ep.calculatedBaseTopLb)}×${ep.calculatedTargetFinalReps}`}
+                            {formatTargetLabel(
+                              ep.loadMode,
+                              ep.calculatedBaseTopLb,
+                              ep.calculatedTargetFinalReps
+                            )}
                           </span>
                           <button
                             type="button"

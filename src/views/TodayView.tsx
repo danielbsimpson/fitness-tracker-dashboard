@@ -23,6 +23,7 @@ import {
   MAX_SETS_PER_EXERCISE,
   exercisePlanKey,
   findResumeTarget,
+  formatTargetLabel,
   sessionKey,
 } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
@@ -115,13 +116,6 @@ const shouldShowNextTarget = (ep: ComputedExercisePlan) =>
 const isExerciseComplete = (ep: ComputedExercisePlan) =>
   ep.totalSets > 0 && ep.completedSets >= ep.totalSets;
 
-const formatCalcLabel = (ep: ComputedExercisePlan) => {
-  if (ep.loadMode === 'Bodyweight') return `BW × ${ep.calculatedTargetFinalReps}`;
-  return ep.calculatedBaseTopLb !== null
-    ? `${fmtLb(ep.calculatedBaseTopLb)} lb × ${ep.calculatedTargetFinalReps}`
-    : `${ep.calculatedTargetFinalReps} reps`;
-};
-
 const getVariationNoRackLift = (ep: ComputedExercisePlan) =>
   getVariationsForSlot(ep.exerciseId).find((v) => v.id === ep.activeVariationId)?.noRackLift;
 
@@ -210,6 +204,34 @@ export function TodayView({
     setEditingOverrideKey(null);
     setOverrideLoadInput('');
     setOverrideRepsInput('');
+  };
+
+  const renderNextTargetActions = (ep: ComputedExercisePlan, compact: boolean) => {
+    const next = ep.nextRegularTarget;
+    if (!next || !next.canAdjustNextTarget || next.week === null) return null;
+    const btnSize = compact
+      ? 'px-2 py-0.5 rounded-md text-[10px]'
+      : 'min-h-[30px] px-2.5 rounded-lg text-[11px]';
+    return (
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => openOverrideEditor(ep)}
+          className={`${btnSize} bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 font-semibold cursor-pointer`}
+        >
+          {next.isOverridden ? 'Edit' : 'Adjust'}
+        </button>
+        {next.isOverridden && (
+          <button
+            type="button"
+            onClick={() => onClearTargetOverride(next.week!, ep.day, ep.exerciseId)}
+            className={`${btnSize} bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 font-semibold cursor-pointer`}
+          >
+            Reset
+          </button>
+        )}
+      </div>
+    );
   };
 
   const renderNextTargetOverrideEditor = (ep: ComputedExercisePlan) => {
@@ -1118,7 +1140,15 @@ export function TodayView({
                 {ep.isTargetOverridden && (
                   <div className="px-4 py-1.5 border-t border-amber-400/20 bg-amber-500/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <span className="font-tabular text-amber-100">
-                      Custom target · <span className="text-slate-300">Calc: {formatCalcLabel(ep)}</span>
+                      Custom target ·{' '}
+                      <span className="text-slate-300">
+                        Calc:{' '}
+                        {formatTargetLabel(
+                          ep.loadMode,
+                          ep.calculatedBaseTopLb,
+                          ep.calculatedTargetFinalReps
+                        )}
+                      </span>
                     </span>
                     <button
                       type="button"
@@ -1152,32 +1182,7 @@ export function TodayView({
                           </span>
                         )}
                       </div>
-                      {ep.nextRegularTarget.week !== null && (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openOverrideEditor(ep)}
-                            className="min-h-[30px] px-2.5 rounded-lg bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-[11px] font-semibold cursor-pointer"
-                          >
-                            {ep.nextRegularTarget.isOverridden ? 'Edit' : 'Adjust'}
-                          </button>
-                          {ep.nextRegularTarget.isOverridden && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onClearTargetOverride(
-                                  ep.nextRegularTarget!.week!,
-                                  ep.day,
-                                  ep.exerciseId
-                                )
-                              }
-                              className="min-h-[30px] px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 text-[11px] font-semibold cursor-pointer"
-                            >
-                              Reset
-                            </button>
-                          )}
-                        </div>
-                      )}
+                      {renderNextTargetActions(ep, false)}
                     </div>
                     {ep.decisionReason && (
                       <p className="text-slate-300/90">{ep.decisionReason}</p>
@@ -1234,7 +1239,14 @@ export function TodayView({
                       </span>
                       {ep.isTargetOverridden && (
                         <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/18 text-amber-100 border border-amber-400/35">
-                          <span>Custom target · Calc: {formatCalcLabel(ep)}</span>
+                          <span>
+                            Custom target · Calc:{' '}
+                            {formatTargetLabel(
+                              ep.loadMode,
+                              ep.calculatedBaseTopLb,
+                              ep.calculatedTargetFinalReps
+                            )}
+                          </span>
                           <button
                             type="button"
                             onClick={() => onClearTargetOverride(ep.week, ep.day, ep.exerciseId)}
@@ -1367,30 +1379,7 @@ export function TodayView({
                             Calc: {ep.nextRegularTarget.calculatedLabel}
                           </span>
                         )}
-                        {ep.nextRegularTarget.week !== null && (
-                          <button
-                            type="button"
-                            onClick={() => openOverrideEditor(ep)}
-                            className="px-2 py-0.5 rounded-md bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-[10px] font-semibold cursor-pointer"
-                          >
-                            {ep.nextRegularTarget.isOverridden ? 'Edit' : 'Adjust'}
-                          </button>
-                        )}
-                        {ep.nextRegularTarget.week !== null && ep.nextRegularTarget.isOverridden && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onClearTargetOverride(
-                                ep.nextRegularTarget!.week!,
-                                ep.day,
-                                ep.exerciseId
-                              )
-                            }
-                            className="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 text-[10px] font-semibold cursor-pointer"
-                          >
-                            Reset
-                          </button>
-                        )}
+                        {renderNextTargetActions(ep, true)}
                       </span>
                     )}
                     {ep.tracksE1rm && ep.bestE1rmLb !== null && (

@@ -93,25 +93,39 @@ export function SessionRecapModal({
             )}
           </section>
 
-          {/* Improvements */}
-          {recap.improvements.length > 0 && (
+          {/* vs Last Comparable */}
+          {recap.comparisons.length > 0 && (
             <section className="space-y-2">
               <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-lime-200">
                 <TrendingUp className="w-4 h-4" />
-                Improvements vs Last Comparable
+                vs Last Comparable
               </h4>
               <div className="space-y-1.5">
-                {recap.improvements.map((item) => (
-                  <div
-                    key={item.exerciseId}
-                    className="px-3 py-2 rounded-xl bg-lime-500/[0.06] border border-lime-400/25 flex flex-wrap items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="font-semibold text-white">{item.exerciseName}</span>
-                    <span className="font-tabular text-lime-200">
-                      {item.deltaSummary ?? item.records.map((r) => r.label).join(' · ')}
-                    </span>
-                  </div>
-                ))}
+                {recap.comparisons.map((item) => {
+                  const isPositive = item.hasImprovement || item.records.length > 0;
+                  const isNegativeOnly = item.hasRegression && !isPositive;
+                  const cardCls = isPositive
+                    ? 'bg-lime-500/[0.06] border-lime-400/25'
+                    : isNegativeOnly
+                      ? 'bg-amber-500/[0.07] border-amber-400/25'
+                      : 'bg-white/[0.03] border-white/10';
+                  const deltaCls = isPositive
+                    ? 'text-lime-200'
+                    : isNegativeOnly
+                      ? 'text-amber-200'
+                      : 'text-slate-300';
+                  return (
+                    <div
+                      key={item.exerciseId}
+                      className={`px-3 py-2 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${cardCls}`}
+                    >
+                      <span className="font-semibold text-white">{item.exerciseName}</span>
+                      <span className={`font-tabular ${deltaCls}`}>
+                        {item.deltaSummary ?? item.records.map((r) => r.label).join(' · ')}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -145,11 +159,17 @@ export function SessionRecapModal({
                 {recap.incompleteExercises.map((item) => (
                   <div
                     key={item.exerciseId}
-                    className="px-3 py-2 rounded-xl bg-amber-500/8 border border-amber-400/25 flex items-center justify-between gap-2 text-xs"
+                    className="px-3 py-2 rounded-xl bg-amber-500/8 border border-amber-400/25 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs"
                   >
                     <span className="text-slate-100 truncate">{item.exerciseName}</span>
                     <span className="font-tabular text-amber-200 shrink-0">
                       {item.completedSets}/{item.totalSets} sets
+                      {item.unloggedSetNumbers.length > 0 && (
+                        <span className="text-amber-100/85">
+                          {' '}
+                          · Unlogged: {item.unloggedSetNumbers.map((n) => `S${n}`).join(', ')}
+                        </span>
+                      )}
                     </span>
                   </div>
                 ))}

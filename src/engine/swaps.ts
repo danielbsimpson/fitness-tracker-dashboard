@@ -126,36 +126,36 @@ function clearEnteredSetLoadsForSession(
   return changed ? next : setLogs;
 }
 
+export function omitSessionMapKey<K extends 'exerciseSwaps' | 'targetOverrides'>(
+  session: SessionLogInput,
+  mapKey: K,
+  slotId: string
+): SessionLogInput {
+  const currentMap = session[mapKey];
+  if (!currentMap || !(slotId in currentMap)) return session;
+  const nextMap = { ...currentMap };
+  delete nextMap[slotId];
+  const nextSession: SessionLogInput = { ...session };
+  if (Object.keys(nextMap).length > 0) {
+    nextSession[mapKey] = nextMap;
+  } else {
+    delete nextSession[mapKey];
+  }
+  return nextSession;
+}
+
 function removeSessionSwap(
   session: SessionLogInput,
   slotId: string
 ): SessionLogInput {
-  if (!session.exerciseSwaps?.[slotId]) return session;
-  const nextSwaps = { ...session.exerciseSwaps };
-  delete nextSwaps[slotId];
-  const nextSession: SessionLogInput = { ...session };
-  if (Object.keys(nextSwaps).length > 0) {
-    nextSession.exerciseSwaps = nextSwaps;
-  } else {
-    delete nextSession.exerciseSwaps;
-  }
-  return nextSession;
+  return omitSessionMapKey(session, 'exerciseSwaps', slotId);
 }
 
 function removeSessionTargetOverride(
   session: SessionLogInput,
   slotId: string
 ): SessionLogInput {
-  if (!session.targetOverrides?.[slotId]) return session;
-  const nextOverrides = { ...session.targetOverrides };
-  delete nextOverrides[slotId];
-  const nextSession: SessionLogInput = { ...session };
-  if (Object.keys(nextOverrides).length > 0) {
-    nextSession.targetOverrides = nextOverrides;
-  } else {
-    delete nextSession.targetOverrides;
-  }
-  return nextSession;
+  return omitSessionMapKey(session, 'targetOverrides', slotId);
 }
 
 export function findLastLoggedTopLoadForVariation(
