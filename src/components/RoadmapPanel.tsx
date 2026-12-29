@@ -10,15 +10,19 @@ import {
 } from 'recharts';
 import {
   Activity,
-  CheckCircle2,
-  Dumbbell,
   Flame,
   HeartPulse,
   ShieldCheck,
-  Target,
 } from 'lucide-react';
 import { MACRO_PHASES, buildMacroTrajectoryData } from '../data/longTermRoadmap';
 import type { ComputedWorkbook, GlobalAssumptions } from '../engine/types';
+import {
+  CardioProtocol,
+  CardioSplitBar,
+  GraduationChecklist,
+  StrengthStrategy,
+  rhrTargetLabel,
+} from './PhaseSections';
 import { fmtNum } from './ui';
 
 interface RoadmapPanelProps {
@@ -244,7 +248,7 @@ export function RoadmapPanel({
                 <div className="p-2.5 rounded-xl bg-[#090D16] border border-white/8">
                   <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">RHR</div>
                   <div className="text-xs sm:text-sm font-bold text-cyan-300 mt-0.5">
-                    {phase.phaseNumber === 4 ? `≤${phase.rhrTargetBpm}` : `${phase.rhrStartBpm}→${phase.rhrTargetBpm}`}
+                    {rhrTargetLabel(phase)}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#090D16] border border-white/8">
@@ -261,75 +265,17 @@ export function RoadmapPanel({
                 </div>
               </div>
 
-              {/* Cardio Zone Split Bar */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-semibold text-slate-400">
                   <span>Cardio Zone Split</span>
                   <span className="font-tabular text-rose-300">{phase.treadmillTargetDelta}</span>
                 </div>
-                <div className="h-2.5 rounded-full overflow-hidden flex bg-white/5">
-                  {phase.cardioSplit.map((seg) => (
-                    <div
-                      key={seg.label}
-                      style={{ width: `${seg.pct}%`, backgroundColor: seg.color }}
-                      title={`${seg.label}: ${seg.pct}%`}
-                    />
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-3 text-[11px] text-slate-400">
-                  {phase.cardioSplit.map((seg) => (
-                    <span key={seg.label} className="inline-flex items-center gap-1.5">
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: seg.color }}
-                      />
-                      {seg.label} <strong className="font-tabular text-slate-200">{seg.pct}%</strong>
-                    </span>
-                  ))}
-                </div>
+                <CardioSplitBar phase={phase} />
               </div>
-
-              {/* Cardio Protocol */}
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  <Target className="w-3.5 h-3.5 text-cyan-300" />
-                  <span>Cardio Protocol</span>
-                </div>
-                <ul className="space-y-1 text-xs text-slate-300 leading-relaxed">
-                  {phase.cardioProtocol.map((item) => (
-                    <li key={item} className="flex items-start gap-2">
-                      <span className="text-cyan-400 mt-1 text-[8px]">●</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Strength & Maintenance Strategy */}
-              <div className="p-3 rounded-xl bg-emerald-500/[0.06] border border-emerald-400/20 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                  <Dumbbell className="w-3.5 h-3.5" />
-                  <span>Strength & Maintenance</span>
-                </div>
-                <p className="text-xs text-slate-200 leading-relaxed">{phase.strengthStrategy}</p>
-                <p className="text-[11px] text-emerald-200/85 leading-relaxed pt-0.5">
-                  {phase.maintenanceRule}
-                </p>
-              </div>
-
-              {/* Graduation Checklist */}
-              <div className="space-y-1.5 pt-1 border-t border-white/6 mt-auto">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Graduation Criteria
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {phase.graduationCriteria.map((c) => (
-                    <div key={c} className="flex items-start gap-1.5 text-[11px] text-slate-300">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-lime-400/80 shrink-0 mt-0.5" />
-                      <span>{c}</span>
-                    </div>
-                  ))}
-                </div>
+              <CardioProtocol phase={phase} />
+              <StrengthStrategy phase={phase} />
+              <div className="pt-1 border-t border-white/6 mt-auto">
+                <GraduationChecklist phase={phase} />
               </div>
             </div>
           );

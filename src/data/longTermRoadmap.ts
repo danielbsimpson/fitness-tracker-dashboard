@@ -4,7 +4,7 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
   {
     phaseNumber: 1,
     name: 'Foundation & Strength Drive',
-    subtitle: 'Current active program · Build aerobic base & drive toward 2/3-plate standards',
+    subtitle: 'Build aerobic base & drive toward 2/3-plate standards',
     weeksRange: 'Weeks 0–12',
     rhrStartBpm: 67,
     rhrTargetBpm: 60,

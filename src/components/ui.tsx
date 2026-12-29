@@ -110,7 +110,8 @@ export function SegmentedTabs<T extends string>({
   value,
   onChange,
 }: {
-  options: Array<{ id: T; label: string }>;
+  /** `marker` adds a dot whose text is read out, e.g. "Active phase". */
+  options: Array<{ id: T; label: string; marker?: string }>;
   value: T;
   onChange: (id: T) => void;
 }) {
@@ -123,13 +124,22 @@ export function SegmentedTabs<T extends string>({
             key={opt.id}
             type="button"
             onClick={() => onChange(opt.id)}
-            className={`flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            aria-pressed={active}
+            className={`flex-1 sm:flex-initial px-2 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
               active
                 ? 'bg-cyan-400/15 text-cyan-200 border border-cyan-400/35 shadow-[0_0_16px_rgba(34,211,238,0.16)]'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
           >
             {opt.label}
+            {opt.marker && (
+              <span
+                role="img"
+                aria-label={opt.marker}
+                title={opt.marker}
+                className="inline-block w-1.5 h-1.5 ml-1.5 mb-0.5 rounded-full bg-lime-400"
+              />
+            )}
           </button>
         );
       })}
