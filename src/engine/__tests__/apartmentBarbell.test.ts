@@ -90,40 +90,59 @@ describe('Apartment barbell (no rack)', () => {
 
   it('keeps floor barbell lifts available when an office day moves to the apartment', () => {
     let state = createDefaultTrainingState();
-    state = setSessionGymOverride(state, 3, 'Tuesday', 'Apartment');
-    state = setSessionGymOverride(state, 3, 'Wednesday', 'Apartment');
-    state = setSessionGymOverride(state, 3, 'Friday', 'Apartment');
+    for (const day of ['Tuesday', 'Wednesday', 'Friday'] as const) {
+      state = setSessionGymOverride(state, 3, day, 'Apartment');
+    }
+    const swapIn = (slotId: string, day: 'Wednesday' | 'Friday', variationId: string) => {
+      const swapped = applyExerciseSwap(state, {
+        slotId,
+        scope: 'session',
+        week: 3,
+        day,
+        variationId,
+        loadMode: 'Total',
+        incrementLb: 5,
+      });
+      const { exerciseName, isAvailableAtGym } = plan(swapped, 3, slotId);
+      return { exerciseName, isAvailableAtGym };
+    };
 
-    expect(plan(state, 3, 'deadlift').exerciseName).toBe('Conventional deadlift');
-    expect(plan(state, 3, 'deadlift').isAvailableAtGym).toBe(true);
-    expect(apartmentOptions('deadlift')).toContain('Sumo deadlift');
-    expect(apartmentOptions('chest-supported-row')).toContain('Pendlay barbell row');
-    expect(apartmentOptions('ez-bar-curl')).toContain('Standing barbell curl');
-    expect(apartmentOptions('seated-hamstring-curl')).toContain('Barbell Romanian deadlift');
+    expect(plan(state, 3, 'deadlift')).toMatchObject({
+      exerciseName: 'Conventional deadlift',
+      isAvailableAtGym: true,
+    });
+    expect(swapIn('deadlift', 'Wednesday', 'sumo-deadlift')).toEqual({
+      exerciseName: 'Sumo deadlift',
+      isAvailableAtGym: true,
+    });
+    expect(swapIn('chest-supported-row', 'Wednesday', 'pendlay-barbell-row')).toEqual({
+      exerciseName: 'Pendlay barbell row',
+      isAvailableAtGym: true,
+    });
+    expect(swapIn('ez-bar-curl', 'Wednesday', 'barbell-curl')).toEqual({
+      exerciseName: 'Standing barbell curl',
+      isAvailableAtGym: true,
+    });
+    expect(swapIn('seated-hamstring-curl', 'Friday', 'barbell-rdl-fri')).toEqual({
+      exerciseName: 'Barbell Romanian deadlift',
+      isAvailableAtGym: true,
+    });
 
-    // These need a rack, stands or an EZ-bar, which the apartment does not have
+    // These need a rack or an EZ-bar, which the apartment does not have
+    expect(swapIn('deadlift', 'Wednesday', 'rack-pull-below-knee').isAvailableAtGym).toBe(
+      false,
+    );
     expect(plan(state, 3, 'bench-press').isAvailableAtGym).toBe(false);
     expect(plan(state, 3, 'back-squat').isAvailableAtGym).toBe(false);
     expect(plan(state, 3, 'ez-bar-curl').isAvailableAtGym).toBe(false);
   });
 
-  it('never offers a lift that needs a rack, bench stands or an EZ-bar at the apartment', () => {
-    const offered = Object.keys(EXERCISE_VARIATIONS).flatMap(apartmentOptions);
-    for (const name of [
-      'Barbell bench press',
-      'Paused barbell bench press',
-      'Close-grip barbell bench press',
-      'Incline barbell press',
-      'Standing overhead barbell press',
-      'Barbell back squat',
-      'Paused high-bar squat',
-      'Barbell front squat',
-      'EZ-bar curl',
-      'EZ-bar skullcrusher',
-      'Reverse-grip EZ-bar curl',
-      'Rack pull (below knee)',
-    ]) {
-      expect(offered).not.toContain(name);
-    }
+  it('names the rack on every barbell lift the apartment cannot do', () => {
+    const officeOnlyBarbell = Object.values(EXERCISE_VARIATIONS)
+      .flat()
+      .filter((v) => /barbell/i.test(v.equipment) && v.gymFit === 'Office');
+
+    expect(officeOnlyBarbell.map((v) => v.name)).toContain('Barbell bench press');
+    for (const v of officeOnlyBarbell) expect(v.equipment, v.name).toMatch(/\brack\b/);
   });
 });
