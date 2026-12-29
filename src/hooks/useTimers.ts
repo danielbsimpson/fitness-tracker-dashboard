@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { clampRestSeconds } from '../engine/restTimer';
 import type { IntervalProtocol } from '../engine/types';
 
 function playChime(type: 'done' | 'step', enabled: boolean) {
@@ -38,6 +39,10 @@ export interface RestTimerState {
   remainingSec: number;
   endAtMs: number | null;
   label: string;
+  /** Duration it was started with, before any ±15s nudges. */
+  baseSec: number;
+  /** Exercise card that started this rest, or null for the Gym Timers drawer. */
+  ownerKey: string | null;
 }
 
 export interface IntervalTimerState {
@@ -56,6 +61,8 @@ export function useTimers(soundEnabled: boolean) {
     remainingSec: 90,
     endAtMs: null,
     label: 'Rest timer',
+    baseSec: 90,
+    ownerKey: null,
   });
 
   const [intervalState, setIntervalState] = useState<IntervalTimerState>({
@@ -124,14 +131,20 @@ export function useTimers(soundEnabled: boolean) {
     return () => window.clearInterval(id);
   }, [rest.running, rest.endAtMs, intervalState.running, intervalState.stepEndAtMs, intervalState.protocol, intervalState.stepIndex]);
 
-  const startRest = useCallback((seconds: number, label = 'Rest timer') => {
-    const clean = Math.max(10, Math.round(seconds));
+  const startRest = useCallback((
+    seconds: number,
+    label = 'Rest timer',
+    ownerKey: string | null = null
+  ) => {
+    const clean = clampRestSeconds(seconds);
     setRest({
       running: true,
       totalSec: clean,
       remainingSec: clean,
       endAtMs: Date.now() + clean * 1000,
       label,
+      baseSec: clean,
+      ownerKey,
     });
   }, []);
 
@@ -141,7 +154,7 @@ export function useTimers(soundEnabled: boolean) {
         const rem = prev.endAtMs ? Math.max(0, Math.ceil((prev.endAtMs - Date.now()) / 1000)) : prev.remainingSec;
         return { ...prev, running: false, remainingSec: rem, endAtMs: null };
       }
-      const sec = prev.remainingSec > 0 ? prev.remainingSec : prev.totalSec;
+      const sec = prev.remainingSec > 0 ? prev.remainingSec : prev.baseSec;
       return { ...prev, running: true, remainingSec: sec, endAtMs: Date.now() + sec * 1000 };
     });
   }, []);
@@ -165,8 +178,10 @@ export function useTimers(soundEnabled: boolean) {
     setRest((prev) => ({
       ...prev,
       running: false,
-      remainingSec: prev.totalSec,
+      totalSec: prev.baseSec,
+      remainingSec: prev.baseSec,
       endAtMs: null,
+      ownerKey: null,
     }));
   }, []);
 

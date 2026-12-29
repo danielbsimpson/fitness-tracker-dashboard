@@ -4,6 +4,7 @@ import {
   createDefaultExerciseConfigs,
   createDefaultTrainingState,
 } from '../data/templateData';
+import { clampRestSeconds } from './restTimer';
 import type {
   ExerciseSwapSelection,
   GymLocation,
@@ -195,6 +196,9 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
           ? { customVariationName: candidate.customVariationName.trim() }
           : {}),
         ...(scheduledChanges.length > 0 ? { scheduledChanges } : {}),
+        ...(typeof candidate.restSecOverride === 'number' && Number.isFinite(candidate.restSecOverride)
+          ? { restSecOverride: clampRestSeconds(candidate.restSecOverride) }
+          : {}),
       };
     }
   }

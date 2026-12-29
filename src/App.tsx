@@ -5,6 +5,7 @@ import {
   type SwapModalContext,
 } from './components/ExerciseSwapModal';
 import { GymTimerDrawer } from './components/GymTimerDrawer';
+import type { RestTimerControls } from './components/InlineRestTimer';
 import { NavShell, type NavTab } from './components/NavShell';
 import { createSampleTrainingState } from './data/sampleData';
 import {
@@ -213,6 +214,13 @@ export default function App() {
     []
   );
 
+  const handleUpdateRestOverride = useCallback(
+    (exerciseId: string, seconds: number | null) => {
+      handleUpdateExerciseConfig(exerciseId, { restSecOverride: seconds ?? undefined });
+    },
+    [handleUpdateExerciseConfig]
+  );
+
   const handleApplySwap = useCallback((params: ApplySwapParams) => {
     setState((prev) => applyExerciseSwap(prev, params));
   }, []);
@@ -417,6 +425,12 @@ export default function App() {
   );
 
   // Timer trigger helpers
+  const { startRest, toggleRest, adjustRest, resetRest } = timers;
+  const restControls = useMemo<RestTimerControls>(
+    () => ({ start: startRest, toggle: toggleRest, adjust: adjustRest, reset: resetRest }),
+    [startRest, toggleRest, adjustRest, resetRest]
+  );
+
   const handleLaunchIntervalTimer = useCallback(() => {
     timers.loadProtocol(suggestedWeekProtocol, false);
     setTimerMode('interval');
@@ -428,22 +442,6 @@ export default function App() {
     setTimerMode('interval');
     setTimerOpen(true);
   }, [timers, treadmillProtocol]);
-
-  const handleQuickOpenRest = useCallback(
-    (seconds: number, label: string) => {
-      timers.startRest(seconds, label);
-      setTimerMode('rest');
-      setTimerOpen(true);
-    },
-    [timers]
-  );
-
-  const handleTriggerAutoRest = useCallback(
-    (seconds: number, label: string) => {
-      timers.startRest(seconds, label);
-    },
-    [timers]
-  );
 
   const handleLogProtocolToSession = useCallback(
     (minutes: number, modeLabel: string) => {
@@ -499,8 +497,10 @@ export default function App() {
           onUpdateExerciseNote={handleUpdateExerciseNote}
           onLaunchIntervalTimer={handleLaunchIntervalTimer}
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
-          onTriggerAutoRest={handleTriggerAutoRest}
-          onQuickOpenRest={handleQuickOpenRest}
+          rest={timers.rest}
+          restControls={restControls}
+          exerciseConfigs={state.exerciseConfigs}
+          onUpdateRestOverride={handleUpdateRestOverride}
           onOpenSwapModal={(slotId, w, d) => setSwapModalTarget({ slotId, week: w, day: d })}
           onToggleSessionGym={handleToggleSessionGym}
           onRevertSessionSwap={handleRevertSessionSwap}

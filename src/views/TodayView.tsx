@@ -13,7 +13,6 @@ import {
   RotateCcw,
   ShieldCheck,
   Sparkles,
-  Timer,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -21,20 +20,21 @@ import {
   TREADMILL_TEST_WEEKS,
   WEEKS_ORDER,
 } from '../data/templateData';
-import {
-  getSuggestedRestSeconds,
-  sessionKey,
-} from '../engine/calculations';
+import { sessionKey } from '../engine/calculations';
+import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
 import type {
   ComputedExercisePlan,
   ComputedSession,
   ComputedWorkbook,
   DayOfWeek,
+  ExerciseConfigOverride,
   GymLocation,
   SessionLogInput,
   SessionStatus,
   SetLogInput,
 } from '../engine/types';
+import type { RestTimerState } from '../hooks/useTimers';
+import { InlineRestTimer, type RestTimerControls } from '../components/InlineRestTimer';
 import {
   ActionBadge,
   PhaseBadge,
@@ -53,8 +53,10 @@ interface TodayViewProps {
   onUpdateExerciseNote: (epKey: string, note: string) => void;
   onLaunchIntervalTimer: () => void;
   onLaunchTreadmillTimer: () => void;
-  onTriggerAutoRest: (seconds: number, label: string) => void;
-  onQuickOpenRest: (seconds: number, label: string) => void;
+  rest: RestTimerState;
+  restControls: RestTimerControls;
+  exerciseConfigs: Record<string, ExerciseConfigOverride>;
+  onUpdateRestOverride: (exerciseId: string, seconds: number | null) => void;
   onOpenSwapModal: (slotId: string, week: number, day: DayOfWeek) => void;
   onToggleSessionGym: (week: number, day: DayOfWeek, nextGym: GymLocation) => void;
   onRevertSessionSwap: (week: number, day: DayOfWeek, slotId: string) => void;
@@ -74,8 +76,10 @@ export function TodayView({
   onUpdateExerciseNote,
   onLaunchIntervalTimer,
   onLaunchTreadmillTimer,
-  onTriggerAutoRest,
-  onQuickOpenRest,
+  rest,
+  restControls,
+  exerciseConfigs,
+  onUpdateRestOverride,
   onOpenSwapModal,
   onToggleSessionGym,
   onRevertSessionSwap,
@@ -213,9 +217,31 @@ export function TodayView({
       scheduleAutoCollapse(ep.key);
     }
     if (autoStartRest) {
-      const restSec = getSuggestedRestSeconds(ep.category);
-      onTriggerAutoRest(restSec, `${ep.category} rest`);
+      const restSec = resolveRestSeconds(exerciseConfigs[ep.exerciseId]?.restSecOverride, {
+        category: ep.category,
+        phase: ep.phase,
+        lastRpe: nextRpe,
+      });
+      restControls.start(restSec, `${ep.exerciseName} rest`, ep.key);
     }
+  };
+
+  const renderRestTimer = (ep: ComputedExercisePlan) => {
+    const override = exerciseConfigs[ep.exerciseId]?.restSecOverride;
+    const lastRpe = ep.sets.filter((s) => s.isLogged).at(-1)?.rpe ?? null;
+    const context = { category: ep.category, phase: ep.phase, lastRpe };
+    return (
+      <InlineRestTimer
+        exerciseName={ep.exerciseName}
+        ownerKey={ep.key}
+        rest={rest}
+        controls={restControls}
+        effectiveSec={resolveRestSeconds(override, context)}
+        smartSec={getSmartRestSeconds(context)}
+        isCustom={override !== undefined}
+        onSaveOverride={(sec) => onUpdateRestOverride(ep.exerciseId, sec)}
+      />
+    );
   };
 
   const handleToggleExpandAllDone = () => {
@@ -655,7 +681,6 @@ export function TodayView({
             ? ep.sets
             : ep.sets.filter((s) => s.planActive);
           const noteOpen = Boolean(expandedNotes[ep.key]) || ep.notes.length > 0;
-          const restSec = getSuggestedRestSeconds(ep.category);
 
           if (!isExpanded) {
             return (
@@ -718,6 +743,9 @@ export function TodayView({
                     <ChevronDown className="w-4 h-4 text-slate-400" />
                   </div>
                 </button>
+                {rest.ownerKey === ep.key && (
+                  <div className="px-3 pb-3">{renderRestTimer(ep)}</div>
+                )}
               </div>
             );
           }
@@ -869,14 +897,6 @@ export function TodayView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onQuickOpenRest(restSec, `${ep.category} rest`)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-[11px] font-tabular border border-white/8 cursor-pointer"
-                    >
-                      <Timer className="w-3 h-3 text-cyan-300" />
-                      {restSec >= 60 ? `${(restSec / 60).toFixed(restSec % 60 === 0 ? 0 : 1)}m` : `${restSec}s`}
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => handleFillExercisePlanned(ep)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 text-[11px] font-semibold border border-cyan-400/25 cursor-pointer"
                     >
@@ -885,6 +905,8 @@ export function TodayView({
                     </button>
                   </div>
                 </div>
+
+                {renderRestTimer(ep)}
 
                 {!ep.isAvailableAtGym && (
                   <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">

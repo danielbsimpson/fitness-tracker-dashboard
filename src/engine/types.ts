@@ -106,6 +106,8 @@ export interface ExerciseConfigOverride {
   selectedVariationId?: string;
   customVariationName?: string;
   scheduledChanges?: ScheduledVariationChange[];
+  /** Custom between-set rest; absent means the smart default applies. */
+  restSecOverride?: number;
 }
 
 export interface ExerciseVariation {

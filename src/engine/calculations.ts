@@ -1260,12 +1260,6 @@ export function buildTreadmillTestProtocol(
   };
 }
 
-export function getSuggestedRestSeconds(category: string): number {
-  if (category === 'Main') return 210; // 3.5 min
-  if (category === 'Compound' || category === 'Supplementary') return 105; // 1m45s
-  return 60; // isolation / core
-}
-
 export function detectTodayWeekAndDay(week1Monday: string): {
   week: number;
   day: DayOfWeek;
