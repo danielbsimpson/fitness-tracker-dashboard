@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Hybrid 12 — Training Dashboard',
-        short_name: 'Hybrid 12',
+        name: "Dan's Fitness — Training Dashboard",
+        short_name: "Dan's Fitness",
         description: '12-Week Hybrid Strength & Conditioning Dashboard',
         theme_color: '#07090F',
         background_color: '#07090F',

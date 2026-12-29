@@ -121,12 +121,12 @@ export function NavShell({
           <div className="flex items-center gap-3">
             <img
               src="./icon.svg"
-              alt="Hybrid 12"
+              alt="Dan's Fitness"
               className="w-10 h-10 rounded-xl ring-1 ring-cyan-400/25 shadow-[0_0_20px_rgba(34,211,238,0.18)]"
             />
             <div>
               <h1 className="font-display text-lg font-bold tracking-tight text-white leading-none">
-                HYBRID 12
+                Dan&apos;s Fitness
               </h1>
               <p className="text-[11px] font-medium text-cyan-300/80 mt-1 tracking-wider uppercase">
                 P{activeMacroPhase} · W{activeWeek} · {activePhase}
@@ -258,12 +258,12 @@ export function NavShell({
           <div className="flex items-center gap-2 min-w-0">
             <img
               src="./icon.svg"
-              alt="Hybrid 12"
+              alt="Dan's Fitness"
               className="w-8 h-8 rounded-lg ring-1 ring-cyan-400/25 shrink-0"
             />
             <div className="min-w-0">
               <div className="font-display text-sm font-bold tracking-tight text-white truncate leading-tight">
-                HYBRID 12
+                Dan&apos;s Fitness
               </div>
               <div className="text-[10px] font-semibold text-cyan-300/85 tracking-wider uppercase truncate">
                 P{activeMacroPhase} · W{activeWeek} · {activePhase}

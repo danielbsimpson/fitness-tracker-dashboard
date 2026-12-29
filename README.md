@@ -1,4 +1,4 @@
-# Hybrid 12 — Training Dashboard
+# Dan's Fitness — Training Dashboard
 
 A mobile-first, installable Progressive Web App (PWA) built from the 12-week hybrid strength & conditioning workbook (`Hybrid_Training_12_Weeks.xlsx`). Preserves every formula, pyramid weight progression rule, Garmin rolling average, treadmill test check, and chart—wrapped in a dark athletic cockpit built for quick gym logging.
 
