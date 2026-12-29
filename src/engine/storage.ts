@@ -131,6 +131,9 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
         const sel = normalizeSwapSelection(swapObj);
         if (!sel) continue;
         swaps[slotId] = { kind: swapObj.kind, ...sel };
+        if (typeof swapObj.limitedTopLoadLb === 'number' && Number.isFinite(swapObj.limitedTopLoadLb)) {
+          swaps[slotId].limitedTopLoadLb = swapObj.limitedTopLoadLb;
+        }
       }
       if (Object.keys(swaps).length > 0) {
         normalized.exerciseSwaps = swaps;

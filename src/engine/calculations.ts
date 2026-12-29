@@ -28,6 +28,7 @@ import {
 } from './schedule';
 import type {
   CalendarDay,
+  CarriedLoad,
   ComputedDashboard,
   ComputedExercisePlan,
   ComputedGarminDay,
@@ -194,16 +195,6 @@ function getPlanSetsAndReps(
 /** Keeps a weight at or under a limit; a null limit means none applies. */
 function holdToLimit(lb: number | null, limitLb: number | null): number | null {
   return lb === null || limitLb === null ? lb : Math.min(lb, limitLb);
-}
-
-/**
- * What an exercise carries into its next week. Days held to a no-rack limit progress in
- * `limitedLb`, so a light day can raise the normal weight but never lower it.
- */
-interface CarriedLoad {
-  normalLb: number | null;
-  /** Null once a day without a limit has set the pace again. */
-  limitedLb: number | null;
 }
 
 function getGoalWeightForExercise(
@@ -402,7 +393,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const freshStart: CarriedLoad = {
         normalLb:
           trackStartTopLb !== null && Number.isFinite(trackStartTopLb) ? trackStartTopLb : null,
-        limitedLb: null,
+        limitedLb: isHistoryLocked ? (sessionSwap?.limitedTopLoadLb ?? null) : null,
       };
       let incoming: CarriedLoad;
       const trackIsBw = isHistoryLocked ? isBodyweight : plannedLoadMode === 'Bodyweight';
@@ -583,6 +574,11 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           ? finalActiveSet.e1rmLb
           : null;
 
+      const missedTarget =
+        finalReps !== null &&
+        finalRpe !== null &&
+        (finalReps < ex.targetFinalReps || finalRpe >= 10);
+
       let action: ProgressionAction = '';
       if (isSessionSwap) {
         action = 'Session swap';
@@ -594,11 +590,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         action = '';
       } else if (completedSets < planSets) {
         action = 'Log all sets';
-      } else if (
-        finalReps !== null &&
-        finalRpe !== null &&
-        (finalReps < ex.targetFinalReps || finalRpe >= 10)
-      ) {
+      } else if (missedTarget) {
         action = isBodyweight ? 'Reduce reps' : 'Reduce';
       } else if (
         effectiveTracksE1rm &&
@@ -659,7 +651,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       if (isSessionSwap) {
         carriedByWeekEx.set(epKey, incoming);
       } else if (baseLimitLb === null) {
-        carriedByWeekEx.set(epKey, { normalLb: nextBaseLb, limitedLb: null });
+        carriedByWeekEx.set(epKey, {
+          normalLb: nextBaseLb,
+          limitedLb: completedSets === 0 ? incoming.limitedLb : null,
+        });
       } else {
         const raisesNormal =
           incoming.normalLb === null || (nextBaseLb !== null && nextBaseLb > incoming.normalLb);
@@ -668,8 +663,6 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           limitedLb: nextBaseLb,
         });
       }
-      const heldByLimit =
-        baseLimitLb !== null && baseTopLb !== null && baseTopLb >= baseLimitLb;
 
       const inMaintenanceMode = Boolean(
         !isSessionSwap &&
@@ -715,7 +708,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         noRackNote:
           planLimitLb === null
             ? null
-            : getNoRackNote(planTopLb !== null && planTopLb >= planLimitLb && action !== 'Reduce'),
+            : getNoRackNote(planTopLb !== null && planTopLb >= planLimitLb && !missedTarget),
         noRackWarning: getNoRackWarning(
           noRackLimitLb,
           loadMode,
@@ -732,7 +725,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         tracksE1rm: effectiveTracksE1rm,
         planSets,
         baseTopLb,
-        unlimitedBaseLb: heldByLimit ? incoming.normalLb : baseTopLb,
+        carriedLoad: incoming,
         planTopLb,
         completedSets,
         finalLb,

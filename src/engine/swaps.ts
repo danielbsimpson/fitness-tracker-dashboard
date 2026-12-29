@@ -348,8 +348,11 @@ export function applyExerciseSwap(
             kind: 'history-lock',
             loadMode: ep.loadMode,
             incrementLb: ep.loadMode === 'Bodyweight' ? null : ep.incrementLb,
-            topLoadLb: ep.loadMode === 'Bodyweight' ? null : ep.unlimitedBaseLb,
+            topLoadLb: ep.loadMode === 'Bodyweight' ? null : ep.carriedLoad.normalLb,
           };
+          if (ep.carriedLoad.limitedLb !== null) {
+            lockEntry.limitedTopLoadLb = ep.carriedLoad.limitedLb;
+          }
           if (ep.activeVariationId === 'custom') {
             lockEntry.customName = ep.exerciseName;
           } else if (ep.activeVariationId !== slot.id) {

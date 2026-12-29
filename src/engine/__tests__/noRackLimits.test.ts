@@ -73,6 +73,17 @@ function heaviestPlannedByWeek(state: TrainingState, slotId: string): Map<number
   return out;
 }
 
+const at = (state: TrainingState, week: number, gym: 'Apartment' | 'Office') =>
+  setSessionGymOverride(state, week, 'Friday', gym);
+
+/** Front squats every Friday from week 1, with week 1 moved to the apartment. */
+const frontSquat = (startLb: number | null) =>
+  at(
+    swapIn(createDefaultTrainingState(), 'back-squat', 'barbell-front-squat', startLb),
+    1,
+    'Apartment',
+  );
+
 describe('Light apartment pressing and squatting (no rack)', () => {
   it('offers floor-start lifts for the Smith lifts and the heavy office lifts', () => {
     expect(apartmentOptions('smith-bench')).toContain('Barbell floor press');
@@ -268,19 +279,33 @@ describe('Light apartment pressing and squatting (no rack)', () => {
       135,
     );
     state = logSets(state, 1, 'smith-bench', 135, 4, 10);
+    const reminder = 'No safety bars: stop a couple of reps before failure.';
     expect(plan(state, 1, 'smith-bench')).toMatchObject({
       action: 'Reduce',
-      noRackNote: 'No safety bars: stop a couple of reps before failure.',
+      noRackNote: reminder,
     });
+
+    const oneDay = swapIn(
+      createDefaultTrainingState(),
+      'smith-bench',
+      'barbell-floor-press-thu',
+      135,
+      { scope: 'session' },
+    );
+    const missed = logSets(oneDay, 1, 'smith-bench', 135, 4, 10);
+    expect(plan(missed, 1, 'smith-bench').noRackNote).toBe(reminder);
   });
 
-  it('counts the bar when the lift is logged by the weight on each side', () => {
+  it.each([
+    ['Per side', 'per side'],
+    ['Per hand', 'per hand'],
+  ] as const)('counts the bar when the lift is logged %s', (loadMode, wording) => {
     let state = swapIn(
       createDefaultTrainingState(),
       'smith-bench',
       'barbell-floor-press-thu',
       200,
-      { loadMode: 'Per side' },
+      { loadMode },
     );
     // 45 lb a side on a 45 lb bar is 135 lb
     expect(plan(state, 3, 'smith-bench').planTopLb).toBe(45);
@@ -288,7 +313,7 @@ describe('Light apartment pressing and squatting (no rack)', () => {
     expect(plan(state, 3, 'smith-bench').noRackWarning).toBeNull();
     state = logSets(state, 3, 'smith-bench', 50, 6, 7);
     expect(plan(state, 3, 'smith-bench').noRackWarning).toBe(
-      '50 lb per side plus the bar is over your 135 lb limit for lifting without safety bars.',
+      `50 lb ${wording} plus the bar is over your 135 lb limit for lifting without safety bars.`,
     );
   });
 
@@ -313,15 +338,6 @@ describe('Light apartment pressing and squatting (no rack)', () => {
   });
 
   it('shares progress between gyms, except that a light day never lowers office weights', () => {
-    const at = (state: TrainingState, week: number, gym: 'Apartment' | 'Office') =>
-      setSessionGymOverride(state, week, 'Friday', gym);
-    const frontSquat = (startLb: number | null) =>
-      at(
-        swapIn(createDefaultTrainingState(), 'back-squat', 'barbell-front-squat', startLb),
-        1,
-        'Apartment',
-      );
-
     // Below the limit, progress at the apartment counts at the office, and the other way round
     let state = logSets(frontSquat(95), 1, 'back-squat', 95, 6, 7);
     expect(plan(state, 1, 'back-squat').nextBaseLb).toBe(100);
@@ -333,18 +349,27 @@ describe('Light apartment pressing and squatting (no rack)', () => {
     state = logSets(frontSquat(null), 1, 'back-squat', 115, 6, 7);
     expect(plan(state, 2, 'back-squat').planTopLb).toBe(120);
 
-    // The weeks already logged keep their plan when the lift is later swapped everywhere
-    state = logSets(frontSquat(205), 1, 'back-squat', 135, 8, 7);
-    state = logSets(state, 2, 'back-squat', 205, 5, 8);
-    state = swapIn(state, 'back-squat', 'back-squat', 275, { scope: 'all-unlogged' });
-    expect(plan(state, 1, 'back-squat').planTopLb).toBe(135);
-    expect(plan(state, 2, 'back-squat').planTopLb).toBe(205);
-    expect(plan(state, 3, 'back-squat').planTopLb).toBe(275);
-
     // Struggling on a light day only lowers the light days
     state = logSets(frontSquat(205), 1, 'back-squat', 135, 3, 10);
     expect(plan(state, 2, 'back-squat').planTopLb).toBe(205);
     expect(plan(at(state, 2, 'Apartment'), 2, 'back-squat').planTopLb).toBe(130);
+    // ...and skipping an office day in between does not undo that
+    expect(plan(at(state, 3, 'Apartment'), 3, 'back-squat').planTopLb).toBe(130);
+  });
+
+  it('keeps the plan of logged weeks at both gyms when the lift is later swapped everywhere', () => {
+    let state = logSets(frontSquat(205), 1, 'back-squat', 135, 3, 10);
+    // Week 2 is skipped, so week 3 starts from its own saved weights
+    state = logSets(at(state, 3, 'Apartment'), 3, 'back-squat', 130, 5, 8);
+    state = logSets(state, 5, 'back-squat', 205, 5, 8);
+    const loads = (s: TrainingState) =>
+      [1, 3, 5, 6].map((week) => plan(s, week, 'back-squat').planTopLb);
+    expect(loads(state)).toEqual([135, 130, 205, 205]);
+
+    state = swapIn(state, 'back-squat', 'back-squat', 275, { scope: 'all-unlogged' });
+    expect(loads(state)).toEqual([135, 130, 205, 275]);
+    const reloaded = validateAndNormalizeState(JSON.parse(JSON.stringify(state)))!;
+    expect(loads(reloaded)).toEqual([135, 130, 205, 275]);
   });
 
   it('keeps the planned light weight through a one-day swap to something else', () => {

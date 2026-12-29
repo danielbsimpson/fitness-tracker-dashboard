@@ -35,6 +35,18 @@ export interface ExerciseSwapSelection {
 
 export interface SessionExerciseSwap extends ExerciseSwapSelection {
   kind: 'session' | 'history-lock';
+  /** On a history lock, the lighter weight its no-rack days had reached. */
+  limitedTopLoadLb?: number;
+}
+
+/**
+ * What an exercise carries from one week into the next. Days held to a no-rack limit progress in
+ * `limitedLb`, so a light day can raise the normal weight but never lower it.
+ */
+export interface CarriedLoad {
+  normalLb: number | null;
+  /** Null until a limited day, and again once a normal day has been logged. */
+  limitedLb: number | null;
 }
 
 export interface ScheduledVariationChange extends ExerciseSwapSelection {
@@ -144,7 +156,7 @@ export interface VariationPreset {
   id: string;
   label: string;
   description: string;
-  /** Set when the preset only changes this gym's days; otherwise it resets every unmapped slot. */
+  /** Limits the preset to this gym's days. Unmapped exercises it covers return to their default. */
   gym?: GymLocation;
   mapping: Record<string, string>;
 }
@@ -352,8 +364,8 @@ export interface ComputedExercisePlan {
   tracksE1rm: boolean;
   planSets: number;
   baseTopLb: number | null;
-  /** The base weight before any no-rack limit, for replaying this week from a saved copy. */
-  unlimitedBaseLb: number | null;
+  /** The weights this week started from, before any limit or week-type adjustment. */
+  carriedLoad: CarriedLoad;
   planTopLb: number | null;
   completedSets: number;
   finalLb: number | null;

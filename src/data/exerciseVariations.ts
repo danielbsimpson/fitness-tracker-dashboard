@@ -1734,7 +1734,7 @@ export const VARIATION_PRESETS: VariationPreset[] = [
   {
     id: 'apartment-barbell',
     label: 'Apartment Barbell',
-    description: 'Light barbell lifts for Monday and Thursday that suit a barbell without a rack. Office days stay as they are.',
+    description: 'Monday and Thursday lifts that suit a barbell without a rack. Office days stay as they are.',
     gym: 'Apartment',
     mapping: {
       'smith-squat': 'barbell-front-squat-mon',
