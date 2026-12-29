@@ -139,6 +139,8 @@ export interface MacroPhaseBlueprint {
   phaseNumber: 1 | 2 | 3 | 4;
   name: string;
   subtitle: string;
+  /** One line on the phase's cardio and strength focus. */
+  focusSummary: string;
   weeksRange: string;
   rhrStartBpm: number;
   rhrTargetBpm: number;

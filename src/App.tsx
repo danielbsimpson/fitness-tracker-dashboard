@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivePhaseBanner } from './components/ActivePhaseBanner';
 import { AuthModal } from './components/AuthModal';
 import {
   ExerciseSwapModal,
@@ -529,6 +530,15 @@ export default function App() {
       showSignInHint={showSignInHint}
       onDismissSignInHint={handleDismissSignInHint}
     >
+      {activeTab === 'today' && (
+        <div className="mb-5">
+          <ActivePhaseBanner
+            activePhaseNumber={state.assumptions.activeMacroPhase}
+            week={selectedWeek}
+          />
+        </div>
+      )}
+
       {activeTab === 'today' && selectedWeekInfo.kind === 'vacation' && (
         <VacationWeekView
           computed={computed}
