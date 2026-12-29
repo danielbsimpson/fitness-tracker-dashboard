@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   ArrowLeftRight,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -35,6 +34,7 @@ import type {
 } from '../engine/types';
 import type { RestTimerState } from '../hooks/useTimers';
 import { InlineRestTimer, type RestTimerControls } from '../components/InlineRestTimer';
+import { SetRow } from '../components/SetRow';
 import {
   ActionBadge,
   PhaseBadge,
@@ -62,8 +62,6 @@ interface TodayViewProps {
   onRevertSessionSwap: (week: number, day: DayOfWeek, slotId: string) => void;
   autoStartRest: boolean;
 }
-
-const RPE_CHIPS = [6, 7, 8, 9, 10];
 
 export function TodayView({
   computed,
@@ -214,6 +212,8 @@ export function TodayView({
       (ep.loadMode === 'Bodyweight' || nextLb !== null) &&
       nextReps !== null;
     if (willBeComplete) {
+      // The tapped check button unmounts with its row, so no blur will release the card
+      setFocusedEpKey(null);
       scheduleAutoCollapse(ep.key);
     }
     if (autoStartRest) {
@@ -943,135 +943,15 @@ export function TodayView({
 
               {/* Set Rows */}
               <div className="divide-y divide-white/5">
-                {visibleSets.map((sl) => {
-                  const inactive = !sl.planActive;
-                  return (
-                    <div
-                      key={sl.key}
-                      className={`p-3 sm:px-4 space-y-2 transition-colors ${
-                        inactive
-                          ? 'opacity-45 bg-black/20'
-                          : sl.isLogged
-                            ? 'bg-lime-500/[0.05]'
-                            : ''
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 sm:gap-3">
-                        {/* Set Badge */}
-                        <div className="w-11 shrink-0 text-center">
-                          <div className="text-[10px] font-semibold uppercase text-slate-500">
-                            Set {sl.setNumber}
-                          </div>
-                          <div className="font-tabular text-[11px] text-slate-300 leading-tight">
-                            {inactive
-                              ? 'Off'
-                              : isBw
-                                ? `×${sl.planReps}`
-                                : `${sl.planLb !== null ? fmtNum(sl.planLb, sl.planLb % 1 === 0 ? 0 : 1) : '—'}×${sl.planReps}`}
-                          </div>
-                        </div>
-
-                        {/* Inputs */}
-                        <div className={`flex-1 grid gap-2 ${isBw ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                          {!isBw && (
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              disabled={inactive}
-                              aria-label={`${ep.exerciseName} set ${sl.setNumber} weight`}
-                              placeholder={sl.planLb !== null ? `${fmtNum(sl.planLb, sl.planLb % 1 === 0 ? 0 : 1)}` : 'lb'}
-                              value={sl.actualLb ?? ''}
-                              onChange={(e) =>
-                                onUpdateSet(sl.key, {
-                                  actualLb: parseNullableNumber(e.target.value),
-                                })
-                              }
-                              className="h-11 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-400/60"
-                            />
-                          )}
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            disabled={inactive}
-                            aria-label={`${ep.exerciseName} set ${sl.setNumber} reps`}
-                            placeholder={sl.planReps !== null ? `${sl.planReps} reps` : 'reps'}
-                            value={sl.actualReps ?? ''}
-                            onChange={(e) =>
-                              onUpdateSet(sl.key, {
-                                actualReps: parseNullableNumber(e.target.value),
-                              })
-                            }
-                            className="h-11 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-400/60"
-                          />
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            step="0.5"
-                            min="1"
-                            max="10"
-                            disabled={inactive}
-                            aria-label={`${ep.exerciseName} set ${sl.setNumber} RPE`}
-                            placeholder="RPE"
-                            value={sl.rpe ?? ''}
-                            onChange={(e) =>
-                              onUpdateSet(sl.key, {
-                                rpe: parseNullableNumber(e.target.value),
-                              })
-                            }
-                            className="h-11 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-400/60"
-                          />
-                        </div>
-
-                        {/* Check toggle */}
-                        <button
-                          type="button"
-                          disabled={inactive}
-                          onClick={() => handleQuickLogSet(ep, sl)}
-                          title={sl.isLogged ? 'Unmark set' : 'Log set'}
-                          className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all cursor-pointer ${
-                            inactive
-                              ? 'bg-white/[0.02] border-white/5 text-slate-600 cursor-not-allowed'
-                              : sl.isLogged
-                                ? 'bg-lime-400 text-slate-950 border-lime-300 shadow-[0_0_16px_rgba(163,230,53,0.3)]'
-                                : 'bg-white/5 hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-200 border-white/10'
-                          }`}
-                        >
-                          <Check className="w-5 h-5" />
-                        </button>
-                      </div>
-
-                      {/* Quick RPE tap chips on active unlogged or focused final set */}
-                      {!inactive && (
-                        <div className="flex items-center justify-between pl-13 pr-13 gap-1">
-                          <div className="flex items-center gap-1">
-                            <span className="text-[10px] text-slate-500 mr-1">RPE:</span>
-                            {RPE_CHIPS.map((r) => (
-                              <button
-                                key={r}
-                                type="button"
-                                onClick={() => onUpdateSet(sl.key, { rpe: r })}
-                                className={`px-2 py-0.5 rounded-md font-tabular text-[11px] font-semibold cursor-pointer border transition-colors ${
-                                  sl.rpe === r
-                                    ? r === 10
-                                      ? 'bg-rose-500/25 text-rose-200 border-rose-400/40'
-                                      : 'bg-cyan-400/20 text-cyan-200 border-cyan-400/40'
-                                    : 'bg-white/[0.03] text-slate-400 border-white/5 hover:bg-white/10'
-                                }`}
-                              >
-                                {r}
-                              </button>
-                            ))}
-                          </div>
-                          {sl.tracksE1rm && sl.e1rmLb !== null && (
-                            <span className="font-tabular text-[10px] text-lime-300/90 hidden sm:inline">
-                              e1RM {fmtNum(sl.e1rmLb, 1)}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {visibleSets.map((sl) => (
+                  <SetRow
+                    key={sl.key}
+                    exerciseName={ep.exerciseName}
+                    set={sl}
+                    onUpdate={(patch) => onUpdateSet(sl.key, patch)}
+                    onToggleLogged={() => handleQuickLogSet(ep, sl)}
+                  />
+                ))}
               </div>
 
               {/* Exercise Note Footer */}
