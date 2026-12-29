@@ -661,6 +661,7 @@ export default function App() {
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
           onUpdateExerciseNote={handleUpdateExerciseNote}
+          onSetTargetOverride={handleSetTargetOverride}
           onClearTargetOverride={handleClearTargetOverride}
           onJumpToSession={handleJumpToSession}
         />

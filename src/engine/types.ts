@@ -206,6 +206,33 @@ export interface NextTargetOverride {
   reps: number;
 }
 
+export interface DifficultySessionEvidence {
+  blockId?: string;
+  blockName?: string;
+  week: number;
+  weekLabel: string;
+  dateIso: string;
+  dateLabel: string;
+  finalLb: number | null;
+  finalReps: number;
+  finalRpe: number;
+  finalRpeSource: RpeSource;
+  issues: string[];
+  summary: string;
+}
+
+export interface RepeatedDifficultyReview {
+  sessions: [DifficultySessionEvidence, DifficultySessionEvidence];
+  alreadyReduced: boolean;
+  suggestedOverride: NextTargetOverride | null;
+  suggestedLabel: string | null;
+  targetWeek: number | null;
+  targetWeekLabel: string | null;
+  canApply: boolean;
+  isApplied: boolean;
+  reason: string;
+}
+
 export interface SessionLogInput {
   plannedCardio?: string;
   planMin?: number;
@@ -540,6 +567,9 @@ export interface ComputedExercisePlan {
   increaseThresholdLabel: string | null;
   nextRegularTarget: NextTargetSummary | null;
   decisionReason: string;
+  earlierSetIssues: string[];
+  heldByEarlierSet: boolean;
+  repeatedDifficultyReview: RepeatedDifficultyReview | null;
   incrementLb: number | null;
   setRangeLabel: string;
   notes: string;

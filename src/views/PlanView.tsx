@@ -6,6 +6,7 @@ import { CALENDAR_DAYS, weekLabel, weekName } from '../engine/schedule';
 import type {
   ComputedWorkbook,
   DayOfWeek,
+  NextTargetOverride,
   SessionLogInput,
   SessionStatus,
   SetLogInput,
@@ -25,6 +26,12 @@ interface PlanViewProps {
   onUpdateSession: (key: string, patch: Partial<SessionLogInput>) => void;
   onUpdateSet: (key: string, patch: Partial<SetLogInput>) => void;
   onUpdateExerciseNote: (epKey: string, note: string) => void;
+  onSetTargetOverride: (
+    week: number,
+    day: DayOfWeek,
+    exerciseId: string,
+    override: NextTargetOverride
+  ) => void;
   onClearTargetOverride: (week: number, day: DayOfWeek, exerciseId: string) => void;
   onJumpToSession: (week: number, day: DayOfWeek) => void;
 }
@@ -34,6 +41,7 @@ export function PlanView({
   onUpdateSession,
   onUpdateSet,
   onUpdateExerciseNote,
+  onSetTargetOverride,
   onClearTargetOverride,
   onJumpToSession,
 }: PlanViewProps) {
@@ -517,7 +525,47 @@ export function PlanView({
                       )}
                     </td>
                     <td className="px-3 py-2 max-w-[260px] whitespace-normal text-[11px] leading-snug text-slate-300">
-                      {ep.decisionReason || '—'}
+                      <div>{ep.decisionReason || '—'}</div>
+                      {ep.repeatedDifficultyReview && (
+                        <div className="mt-1 p-1.5 rounded-lg bg-amber-500/12 border border-amber-400/30 text-[10px] text-amber-100 space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-bold uppercase tracking-wider text-amber-200">
+                              Review
+                            </span>
+                            {ep.repeatedDifficultyReview.isApplied ? (
+                              <span className="text-lime-200 font-semibold">
+                                Applied ({ep.repeatedDifficultyReview.suggestedLabel})
+                              </span>
+                            ) : ep.repeatedDifficultyReview.alreadyReduced ? (
+                              <span className="text-slate-300">Auto-reduced</span>
+                            ) : (
+                              ep.repeatedDifficultyReview.canApply &&
+                              ep.repeatedDifficultyReview.suggestedOverride &&
+                              ep.repeatedDifficultyReview.targetWeek !== null && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onSetTargetOverride(
+                                      ep.repeatedDifficultyReview!.targetWeek!,
+                                      ep.day,
+                                      ep.exerciseId,
+                                      ep.repeatedDifficultyReview!.suggestedOverride!
+                                    )
+                                  }
+                                  className="px-1.5 py-0.5 rounded bg-amber-400/25 hover:bg-amber-400/35 text-amber-50 font-bold border border-amber-400/45 cursor-pointer"
+                                >
+                                  Apply {ep.repeatedDifficultyReview.suggestedLabel}
+                                </button>
+                              )
+                            )}
+                          </div>
+                          <div className="text-slate-200/90">
+                            {ep.repeatedDifficultyReview.sessions
+                              .map((s) => `${s.weekLabel} (${s.dateLabel})`)
+                              .join(' & ')}
+                          </div>
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <input

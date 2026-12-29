@@ -538,6 +538,57 @@ export function TodayView({
     );
   };
 
+  const renderRepeatedDifficultyBanner = (ep: ComputedExercisePlan, className: string) => {
+    const review = ep.repeatedDifficultyReview;
+    if (!review) return null;
+    return (
+      <div
+        className={`${className} px-3 py-2.5 rounded-xl bg-amber-500/12 border border-amber-400/35 space-y-1.5 text-[11px] text-amber-100`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[10px] text-amber-200">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            Repeated difficulty review
+          </span>
+          {review.isApplied ? (
+            <span className="px-2 py-0.5 rounded bg-lime-500/20 text-lime-200 border border-lime-400/35 text-[10px] font-bold">
+              Applied ({review.suggestedLabel})
+            </span>
+          ) : review.alreadyReduced ? (
+            <span className="px-2 py-0.5 rounded bg-white/10 text-slate-200 border border-white/15 text-[10px] font-semibold">
+              Auto-reduction applied
+            </span>
+          ) : (
+            review.canApply &&
+            review.suggestedOverride &&
+            review.targetWeek !== null && (
+              <button
+                type="button"
+                onClick={() =>
+                  onSetTargetOverride(
+                    review.targetWeek!,
+                    ep.day,
+                    ep.exerciseId,
+                    review.suggestedOverride!
+                  )
+                }
+                className="min-h-[30px] px-2.5 rounded-lg bg-amber-400/25 hover:bg-amber-400/35 text-amber-50 font-bold border border-amber-400/45 cursor-pointer"
+              >
+                Apply {review.suggestedLabel}
+              </button>
+            )
+          )}
+        </div>
+        <p className="text-amber-100/95 leading-snug">{review.reason}</p>
+        <ul className="space-y-0.5 text-[10px] font-tabular text-slate-200/90">
+          {review.sessions.map((s) => (
+            <li key={`${s.blockId ?? 'cur'}-${s.week}`}>• {s.summary}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+
   const handleTypedSetLogged = (
     ep: ComputedExercisePlan,
     rpe: number | null,
@@ -1191,6 +1242,7 @@ export function TodayView({
                   </div>
                 )}
                 {renderRpeConfirmBanner(ep, 'mx-3 mb-3')}
+                {renderRepeatedDifficultyBanner(ep, 'mx-3 mb-3')}
                 {rest.ownerKey === ep.key && (
                   <div className="px-3 pb-3">{renderRestTimer(ep)}</div>
                 )}
@@ -1478,6 +1530,7 @@ export function TodayView({
                 )}
 
                 {renderRpeConfirmBanner(ep, 'mt-1')}
+                {renderRepeatedDifficultyBanner(ep, 'mt-1')}
 
                 {ep.noRackNote && (
                   <div className="mt-1 px-3 py-2 rounded-xl bg-cyan-500/8 border border-cyan-400/25 flex items-start gap-1.5 text-[11px] text-cyan-100">
