@@ -8,7 +8,8 @@ import type {
 /**
  * Curated variation catalog strictly matching actual gym equipment:
  * - Apartment (Mon/Thu default): Smith machine, dumbbells (5–50 lb by 5 lb, gap 55–70, plus 75 lb pair),
- *   adjustable bench + decline adjustable sit-up bench, mat/step, single kettlebells up to 50 lb, bodyweight.
+ *   adjustable bench + decline adjustable sit-up bench, mat/step, single kettlebells up to 50 lb, bodyweight,
+ *   and a barbell with NO rack, stands or safety bars: only lifts that start from the floor or the lap.
  * - Office (Tue/Wed/Fri default): Barbells + squat rack + flat/incline benches, dumbbells + benches,
  *   dual cable stack / crossover + lat pulldown, EZ-bar, adjustable chest/shoulder press machine,
  *   assisted pull-up machine, standard plate-loaded leg press + cable leg press machine,
@@ -148,8 +149,18 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
-      cue: 'Smooth hinge to mid-shin with lats tight when at the office.',
+      gymFit: 'Both',
+      cue: 'Lift the bar from the floor, then hinge smoothly to mid-shin with lats tight.',
+    },
+    {
+      id: 'barbell-hip-thrust',
+      slotId: 'db-rdl',
+      name: 'Barbell hip thrust',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell + bench',
+      gymFit: 'Both',
+      cue: 'Sit against the bench, roll the bar over your hips, and pause 1 second at the top.',
     },
   ],
   'db-calf-raise': [
@@ -651,7 +662,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Pull slack out of bar, lats packed tight, push floor away.',
       isDefault: true,
     },
@@ -662,7 +673,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Wider stance, toes angled out, keep chest tall off the floor.',
     },
     {
@@ -683,7 +694,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Smith machine',
       gymFit: 'Apartment',
-      cue: 'Heavy apartment hinge fallback when no barbell is available.',
+      cue: 'Lower-setup hinge on a fixed bar path when you do not want to pull from the floor.',
     },
     {
       id: 'db-rdl-wed',
@@ -778,7 +789,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Torso parallel, crisp pull from floor each rep; brace hard.',
     },
     {
@@ -927,7 +938,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Avoid hip heave; pause briefly at shoulder height.',
     },
     {
@@ -1080,6 +1091,16 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       equipment: 'Single kettlebell (≤50 lb)',
       gymFit: 'Apartment',
       cue: 'Pause at top with shoulder blade packed down.',
+    },
+    {
+      id: 'barbell-row-thu',
+      slotId: 'single-arm-db-row',
+      name: 'Bent-over barbell row',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'Lift the bar from the floor, hold a flat-back hinge, and pull to your lower ribs.',
     },
     {
       id: 'single-arm-cable-row-thu-off',
@@ -1315,7 +1336,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Great hinge complement if low back feels fresh after squats.',
     },
     {
