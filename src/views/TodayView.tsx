@@ -871,7 +871,7 @@ export function TodayView({
                     )}
                     {/* On a one-day no-rack swap, "next" is the planned lift's weight, not this one's */}
                     {!isBw && ep.nextBaseLb !== null && ep.action && ep.action !== 'Log all sets' &&
-                      !(ep.isSessionSwap && ep.noRackNote) && (
+                      !(ep.isSessionSwap && ep.noRackNote !== null) && (
                       <span className="text-slate-400">
                         Next:{' '}
                         <strong className="text-cyan-300">
@@ -947,7 +947,10 @@ export function TodayView({
                 )}
 
                 {ep.noRackWarning && (
-                  <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex items-start gap-1.5 text-[11px] text-amber-100">
+                  <div
+                    role="status"
+                    className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex items-start gap-1.5 text-[11px] text-amber-100"
+                  >
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-px" />
                     <span>{ep.noRackWarning}</span>
                   </div>

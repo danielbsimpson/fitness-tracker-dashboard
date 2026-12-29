@@ -9,6 +9,8 @@ import type {
 
 type NoRackLimits = Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
 
+const BAR_WEIGHT_LB = 45;
+
 export function isVariationAvailableAtGym(
   gymFit: 'Apartment' | 'Office' | 'Both',
   gym: GymLocation
@@ -57,7 +59,7 @@ export function getApartmentDbRackWarning(
   return null;
 }
 
-/** The weight limit a lift follows at this gym, or null when none applies. */
+/** The total bar weight a lift is limited to at this gym, or null when no limit applies. */
 export function getNoRackLimitLb(
   lift: NoRackLift | undefined,
   gym: GymLocation,
@@ -67,33 +69,46 @@ export function getNoRackLimitLb(
   return lift === 'press' ? limits.noRackPressLimitLb : limits.noRackSquatLimitLb;
 }
 
-/** The heaviest weight at or under a limit that can be built in steps of `incrementLb`. */
-export function heaviestLoadableLb(
-  limitLb: number | null,
-  incrementLb: number | null
-): number | null {
-  if (limitLb === null || !incrementLb || incrementLb <= 0) return limitLb;
-  const loadable = Math.floor(limitLb / incrementLb) * incrementLb;
-  return loadable > 0 ? loadable : limitLb;
+const isLoggedBySide = (loadMode: LoadMode) =>
+  loadMode === 'Per side' || loadMode === 'Per hand';
+
+/** A total bar weight as this load mode logs it: all of it, or the plates on one side. */
+function asLoggedLb(totalLb: number, loadMode: LoadMode): number {
+  return isLoggedBySide(loadMode) ? Math.max(0, (totalLb - BAR_WEIGHT_LB) / 2) : totalLb;
 }
 
-export function getNoRackNote(limitLb: number | null, atLimit: boolean): string | null {
+/** The heaviest weight within a total-bar limit that can be built in steps of `incrementLb`. */
+export function heaviestLoadableLb(
+  limitLb: number | null,
+  loadMode: LoadMode,
+  incrementLb: number | null
+): number | null {
   if (limitLb === null) return null;
+  const loggedLb = asLoggedLb(limitLb, loadMode);
+  if (!incrementLb || incrementLb <= 0) return loggedLb;
+  const loadable = Math.floor(loggedLb / incrementLb) * incrementLb;
+  return loadable > 0 ? loadable : loggedLb;
+}
+
+export function getNoRackNote(atLimit: boolean): string {
   const note = 'No safety bars: stop a couple of reps before failure.';
   return atLimit
-    ? `${note} You are at your ${limitLb} lb limit, so add reps, not weight.`
+    ? `${note} You are at your weight limit, so add reps, not weight.`
     : note;
 }
 
 export function getNoRackWarning(
   limitLb: number | null,
-  sets: Array<{ actualLb: number | null }>
+  loadMode: LoadMode,
+  actualLb: number | null
 ): string | null {
-  if (limitLb === null) return null;
-  const heaviestLb = Math.max(...sets.map((s) => s.actualLb ?? 0));
-  return heaviestLb > limitLb
-    ? `${heaviestLb} lb is over your ${limitLb} lb limit for lifting without safety bars.`
-    : null;
+  if (limitLb === null || actualLb === null || actualLb <= asLoggedLb(limitLb, loadMode)) {
+    return null;
+  }
+  const lifted = isLoggedBySide(loadMode)
+    ? `${actualLb} lb ${loadMode.toLowerCase()} plus the bar`
+    : `${actualLb} lb`;
+  return `${lifted} is over your ${limitLb} lb limit for lifting without safety bars.`;
 }
 
 /** Falls back to the default limits when saved or imported data has none that make sense. */

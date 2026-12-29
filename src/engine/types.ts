@@ -120,7 +120,7 @@ export interface ExerciseConfigOverride {
   restSecOverride?: number;
 }
 
-/** Which no-rack weight limit a light barbell lift follows at the apartment. */
+/** Which no-rack weight limit a barbell lift follows at the apartment. */
 export type NoRackLift = 'press' | 'squat';
 
 export interface ExerciseVariation {
@@ -133,7 +133,10 @@ export interface ExerciseVariation {
   gymFit: 'Apartment' | 'Office' | 'Both';
   cue: string;
   isDefault?: boolean;
-  /** Set on light barbell lifts that are weight-limited wherever there is no rack. */
+  /**
+   * Set on barbell lifts that are weight-limited where there is no rack. At either gym they
+   * are not a bench press or back squat, so they never count toward the Big 3 goals.
+   */
   noRackLift?: NoRackLift;
 }
 
@@ -307,6 +310,8 @@ export interface ComputedSetLog {
   tracksE1rm: boolean;
   loadMode: LoadMode;
   status: SetStatus;
+  /** Set when the entered weight is over the no-rack limit. */
+  noRackWarning: string | null;
   notes: string;
   setIndexGlobal: number; // 1..1164
 }
@@ -335,7 +340,7 @@ export interface ComputedExercisePlan {
   dbRackWarning: string | null;
   /** Safety reminder for a light barbell lift done without a rack. */
   noRackNote: string | null;
-  /** Set when an entered weight is over the no-rack limit. */
+  /** The warning for the heaviest set entered over the no-rack limit. */
   noRackWarning: string | null;
   goalWeightLb: number | null;
   inMaintenanceMode: boolean;
@@ -345,6 +350,8 @@ export interface ComputedExercisePlan {
   tracksE1rm: boolean;
   planSets: number;
   baseTopLb: number | null;
+  /** The base weight before any no-rack limit, for replaying this week from a saved copy. */
+  unlimitedBaseLb: number | null;
   planTopLb: number | null;
   completedSets: number;
   finalLb: number | null;

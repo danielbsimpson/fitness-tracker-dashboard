@@ -511,6 +511,11 @@ export function PlanView({
                           className="w-16 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
                         />
                       )}
+                      {sl.noRackWarning && (
+                        <p className="mt-1 w-44 text-[11px] leading-snug text-amber-200">
+                          {sl.noRackWarning}
+                        </p>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <input

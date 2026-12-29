@@ -1,18 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getVariationsForSlot } from '../../data/exerciseVariations';
 import { createDefaultTrainingState } from '../../data/templateData';
 import { computeWorkbook, setLogKey } from '../calculations';
 import { validateAndNormalizeState } from '../storage';
-import { applyExerciseSwap, isVariationAvailableAtGym, setSessionGymOverride } from '../swaps';
+import { applyExerciseSwap, setSessionGymOverride } from '../swaps';
 import type { ApplySwapParams } from '../swaps';
 import type { DayOfWeek, TrainingState } from '../types';
-
-/** What the swap window offers for an exercise at the apartment. */
-function apartmentOptions(slotId: string): string[] {
-  return getVariationsForSlot(slotId)
-    .filter((v) => isVariationAvailableAtGym(v.gymFit, 'Apartment'))
-    .map((v) => v.name);
-}
+import { apartmentOptions, plan } from './helpers';
 
 const DAY: Record<string, DayOfWeek> = {
   'smith-squat': 'Monday',
@@ -40,12 +33,6 @@ function swapIn(
     incrementLb: 5,
     ...options,
   });
-}
-
-function plan(state: TrainingState, week: number, slotId: string) {
-  return computeWorkbook(state).exercisePlans.find(
-    (e) => e.week === week && e.exerciseId === slotId,
-  )!;
 }
 
 /** Logs every planned set of one workout at the same weight, reps and RPE. */
@@ -239,7 +226,6 @@ describe('Light apartment pressing and squatting (no rack)', () => {
 
   it('leaves the office bench press and back squat weights alone', () => {
     let state = createDefaultTrainingState();
-    const usual = { bench: plan(state, 3, 'bench-press'), squat: plan(state, 3, 'back-squat') };
     for (const [slotId, variationId] of [
       ['bench-press', 'barbell-floor-press'],
       ['back-squat', 'zercher-squat'],
@@ -249,8 +235,7 @@ describe('Light apartment pressing and squatting (no rack)', () => {
       state = logSets(state, 2, slotId, 95, 12, 6);
     }
     // Default starting weights, untouched by the light week 2
-    expect(usual.squat.planTopLb).toBe(275);
-    expect(plan(state, 3, 'bench-press').planTopLb).toBe(usual.bench.planTopLb);
+    expect(plan(state, 3, 'bench-press').planTopLb).toBe(185);
     expect(plan(state, 3, 'back-squat').planTopLb).toBe(275);
     expect(plan(state, 3, 'back-squat').exerciseName).toBe('Barbell back squat');
   });
@@ -262,7 +247,7 @@ describe('Light apartment pressing and squatting (no rack)', () => {
     const light = plan(floorPress(115), 3, 'smith-bench');
     expect(light.noRackNote).toBe('No safety bars: stop a couple of reps before failure.');
     expect(plan(floorPress(135), 3, 'smith-bench').noRackNote).toBe(
-      'No safety bars: stop a couple of reps before failure. You are at your 135 lb limit, so add reps, not weight.',
+      'No safety bars: stop a couple of reps before failure. You are at your weight limit, so add reps, not weight.',
     );
     expect(plan(createDefaultTrainingState(), 3, 'smith-bench').noRackNote).toBeNull();
 
@@ -273,6 +258,38 @@ describe('Light apartment pressing and squatting (no rack)', () => {
       205,
     );
     expect(plan(office, 3, 'back-squat').noRackNote).toBeNull();
+  });
+
+  it('does not ask for more reps right after a missed set at the limit', () => {
+    let state = swapIn(
+      createDefaultTrainingState(),
+      'smith-bench',
+      'barbell-floor-press-thu',
+      135,
+    );
+    state = logSets(state, 1, 'smith-bench', 135, 4, 10);
+    expect(plan(state, 1, 'smith-bench')).toMatchObject({
+      action: 'Reduce',
+      noRackNote: 'No safety bars: stop a couple of reps before failure.',
+    });
+  });
+
+  it('counts the bar when the lift is logged by the weight on each side', () => {
+    let state = swapIn(
+      createDefaultTrainingState(),
+      'smith-bench',
+      'barbell-floor-press-thu',
+      200,
+      { loadMode: 'Per side' },
+    );
+    // 45 lb a side on a 45 lb bar is 135 lb
+    expect(plan(state, 3, 'smith-bench').planTopLb).toBe(45);
+    state = logSets(state, 3, 'smith-bench', 45, 6, 7);
+    expect(plan(state, 3, 'smith-bench').noRackWarning).toBeNull();
+    state = logSets(state, 3, 'smith-bench', 50, 6, 7);
+    expect(plan(state, 3, 'smith-bench').noRackWarning).toBe(
+      '50 lb per side plus the bar is over your 135 lb limit for lifting without safety bars.',
+    );
   });
 
   it('allows a set above the limit but warns about it', () => {
@@ -288,9 +305,63 @@ describe('Light apartment pressing and squatting (no rack)', () => {
     const over = plan(logSets(start, 3, 'smith-bench', 155, 6, 7), 3, 'smith-bench');
     expect(over.completedSets).toBe(4);
     expect(over.finalLb).toBe(155);
+    expect(over.sets[0].noRackWarning).toBe(over.noRackWarning);
+    expect(atLimit.sets[0].noRackWarning).toBeNull();
     expect(over.noRackWarning).toBe(
       '155 lb is over your 135 lb limit for lifting without safety bars.',
     );
+  });
+
+  it('shares progress between gyms, except that a light day never lowers office weights', () => {
+    const at = (state: TrainingState, week: number, gym: 'Apartment' | 'Office') =>
+      setSessionGymOverride(state, week, 'Friday', gym);
+    const frontSquat = (startLb: number | null) =>
+      at(
+        swapIn(createDefaultTrainingState(), 'back-squat', 'barbell-front-squat', startLb),
+        1,
+        'Apartment',
+      );
+
+    // Below the limit, progress at the apartment counts at the office, and the other way round
+    let state = logSets(frontSquat(95), 1, 'back-squat', 95, 6, 7);
+    expect(plan(state, 1, 'back-squat').nextBaseLb).toBe(100);
+    expect(plan(state, 2, 'back-squat').planTopLb).toBe(100);
+    state = logSets(state, 2, 'back-squat', 120, 6, 7);
+    expect(plan(at(state, 3, 'Apartment'), 3, 'back-squat').planTopLb).toBe(125);
+
+    // With no starting weight, the first logged weight carries over too
+    state = logSets(frontSquat(null), 1, 'back-squat', 115, 6, 7);
+    expect(plan(state, 2, 'back-squat').planTopLb).toBe(120);
+
+    // The weeks already logged keep their plan when the lift is later swapped everywhere
+    state = logSets(frontSquat(205), 1, 'back-squat', 135, 8, 7);
+    state = logSets(state, 2, 'back-squat', 205, 5, 8);
+    state = swapIn(state, 'back-squat', 'back-squat', 275, { scope: 'all-unlogged' });
+    expect(plan(state, 1, 'back-squat').planTopLb).toBe(135);
+    expect(plan(state, 2, 'back-squat').planTopLb).toBe(205);
+    expect(plan(state, 3, 'back-squat').planTopLb).toBe(275);
+
+    // Struggling on a light day only lowers the light days
+    state = logSets(frontSquat(205), 1, 'back-squat', 135, 3, 10);
+    expect(plan(state, 2, 'back-squat').planTopLb).toBe(205);
+    expect(plan(at(state, 2, 'Apartment'), 2, 'back-squat').planTopLb).toBe(130);
+  });
+
+  it('keeps the planned light weight through a one-day swap to something else', () => {
+    let state = swapIn(
+      createDefaultTrainingState(),
+      'smith-bench',
+      'barbell-floor-press-thu',
+      200,
+    );
+    state = logSets(state, 1, 'smith-bench', 135, 4, 10);
+    state = swapIn(state, 'smith-bench', 'flat-db-bench-apt', 50, {
+      scope: 'session',
+      week: 2,
+      loadMode: 'Per hand',
+    });
+    expect(plan(state, 2, 'smith-bench')).toMatchObject({ planTopLb: 50, nextBaseLb: 130 });
+    expect(plan(state, 3, 'smith-bench').planTopLb).toBe(130);
   });
 
   it('loads older or damaged saved data with 135 lb limits and keeps chosen ones', () => {

@@ -348,7 +348,7 @@ export function applyExerciseSwap(
             kind: 'history-lock',
             loadMode: ep.loadMode,
             incrementLb: ep.loadMode === 'Bodyweight' ? null : ep.incrementLb,
-            topLoadLb: ep.loadMode === 'Bodyweight' ? null : ep.baseTopLb,
+            topLoadLb: ep.loadMode === 'Bodyweight' ? null : ep.unlimitedBaseLb,
           };
           if (ep.activeVariationId === 'custom') {
             lockEntry.customName = ep.exerciseName;

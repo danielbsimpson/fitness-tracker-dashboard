@@ -1,27 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISE_VARIATIONS, getVariationsForSlot } from '../../data/exerciseVariations';
+import { EXERCISE_VARIATIONS } from '../../data/exerciseVariations';
 import { createDefaultTrainingState } from '../../data/templateData';
 import { computeWorkbook, setLogKey } from '../calculations';
 import {
   applyExerciseSwap,
   findLastLoggedTopLoadForVariation,
-  isVariationAvailableAtGym,
   setSessionGymOverride,
 } from '../swaps';
-import type { TrainingState } from '../types';
-
-/** What the swap window offers for an exercise at the apartment. */
-function apartmentOptions(slotId: string): string[] {
-  return getVariationsForSlot(slotId)
-    .filter((v) => isVariationAvailableAtGym(v.gymFit, 'Apartment'))
-    .map((v) => v.name);
-}
-
-function plan(state: TrainingState, week: number, slotId: string) {
-  return computeWorkbook(state).exercisePlans.find(
-    (e) => e.week === week && e.exerciseId === slotId,
-  )!;
-}
+import { apartmentOptions, plan } from './helpers';
 
 describe('Apartment barbell (no rack)', () => {
   it('offers barbell Romanian deadlift and hip thrust on Monday', () => {
