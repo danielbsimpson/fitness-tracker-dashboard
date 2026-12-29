@@ -10,6 +10,7 @@ import {
   MapPin,
   Play,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -742,6 +743,12 @@ export function TodayView({
                           )
                         )}
                       </div>
+                      {ep.noRackWarning && (
+                        <div className="flex items-start gap-1.5 mt-1 text-[11px] text-amber-200">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-px" />
+                          <span>{ep.noRackWarning}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -862,7 +869,9 @@ export function TodayView({
                         </strong>
                       </span>
                     )}
-                    {!isBw && ep.nextBaseLb !== null && ep.action && ep.action !== 'Log all sets' && (
+                    {/* On a one-day no-rack swap, "next" is the planned lift's weight, not this one's */}
+                    {!isBw && ep.nextBaseLb !== null && ep.action && ep.action !== 'Log all sets' &&
+                      !(ep.isSessionSwap && ep.noRackNote !== null) && (
                       <span className="text-slate-400">
                         Next:{' '}
                         <strong className="text-cyan-300">
@@ -927,6 +936,23 @@ export function TodayView({
                     >
                       Swap for {activeSession.gym}
                     </button>
+                  </div>
+                )}
+
+                {ep.noRackNote && (
+                  <div className="mt-1 px-3 py-2 rounded-xl bg-cyan-500/8 border border-cyan-400/25 flex items-start gap-1.5 text-[11px] text-cyan-100">
+                    <ShieldAlert className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-px" />
+                    <span>{ep.noRackNote}</span>
+                  </div>
+                )}
+
+                {ep.noRackWarning && (
+                  <div
+                    role="status"
+                    className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex items-start gap-1.5 text-[11px] text-amber-100"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-px" />
+                    <span>{ep.noRackWarning}</span>
                   </div>
                 )}
 

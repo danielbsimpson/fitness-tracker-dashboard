@@ -35,6 +35,18 @@ export interface ExerciseSwapSelection {
 
 export interface SessionExerciseSwap extends ExerciseSwapSelection {
   kind: 'session' | 'history-lock';
+  /** On a history lock, the lighter weight its no-rack days had reached. */
+  limitedTopLoadLb?: number;
+}
+
+/**
+ * What an exercise carries from one week into the next. Days held to a no-rack limit progress in
+ * `limitedLb`, so a light day can raise the normal weight but never lower it.
+ */
+export interface CarriedLoad {
+  normalLb: number | null;
+  /** Null until a limited day, and again once a normal day has been logged. */
+  limitedLb: number | null;
 }
 
 export interface ScheduledVariationChange extends ExerciseSwapSelection {
@@ -76,6 +88,10 @@ export interface GlobalAssumptions {
   strengthMaintenanceMaxReps: number;
   longTermRhrTarget: number;
   longTermVo2Target: number;
+  /** Heaviest total bar weight planned for floor presses where there is no rack. */
+  noRackPressLimitLb: number;
+  /** Heaviest total bar weight planned for front and Zercher squats where there is no rack. */
+  noRackSquatLimitLb: number;
   /** Calendar slots (0 = Monday … 6 = Sunday) taken as breaks, by week key ("w3"). */
   breakDays: Record<string, number[]>;
   /** Training weeks (0..12) pushed back by a vacation; see schedule.ts for the timeline. */
@@ -116,6 +132,9 @@ export interface ExerciseConfigOverride {
   restSecOverride?: number;
 }
 
+/** Which no-rack weight limit a barbell lift follows at the apartment. */
+export type NoRackLift = 'press' | 'squat';
+
 export interface ExerciseVariation {
   id: string;
   slotId: string;
@@ -126,12 +145,19 @@ export interface ExerciseVariation {
   gymFit: 'Apartment' | 'Office' | 'Both';
   cue: string;
   isDefault?: boolean;
+  /**
+   * Set on barbell lifts that are weight-limited where there is no rack. At either gym they
+   * are not a bench press or back squat, so they never count toward the Big 3 goals.
+   */
+  noRackLift?: NoRackLift;
 }
 
 export interface VariationPreset {
   id: string;
   label: string;
   description: string;
+  /** Limits the preset to this gym's days. Unmapped exercises it covers return to their default. */
+  gym?: GymLocation;
   mapping: Record<string, string>;
 }
 
@@ -298,6 +324,8 @@ export interface ComputedSetLog {
   tracksE1rm: boolean;
   loadMode: LoadMode;
   status: SetStatus;
+  /** Set when the entered weight is over the no-rack limit. */
+  noRackWarning: string | null;
   notes: string;
   setIndexGlobal: number; // 1..1164
 }
@@ -324,6 +352,10 @@ export interface ComputedExercisePlan {
   variationGymFit: 'Apartment' | 'Office' | 'Both';
   isAvailableAtGym: boolean;
   dbRackWarning: string | null;
+  /** Safety reminder for a light barbell lift done without a rack. */
+  noRackNote: string | null;
+  /** The warning for the heaviest set entered over the no-rack limit. */
+  noRackWarning: string | null;
   goalWeightLb: number | null;
   inMaintenanceMode: boolean;
   maintenanceRepRangeLabel: string | null;
@@ -332,6 +364,8 @@ export interface ComputedExercisePlan {
   tracksE1rm: boolean;
   planSets: number;
   baseTopLb: number | null;
+  /** The weights this week started from, before any limit or week-type adjustment. */
+  carriedLoad: CarriedLoad;
   planTopLb: number | null;
   completedSets: number;
   finalLb: number | null;

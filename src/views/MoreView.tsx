@@ -398,6 +398,43 @@ export function MoreView({
             </div>
           </div>
 
+          {/* No-Rack Weight Limits */}
+          <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div>
+              <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
+                Apartment No-Rack Limits
+              </h3>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                The apartment has no safety bars, so these lifts are never planned above the limit there.
+                Weights are the total on the bar, including the bar itself.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(
+                [
+                  ['noRackPressLimitLb', 'Press Limit (lb)', 'Floor press'],
+                  ['noRackSquatLimitLb', 'Squat Limit (lb)', 'Front and Zercher squats'],
+                ] as const
+              ).map(([field, label, lifts]) => (
+                <label key={field} className="space-y-1">
+                  <span className="text-[10px] font-semibold uppercase text-slate-400">{label}</span>
+                  <input
+                    type="number"
+                    min="5"
+                    step="5"
+                    value={a[field]}
+                    onChange={(e) => {
+                      const limitLb = parseNullableNumber(e.target.value);
+                      if (limitLb !== null && limitLb > 0) onUpdateAssumptions({ [field]: limitLb });
+                    }}
+                    className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                  />
+                  <span className="block text-[11px] text-slate-400">{lifts}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
           {/* Quick Variation Presets */}
           <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
             <div>
@@ -405,10 +442,10 @@ export function MoreView({
                 Quick Exercise Variation Presets
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Rotate accessory exercises in one tap while keeping your 3 main barbell lifts on default.
+                Rotate accessory exercises in one tap while keeping your 3 main barbell lifts.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
               {VARIATION_PRESETS.map((preset) => (
                 <button
                   key={preset.id}

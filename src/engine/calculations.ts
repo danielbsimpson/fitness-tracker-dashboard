@@ -5,7 +5,14 @@ import {
 } from '../data/templateData';
 import { resolveVariationSelection } from '../data/exerciseVariations';
 import { getMacroPhase, getPhaseRhrRange } from '../data/longTermRoadmap';
-import { getApartmentDbRackWarning, isVariationAvailableAtGym } from './gymRules';
+import {
+  getApartmentDbRackWarning,
+  getNoRackLimitLb,
+  getNoRackNote,
+  getNoRackWarning,
+  heaviestLoadableLb,
+  isVariationAvailableAtGym,
+} from './gymRules';
 import {
   CALENDAR_DAYS,
   FIRST_DAY_INDEX,
@@ -21,6 +28,7 @@ import {
 } from './schedule';
 import type {
   CalendarDay,
+  CarriedLoad,
   ComputedDashboard,
   ComputedExercisePlan,
   ComputedGarminDay,
@@ -184,6 +192,11 @@ function getPlanSetsAndReps(
   return { planSets: ex.setsBuild, reps: ex.repsBuild };
 }
 
+/** Keeps a weight at or under a limit; a null limit means none applies. */
+function holdToLimit(lb: number | null, limitLb: number | null): number | null {
+  return lb === null || limitLb === null ? lb : Math.min(lb, limitLb);
+}
+
 function getGoalWeightForExercise(
   exerciseId: string,
   assumptions: GlobalAssumptions
@@ -292,7 +305,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   // 2. Exercise Plan (377 rows) & Set Log (1,261 rows) for W0–W12, plus any return weeks
   const exercisePlans: ComputedExercisePlan[] = [];
   const setLogs: ComputedSetLog[] = [];
-  const nextBaseByWeekEx = new Map<string, number | null>();
+  const carriedByWeekEx = new Map<string, CarriedLoad>();
   const plannedTrackKeyByWeekEx = new Map<string, string>();
   const epByWeekEx = new Map<string, ComputedExercisePlan>();
   const maintenanceReachedByEx = new Set<string>();
@@ -347,7 +360,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const inc = sessionSwap ? sessionSwap.incrementLb : plannedInc;
       const ratios =
         config.ratios.length >= 3 ? config.ratios : ex.defaultRatios;
-      const goalWeightLb = getGoalWeightForExercise(ex.id, assumptions);
+      // Floor presses, front squats and Zercher squats never count toward the goals, at any gym
+      const goalWeightLb = resolvedVar.noRackLift
+        ? null
+        : getGoalWeightForExercise(ex.id, assumptions);
 
       const plannedTrackKey = isHistoryLocked
         ? `${resolvedVar.activeVariationId}|${loadMode}`
@@ -362,33 +378,44 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const shortDate = formatShortDate(dt);
       const epKey = exercisePlanKey(week, ex.id);
 
+      const noRackLimitLb = getNoRackLimitLb(resolvedVar.noRackLift, sessionGym, assumptions);
+      const planLimitLb = heaviestLoadableLb(noRackLimitLb, loadMode, inc);
+      // A single-session swap carries the planned lift's weight, not its own
+      const baseLimitLb = isSessionSwap
+        ? heaviestLoadableLb(
+            getNoRackLimitLb(plannedVar.noRackLift, sessionGym, assumptions),
+            plannedLoadMode,
+            plannedInc
+          )
+        : planLimitLb;
+
       // Compute incoming base top load along the matching variation track
-      let incomingBaseTopLb: number | null = null;
+      const freshStart: CarriedLoad = {
+        normalLb:
+          trackStartTopLb !== null && Number.isFinite(trackStartTopLb) ? trackStartTopLb : null,
+        limitedLb: isHistoryLocked ? (sessionSwap?.limitedTopLoadLb ?? null) : null,
+      };
+      let incoming: CarriedLoad;
       const trackIsBw = isHistoryLocked ? isBodyweight : plannedLoadMode === 'Bodyweight';
       if (trackIsBw) {
-        incomingBaseTopLb = null;
+        incoming = { normalLb: null, limitedLb: null };
       } else if (trainingWeek === 0 || trainingWeek === 1) {
-        incomingBaseTopLb =
-          trackStartTopLb !== null && Number.isFinite(trackStartTopLb)
-            ? trackStartTopLb
-            : null;
+        incoming = freshStart;
       } else {
         // A return week previews the week it leads into, which ignores it and reads the same source
         const srcWeek = getSourceWeekForBase(trainingWeek);
         const srcKey = exercisePlanKey(srcWeek, ex.id);
-        if (plannedTrackKeyByWeekEx.get(srcKey) === plannedTrackKey) {
-          const prev = nextBaseByWeekEx.get(srcKey);
-          incomingBaseTopLb = prev !== undefined ? prev : null;
-        } else {
-          // Track changed (e.g., remaining-week swap or history lock) -> start fresh
-          incomingBaseTopLb =
-            trackStartTopLb !== null && Number.isFinite(trackStartTopLb)
-              ? trackStartTopLb
-              : null;
-        }
+        // Track changed (e.g., remaining-week swap or history lock) -> start fresh
+        incoming =
+          plannedTrackKeyByWeekEx.get(srcKey) === plannedTrackKey
+            ? (carriedByWeekEx.get(srcKey) ?? freshStart)
+            : freshStart;
       }
 
-      const baseTopLb: number | null = incomingBaseTopLb;
+      const baseTopLb: number | null =
+        baseLimitLb === null
+          ? incoming.normalLb
+          : holdToLimit(incoming.limitedLb ?? incoming.normalLb, baseLimitLb);
 
       // Plan top lb (explicit single-session swap topLoadLb applies directly even on Deload)
       let planTopLb: number | null = null;
@@ -415,9 +442,11 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           planTopLb = baseTopLb;
         }
       }
+      planTopLb = holdToLimit(planTopLb, planLimitLb);
 
-      // Single-session swaps never count toward Big 3 barbell e1RM / milestones
-      const effectiveTracksE1rm = !isSessionSwap && ex.tracksE1rm && loadMode === 'Total';
+      // Neither single-session swaps nor no-rack lifts count toward Big 3 e1RM / milestones
+      const effectiveTracksE1rm =
+        !isSessionSwap && !resolvedVar.noRackLift && ex.tracksE1rm && loadMode === 'Total';
 
       const numSlots = ex.defaultRatios.length; // 3 or 4 rows per exercise in Set Log
       const firstGlobalSet = globalSetCounter + 1;
@@ -447,7 +476,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           inc > 0 &&
           denomRatio > 0
         ) {
-          planLb = roundToIncrement((planTopLb * ratio) / denomRatio, inc);
+          planLb = holdToLimit(
+            roundToIncrement((planTopLb * ratio) / denomRatio, inc),
+            planLimitLb
+          );
         }
 
         const slKey = setLogKey(week, ex.id, s);
@@ -519,6 +551,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           tracksE1rm: effectiveTracksE1rm,
           loadMode,
           status,
+          noRackWarning: getNoRackWarning(noRackLimitLb, loadMode, actualLb),
           notes,
           setIndexGlobal: globalSetCounter,
         };
@@ -541,6 +574,11 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           ? finalActiveSet.e1rmLb
           : null;
 
+      const missedTarget =
+        finalReps !== null &&
+        finalRpe !== null &&
+        (finalReps < ex.targetFinalReps || finalRpe >= 10);
+
       let action: ProgressionAction = '';
       if (isSessionSwap) {
         action = 'Session swap';
@@ -552,11 +590,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         action = '';
       } else if (completedSets < planSets) {
         action = 'Log all sets';
-      } else if (
-        finalReps !== null &&
-        finalRpe !== null &&
-        (finalReps < ex.targetFinalReps || finalRpe >= 10)
-      ) {
+      } else if (missedTarget) {
         action = isBodyweight ? 'Reduce reps' : 'Reduce';
       } else if (
         effectiveTracksE1rm &&
@@ -574,7 +608,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         finalReps >= ex.targetFinalReps + 1 &&
         finalRpe <= assumptions.progressionRpeCeiling
       ) {
-        action = isBodyweight ? 'Build reps' : 'Increase';
+        const reachedLimit = planLimitLb !== null && finalLb !== null && finalLb >= planLimitLb;
+        action = isBodyweight || reachedLimit ? 'Build reps' : 'Increase';
       } else {
         action = 'Repeat';
       }
@@ -582,7 +617,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       let nextBaseLb: number | null = null;
       if (isSessionSwap) {
         // Carry incoming base weight forward untouched across single-session swap
-        nextBaseLb = incomingBaseTopLb;
+        nextBaseLb = baseTopLb;
       } else if (!isBodyweight) {
         if (
           action === 'Warm-up' ||
@@ -603,15 +638,31 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             effectiveTracksE1rm && goalWeightLb !== null
               ? Math.min(goalWeightLb, finalLb + inc)
               : finalLb + inc;
-        } else if (action === 'Repeat' && finalLb !== null) {
+        } else if ((action === 'Repeat' || action === 'Build reps') && finalLb !== null) {
           nextBaseLb = finalLb;
         } else {
           nextBaseLb = baseTopLb;
         }
       }
 
+      nextBaseLb = holdToLimit(nextBaseLb, baseLimitLb);
+
       plannedTrackKeyByWeekEx.set(epKey, plannedTrackKey);
-      nextBaseByWeekEx.set(epKey, nextBaseLb);
+      if (isSessionSwap) {
+        carriedByWeekEx.set(epKey, incoming);
+      } else if (baseLimitLb === null) {
+        carriedByWeekEx.set(epKey, {
+          normalLb: nextBaseLb,
+          limitedLb: completedSets === 0 ? incoming.limitedLb : null,
+        });
+      } else {
+        const raisesNormal =
+          incoming.normalLb === null || (nextBaseLb !== null && nextBaseLb > incoming.normalLb);
+        carriedByWeekEx.set(epKey, {
+          normalLb: raisesNormal ? nextBaseLb : incoming.normalLb,
+          limitedLb: nextBaseLb,
+        });
+      }
 
       const inMaintenanceMode = Boolean(
         !isSessionSwap &&
@@ -654,6 +705,15 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         variationGymFit: resolvedVar.gymFit,
         isAvailableAtGym,
         dbRackWarning,
+        noRackNote:
+          planLimitLb === null
+            ? null
+            : getNoRackNote(planTopLb !== null && planTopLb >= planLimitLb && !missedTarget),
+        noRackWarning: getNoRackWarning(
+          noRackLimitLb,
+          loadMode,
+          Math.max(...epSets.map((s) => s.actualLb ?? 0))
+        ),
         goalWeightLb,
         inMaintenanceMode,
         maintenanceRepRangeLabel:
@@ -665,6 +725,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         tracksE1rm: effectiveTracksE1rm,
         planSets,
         baseTopLb,
+        carriedLoad: incoming,
         planTopLb,
         completedSets,
         finalLb,

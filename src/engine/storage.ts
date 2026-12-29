@@ -4,6 +4,7 @@ import {
   createDefaultExerciseConfigs,
   createDefaultTrainingState,
 } from '../data/templateData';
+import { sanitizeNoRackLimits } from './gymRules';
 import { clampRestSeconds } from './restTimer';
 import { sanitizeSchedule } from './schedule';
 import type {
@@ -130,6 +131,9 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
         const sel = normalizeSwapSelection(swapObj);
         if (!sel) continue;
         swaps[slotId] = { kind: swapObj.kind, ...sel };
+        if (typeof swapObj.limitedTopLoadLb === 'number' && Number.isFinite(swapObj.limitedTopLoadLb)) {
+          swaps[slotId].limitedTopLoadLb = swapObj.limitedTopLoadLb;
+        }
       }
       if (Object.keys(swaps).length > 0) {
         normalized.exerciseSwaps = swaps;
@@ -153,6 +157,7 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
     ...DEFAULT_ASSUMPTIONS,
     ...rawAssumptions,
     ...sanitizeSchedule(rawAssumptions),
+    ...sanitizeNoRackLimits(rawAssumptions),
   };
 
   const defaultConfigs = createDefaultExerciseConfigs();

@@ -348,8 +348,11 @@ export function applyExerciseSwap(
             kind: 'history-lock',
             loadMode: ep.loadMode,
             incrementLb: ep.loadMode === 'Bodyweight' ? null : ep.incrementLb,
-            topLoadLb: ep.loadMode === 'Bodyweight' ? null : ep.baseTopLb,
+            topLoadLb: ep.loadMode === 'Bodyweight' ? null : ep.carriedLoad.normalLb,
           };
+          if (ep.carriedLoad.limitedLb !== null) {
+            lockEntry.limitedTopLoadLb = ep.carriedLoad.limitedLb;
+          }
           if (ep.activeVariationId === 'custom') {
             lockEntry.customName = ep.exerciseName;
           } else if (ep.activeVariationId !== slot.id) {
@@ -402,6 +405,7 @@ export function applyVariationPresetSafely(
 
   let next = state;
   for (const slot of EXERCISE_TEMPLATES) {
+    if (preset.gym && slot.gym !== preset.gym) continue;
     const cur = next.exerciseConfigs[slot.id];
     if (!cur) continue;
 

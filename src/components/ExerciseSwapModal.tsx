@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { getVariationsForSlot } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES } from '../data/templateData';
+import { getNoRackLimitLb } from '../engine/gymRules';
 import { weekLabel } from '../engine/schedule';
 import {
   findLastLoggedTopLoadForVariation,
@@ -24,6 +25,7 @@ import type {
   DayOfWeek,
   ExerciseConfigOverride,
   ExerciseVariation,
+  GlobalAssumptions,
   GymLocation,
   LoadMode,
   SwapScope,
@@ -42,6 +44,7 @@ interface ExerciseSwapModalProps {
   context: SwapModalContext | null;
   config: ExerciseConfigOverride | null;
   computed: ComputedWorkbook;
+  assumptions: GlobalAssumptions;
   onClose: () => void;
   onApplySwap: (params: ApplySwapParams) => void;
   onRevertSessionSwap?: (week: number, day: DayOfWeek, slotId: string) => void;
@@ -51,6 +54,7 @@ export function ExerciseSwapModal({
   context,
   config,
   computed,
+  assumptions,
   onClose,
   onApplySwap,
   onRevertSessionSwap,
@@ -167,6 +171,9 @@ export function ExerciseSwapModal({
     ? customName.trim().toLowerCase() !== currentActiveName.trim().toLowerCase()
     : Boolean(chosenVariation && chosenVariation.id !== currentActiveVarId);
   const needsRecalibration = exerciseChanged || loadModeChanged;
+  const noRackLimitLb = showCustom
+    ? null
+    : getNoRackLimitLb(chosenVariation?.noRackLift, activeGym, assumptions);
 
   const applyRecallForVariation = (v: ExerciseVariation) => {
     if (v.loadMode === 'Bodyweight') {
@@ -606,6 +613,12 @@ export function ExerciseSwapModal({
                       </button>
                     )}
                   </div>
+                  {noRackLimitLb !== null && (
+                    <p className="text-[11px] text-slate-300">
+                      No safety bars here, so this is never planned above {noRackLimitLb} lb. Change
+                      the limit in More.
+                    </p>
+                  )}
                 </div>
               )}
 

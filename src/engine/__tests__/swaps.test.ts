@@ -49,6 +49,9 @@ describe('Gym equipment catalog & defaults (Slice 1)', () => {
         if (/decline/i.test(v.equipment) || /decline/i.test(v.name)) {
           expect(v.gymFit, `${slotId}/${v.id} Decline bench must be Apartment only`).toBe('Apartment');
         }
+        if (/\brack\b|ez-bar/i.test(v.equipment)) {
+          expect(v.gymFit, `${slotId}/${v.id} racks and EZ-bars must be Office only`).toBe('Office');
+        }
         if (/pull-up bar|assisted pull-up/i.test(v.equipment)) {
           expect(v.gymFit, `${slotId}/${v.id} Pull-up station must be Office only`).toBe('Office');
         }

@@ -2,13 +2,15 @@ import type {
   ExerciseConfigOverride,
   ExerciseTemplate,
   ExerciseVariation,
+  NoRackLift,
   VariationPreset,
 } from '../engine/types';
 
 /**
  * Curated variation catalog strictly matching actual gym equipment:
  * - Apartment (Mon/Thu default): Smith machine, dumbbells (5–50 lb by 5 lb, gap 55–70, plus 75 lb pair),
- *   adjustable bench + decline adjustable sit-up bench, mat/step, single kettlebells up to 50 lb, bodyweight.
+ *   adjustable bench + decline adjustable sit-up bench, mat/step, single kettlebells up to 50 lb, bodyweight,
+ *   and a barbell with NO rack, stands or safety bars: only lifts that start from the floor or the lap.
  * - Office (Tue/Wed/Fri default): Barbells + squat rack + flat/incline benches, dumbbells + benches,
  *   dual cable stack / crossover + lat pulldown, EZ-bar, adjustable chest/shoulder press machine,
  *   assisted pull-up machine, standard plate-loaded leg press + cable leg press machine,
@@ -67,6 +69,28 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       equipment: 'Dumbbells + bench',
       gymFit: 'Both',
       cue: 'Long stance for glutes or shorter stance for quads; log per leg.',
+    },
+    {
+      id: 'barbell-front-squat-mon',
+      slotId: 'smith-squat',
+      name: 'Barbell front squat',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'High elbows and a tall torso. With no rack, clean the bar from the floor first.',
+      noRackLift: 'squat',
+    },
+    {
+      id: 'zercher-squat-mon',
+      slotId: 'smith-squat',
+      name: 'Zercher squat',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'Hold the bar in your elbow creases, brace, and sit between your hips. Lift it from the floor or your lap.',
+      noRackLift: 'squat',
     },
     {
       id: 'leg-press-mon-office',
@@ -148,8 +172,18 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
-      cue: 'Smooth hinge to mid-shin with lats tight when at the office.',
+      gymFit: 'Both',
+      cue: 'Lift the bar from the floor, then hinge smoothly to mid-shin with lats tight.',
+    },
+    {
+      id: 'barbell-hip-thrust',
+      slotId: 'db-rdl',
+      name: 'Barbell hip thrust',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell + bench',
+      gymFit: 'Both',
+      cue: 'Sit against the bench, roll the bar over your hips, and pause 1 second at the top.',
     },
   ],
   'db-calf-raise': [
@@ -277,7 +311,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       name: 'Barbell bench press',
       loadMode: 'Total',
       incrementLb: 5,
-      equipment: 'Barbell + bench',
+      equipment: 'Barbell + bench rack',
       gymFit: 'Office',
       cue: 'Retract scapulae, leg drive engaged, touch lower chest.',
       isDefault: true,
@@ -288,7 +322,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       name: 'Paused barbell bench press',
       loadMode: 'Total',
       incrementLb: 5,
-      equipment: 'Barbell + bench',
+      equipment: 'Barbell + bench rack',
       gymFit: 'Office',
       cue: '1-second dead pause on chest to build off-the-chest power.',
     },
@@ -298,9 +332,20 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       name: 'Close-grip barbell bench press',
       loadMode: 'Total',
       incrementLb: 5,
-      equipment: 'Barbell + bench',
+      equipment: 'Barbell + bench rack',
       gymFit: 'Office',
       cue: 'Hands just inside shoulder width to emphasize lockout & triceps.',
+    },
+    {
+      id: 'barbell-floor-press',
+      slotId: 'bench-press',
+      name: 'Barbell floor press',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell + mat',
+      gymFit: 'Both',
+      cue: 'Lie on the floor, pause 1 second with your upper arms on it, then press. Keep the bar light enough to roll off.',
+      noRackLift: 'press',
     },
     {
       id: 'machine-chest-press-tue',
@@ -351,7 +396,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       name: 'Incline barbell press',
       loadMode: 'Total',
       incrementLb: 5,
-      equipment: 'Barbell + incline bench',
+      equipment: 'Barbell + incline bench rack',
       gymFit: 'Office',
       cue: 'Lower toward upper sternum/clavicle line with steady tempo.',
     },
@@ -404,7 +449,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       name: 'Standing overhead barbell press',
       loadMode: 'Total',
       incrementLb: 5,
-      equipment: 'Barbell',
+      equipment: 'Barbell + squat rack',
       gymFit: 'Office',
       cue: 'Squeeze glutes & brace abs; press straight over mid-foot.',
     },
@@ -651,7 +696,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Pull slack out of bar, lats packed tight, push floor away.',
       isDefault: true,
     },
@@ -662,7 +707,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Wider stance, toes angled out, keep chest tall off the floor.',
     },
     {
@@ -683,7 +728,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Smith machine',
       gymFit: 'Apartment',
-      cue: 'Heavy apartment hinge fallback when no barbell is available.',
+      cue: 'Fixed-path hinge for days when you do not want to pull from the floor.',
     },
     {
       id: 'db-rdl-wed',
@@ -778,7 +823,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Torso parallel, crisp pull from floor each rep; brace hard.',
     },
     {
@@ -927,7 +972,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Avoid hip heave; pause briefly at shoulder height.',
     },
     {
@@ -1019,6 +1064,17 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       cue: 'Touch elbows gently on floor, pause 1s, drive up cleanly.',
     },
     {
+      id: 'barbell-floor-press-thu',
+      slotId: 'smith-bench',
+      name: 'Barbell floor press',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell + mat',
+      gymFit: 'Both',
+      cue: 'Lie on the floor, pause 1 second with your upper arms on it, then press. Keep the bar light enough to roll off.',
+      noRackLift: 'press',
+    },
+    {
       id: 'deficit-pushup',
       slotId: 'smith-bench',
       name: 'Deficit / weighted push-up',
@@ -1080,6 +1136,16 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       equipment: 'Single kettlebell (≤50 lb)',
       gymFit: 'Apartment',
       cue: 'Pause at top with shoulder blade packed down.',
+    },
+    {
+      id: 'barbell-row-thu',
+      slotId: 'single-arm-db-row',
+      name: 'Bent-over barbell row',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'Lift the bar from the floor, hold a flat-back hinge, and pull to your lower ribs.',
     },
     {
       id: 'single-arm-cable-row-thu-off',
@@ -1228,9 +1294,21 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       name: 'Barbell front squat',
       loadMode: 'Total',
       incrementLb: 5,
-      equipment: 'Barbell + squat rack',
-      gymFit: 'Office',
-      cue: 'High elbows, vertical torso, huge quad and upper-back stimulus.',
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'High elbows and a tall torso. With no rack, clean the bar from the floor first.',
+      noRackLift: 'squat',
+    },
+    {
+      id: 'zercher-squat',
+      slotId: 'back-squat',
+      name: 'Zercher squat',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'Hold the bar in your elbow creases, brace, and sit between your hips. Lift it from the floor or your lap.',
+      noRackLift: 'squat',
     },
     {
       id: 'smith-squat-fri-apt',
@@ -1315,7 +1393,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       loadMode: 'Total',
       incrementLb: 5,
       equipment: 'Barbell',
-      gymFit: 'Office',
+      gymFit: 'Both',
       cue: 'Great hinge complement if low back feels fresh after squats.',
     },
     {
@@ -1557,6 +1635,7 @@ export function resolveVariationSelection(
   equipment: string;
   cue: string;
   gymFit: 'Apartment' | 'Office' | 'Both';
+  noRackLift?: NoRackLift;
 } {
   const list = getVariationsForSlot(slot.id);
   const defaultVar = list[0];
@@ -1583,6 +1662,7 @@ export function resolveVariationSelection(
         equipment: found.equipment,
         cue: found.cue,
         gymFit: found.gymFit,
+        noRackLift: found.noRackLift,
       };
     }
   }
@@ -1649,6 +1729,18 @@ export const VARIATION_PRESETS: VariationPreset[] = [
       'leg-press': 'db-walking-lunge',
       'bulgarian-split-squat': 'reverse-lunge',
       'cable-crunch': 'cable-woodchopper',
+    },
+  },
+  {
+    id: 'apartment-barbell',
+    label: 'Apartment Barbell',
+    description: 'Monday and Thursday lifts that suit a barbell without a rack. Office days stay as they are.',
+    gym: 'Apartment',
+    mapping: {
+      'smith-squat': 'barbell-front-squat-mon',
+      'db-rdl': 'barbell-rdl-mon',
+      'smith-bench': 'barbell-floor-press-thu',
+      'single-arm-db-row': 'barbell-row-thu',
     },
   },
   {

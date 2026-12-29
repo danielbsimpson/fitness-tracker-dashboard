@@ -54,6 +54,8 @@ export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
   strengthMaintenanceMaxReps: 8,
   longTermRhrTarget: 52,
   longTermVo2Target: 54,
+  noRackPressLimitLb: 135,
+  noRackSquatLimitLb: 135,
   breakDays: {},
   vacationWeeks: [],
 };
@@ -883,7 +885,7 @@ export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
   {
     step: '5. Progress & Maintain',
     detail:
-      'Exercise Plan: increase weight if all sets are logged, final reps exceed target by one, and RPE is ≤ ceiling. Main lifts (Bench 225, Squat 315, Deadlift 315) automatically switch to Maintain Mode once hitting target weight for 5–8 clean reps.',
+      'Exercise Plan: increase weight if all sets are logged, final reps exceed target by one, and RPE is ≤ ceiling. At an apartment no-rack limit, add reps instead of weight. Main lifts (Bench 225, Squat 315, Deadlift 315) automatically switch to Maintain Mode once hitting target weight for 5–8 clean reps.',
   },
   {
     step: '6. Manage volume & swap variations',
