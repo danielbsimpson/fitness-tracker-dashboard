@@ -1,7 +1,7 @@
 import { Check, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComputedSetLog, SetLogInput } from '../engine/types';
-import { fmtNum, parseNullableNumber } from './ui';
+import { fmtLb, fmtNum, parseNullableNumber } from './ui';
 
 const RPE_CHIPS = [6, 7, 8, 9, 10];
 
@@ -15,10 +15,6 @@ const inputCls =
   'h-11 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-400/60';
 const invalidInputCls =
   'h-11 px-2.5 rounded-xl bg-rose-500/10 border border-rose-400/70 font-tabular text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-300';
-
-function fmtLb(lb: number | null): string {
-  return lb === null ? '—' : fmtNum(lb, lb % 1 === 0 ? 0 : 1);
-}
 
 function formatPreviousSet(set: ComputedSetLog): string | null {
   const prev = set.previousSet;
@@ -37,7 +33,7 @@ interface SetRowProps {
   set: ComputedSetLog;
   onUpdate: (patch: Partial<SetLogInput>) => void;
   /** Logs an incomplete set, filling gaps from the plan. */
-  onLogSet: (rpe?: number) => void;
+  onLogSet: (rpe?: number, confirmRpe?: boolean) => void;
   /** The user finished typing a new set in and left or confirmed the row. */
   onTypedSetLogged: (collapseCard?: boolean) => void;
   /** Confirms an estimated RPE value without reopening edit inputs. */
@@ -167,7 +163,7 @@ export function SetRow({
         (isBw || set.actualLb !== null || set.planLb !== null) &&
         (set.actualReps !== null || set.planReps !== null);
       if (willBeLogged) isNewSet.current = false;
-      onLogSet(rpe);
+      onLogSet(rpe, true);
     }
     setIsEditing(false);
     setConfirmingRemove(false);
@@ -183,7 +179,7 @@ export function SetRow({
     if (canAutoComplete) {
       cancelSettle();
       isNewSet.current = false;
-      onLogSet(rpe);
+      onLogSet(rpe, true);
       setIsEditing(false);
       setConfirmingRemove(false);
     } else {

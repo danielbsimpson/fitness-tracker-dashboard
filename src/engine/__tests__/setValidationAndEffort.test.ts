@@ -197,11 +197,12 @@ describe('confirmed vs. estimated vs. legacy effort (#19)', () => {
     expect(ep.needsRpeConfirmation).toBe(false);
   });
 
-  it('does not trigger an RPE-10 reduction purely from an estimated RPE 10 when reps meet target', () => {
+  it('prompts confirmation for estimated RPE 10 when reps meet target without triggering Reduce', () => {
     const state = logBenchWeek1(5, 10, 'estimated');
     const ep = plan(state, 1, 'bench-press');
     expect(ep.action).toBe('Repeat');
     expect(ep.nextBaseLb).toBe(185);
+    expect(ep.needsRpeConfirmation).toBe(true);
   });
 
   it('preserves legacy behavior when rpeSource is absent on saved ratings', () => {

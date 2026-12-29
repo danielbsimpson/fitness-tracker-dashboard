@@ -12,7 +12,7 @@ describe('Intervals.icu wellness CSV parsing and unit conversion (#21)', () => {
   it('parses UTF-8 BOM, CRLF endings, quoted fields, and converts units accurately', () => {
     const csv = [
       '\uFEFFid,restingHR,hrv,vo2max,sleepSecs,weight,notes',
-      '2027-01-04,64.4,51.6,45.67,27000,83.5,"Slept well, ""no alarm"""',
+      '2027-01-04,64.4,51.6,45.67,27000,83.5,"Slept well,\n""no alarm"""',
       '2027-01-05,62,55,46.0,26100,82.9,"Travel, late flight"',
     ].join('\r\n');
 
@@ -68,8 +68,8 @@ describe('Intervals.icu wellness CSV parsing and unit conversion (#21)', () => {
       'date,restingHR,hrv,vo2max,sleepSecs,weight',
       'not-a-date,60,50,45,25200,80',
       '2027-01-04,0,-5,abc, ,-80',
-      '2027-01-05,63,"unclosed quote',
       '2027-01-06,63,50,45,25200,80',
+      '2027-01-05,63,"bad"trailing,45,25200,80',
     ].join('\n');
 
     const parsed = parseIntervalsWellnessCsv(csv);

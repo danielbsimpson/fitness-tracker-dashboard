@@ -244,7 +244,7 @@ export function TrackView({
                 onChange={(e) => setWeekFilter(e.target.value)}
                 className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
               >
-                <option value="all">All {computed.garminDays.length} days (W0–W12)</option>
+                <option value="all">All {computed.garminDays.length} days</option>
                 {computed.timeline.map(({ id }) => (
                   <option key={id} value={String(id)}>
                     {weekName(id)}

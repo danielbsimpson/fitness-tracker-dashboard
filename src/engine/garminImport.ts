@@ -99,57 +99,90 @@ function roundPositive(val: number | null, decimals: number): number | null {
 }
 
 /**
- * Splits a single CSV logical line into fields using RFC 4180 quote handling.
- * Returns null if quotes are malformed (e.g. unclosed quote or trailing garbage after closing quote).
+ * Parses an RFC 4180 CSV document into logical records while supporting quoted fields
+ * with embedded newlines and `""` escapes.
+ * Returns null for a record when quotes are unclosed or followed by stray characters.
  */
-function parseCsvRow(line: string): string[] | null {
-  const fields: string[] = [];
+function parseCsvRecords(csvText: string): Array<string[] | null> {
+  const text = csvText.replace(/^\uFEFF/, '');
+  const records: Array<string[] | null> = [];
   let i = 0;
-  while (i <= line.length) {
-    if (i === line.length) {
-      fields.push('');
-      break;
+
+  while (i < text.length) {
+    // Skip empty blank lines
+    if (text[i] === '\r' || text[i] === '\n') {
+      i++;
+      continue;
     }
-    if (line[i] === '"') {
-      i++;
-      let field = '';
-      let closed = false;
-      while (i < line.length) {
-        if (line[i] === '"') {
-          if (line[i + 1] === '"') {
-            field += '"';
-            i += 2;
-          } else {
-            closed = true;
-            i++;
-            break;
-          }
-        } else {
-          field += line[i];
-          i++;
-        }
-      }
-      if (!closed) return null;
-      fields.push(field);
-      if (i === line.length) break;
-      if (line[i] !== ',') return null;
-      i++;
-    } else {
-      const nextComma = line.indexOf(',', i);
-      if (nextComma === -1) {
-        fields.push(line.slice(i));
+
+    const fields: string[] = [];
+    let malformed = false;
+
+    while (i <= text.length) {
+      if (i === text.length || text[i] === '\r' || text[i] === '\n') {
+        fields.push('');
+        if (text[i] === '\r' && text[i + 1] === '\n') i += 2;
+        else if (text[i] === '\r' || text[i] === '\n') i++;
         break;
       }
-      fields.push(line.slice(i, nextComma));
-      i = nextComma + 1;
-    }
-  }
-  return fields;
-}
 
-function splitPhysicalLines(csvText: string): string[] {
-  const stripped = csvText.replace(/^\uFEFF/, '');
-  return stripped.split(/\r\n|\r|\n/);
+      if (text[i] === '"') {
+        i++;
+        let field = '';
+        let closed = false;
+        while (i < text.length) {
+          if (text[i] === '"') {
+            if (text[i + 1] === '"') {
+              field += '"';
+              i += 2;
+            } else {
+              closed = true;
+              i++;
+              break;
+            }
+          } else {
+            field += text[i];
+            i++;
+          }
+        }
+        if (!closed) {
+          malformed = true;
+          break;
+        }
+        fields.push(field);
+        if (i === text.length || text[i] === '\r' || text[i] === '\n') {
+          if (text[i] === '\r' && text[i + 1] === '\n') i += 2;
+          else if (text[i] === '\r' || text[i] === '\n') i++;
+          break;
+        }
+        if (text[i] !== ',') {
+          malformed = true;
+          while (i < text.length && text[i] !== '\r' && text[i] !== '\n') i++;
+          if (text[i] === '\r' && text[i + 1] === '\n') i += 2;
+          else if (text[i] === '\r' || text[i] === '\n') i++;
+          break;
+        }
+        i++;
+      } else {
+        let end = i;
+        while (end < text.length && text[end] !== ',' && text[end] !== '\r' && text[end] !== '\n') {
+          end++;
+        }
+        fields.push(text.slice(i, end));
+        i = end;
+        if (i === text.length || text[i] === '\r' || text[i] === '\n') {
+          if (text[i] === '\r' && text[i + 1] === '\n') i += 2;
+          else if (text[i] === '\r' || text[i] === '\n') i++;
+          break;
+        }
+        i++; // skip comma
+      }
+    }
+
+    records.push(malformed ? null : fields);
+  }
+
+  return records;
 }
 
 /**
@@ -168,8 +201,8 @@ export function dateIsoToDayIndex(week1Monday: string, dateIso: string): number 
  * Parses an Intervals.icu Wellness CSV offline with unit conversions and row validation.
  */
 export function parseIntervalsWellnessCsv(csvText: string): ParsedWellnessCsv {
-  const lines = splitPhysicalLines(csvText).filter((line) => line.trim().length > 0);
-  if (lines.length === 0) {
+  const records = parseCsvRecords(csvText);
+  if (records.length === 0) {
     return {
       rows: [],
       skippedInvalidDate: 0,
@@ -178,7 +211,7 @@ export function parseIntervalsWellnessCsv(csvText: string): ParsedWellnessCsv {
     };
   }
 
-  const headerFields = parseCsvRow(lines[0]);
+  const headerFields = records[0];
   if (!headerFields || headerFields.length === 0) {
     return {
       rows: [],
@@ -232,9 +265,9 @@ export function parseIntervalsWellnessCsv(csvText: string): ParsedWellnessCsv {
   let skippedInvalidDate = 0;
   let skippedMalformed = 0;
 
-  for (let r = 1; r < lines.length; r++) {
-    const fields = parseCsvRow(lines[r]);
-    if (!fields) {
+  for (let r = 1; r < records.length; r++) {
+    const fields = records[r];
+    if (!fields || fields.length > headerFields.length) {
       skippedMalformed++;
       continue;
     }
@@ -291,11 +324,12 @@ export function mergeGarminDaily(
   const matchedDayIndices = new Set<number>();
   const workingByDay = new Map<number, { dateIso: string; entry: GarminDailyInput }>();
   let skippedOutOfRange = 0;
+  let extraInvalidDates = 0;
 
   for (const row of rows) {
     const dayIndex = dateIsoToDayIndex(state.assumptions.week1Monday, row.dateIso);
     if (dayIndex === null) {
-      skippedOutOfRange++;
+      extraInvalidDates++;
       continue;
     }
     if (dayIndex < FIRST_DAY_INDEX || dayIndex > maxDayIndex) {
@@ -370,7 +404,7 @@ export function mergeGarminDaily(
     daysUnchanged: Math.max(0, daysMatched - daysUpdated),
     fieldsUpdated,
     skippedOutOfRange,
-    skippedInvalidDate,
+    skippedInvalidDate: skippedInvalidDate + extraInvalidDates,
     skippedMalformed,
   };
 

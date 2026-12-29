@@ -567,13 +567,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         );
 
         const isValidLb =
-          isBodyweight || (actualLb !== null && Number.isFinite(actualLb) && actualLb > 0);
-        const isValidReps =
-          actualReps !== null &&
-          Number.isFinite(actualReps) &&
-          Number.isInteger(actualReps) &&
-          actualReps >= 0;
-        const isValidRpe = rpe !== null && Number.isFinite(rpe) && rpe >= 1 && rpe <= 10;
+          isBodyweight || (actualLb !== null && validationErrors.actualLb === null);
+        const isValidReps = actualReps !== null && validationErrors.actualReps === null;
+        const isValidRpe = rpe !== null && validationErrors.rpe === null;
         const rpeSource: RpeSource | null = !isValidRpe
           ? null
           : rawSet?.rpeSource === 'confirmed' || rawSet?.rpeSource === 'estimated'
@@ -728,7 +724,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         if (
           finalRpeSource === 'estimated' &&
           finalReps !== null &&
-          finalReps >= ex.targetFinalReps + 1
+          finalRpe !== null &&
+          (finalReps >= ex.targetFinalReps + 1 || finalRpe >= 10)
         ) {
           needsRpeConfirmation = true;
         }

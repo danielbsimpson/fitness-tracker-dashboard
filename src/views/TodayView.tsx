@@ -39,6 +39,7 @@ import { WeekDayPicker } from '../components/WeekDayPicker';
 import {
   ActionBadge,
   PhaseBadge,
+  fmtLb,
   fmtNum,
   parseNullableNumber,
 } from '../components/ui';
@@ -73,6 +74,16 @@ interface TodayViewProps {
   onRevertSessionSwap: (week: number, day: DayOfWeek, slotId: string) => void;
   autoStartRest: boolean;
 }
+
+const getDefaultRpe = (ep: ComputedExercisePlan) =>
+  ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7;
+
+const preserveRpeSource = (
+  sl: ComputedExercisePlan['sets'][number]
+): SetLogInput['rpeSource'] =>
+  sl.rpeSource === 'estimated' || sl.rpeSource === 'confirmed'
+    ? sl.rpeSource
+    : undefined;
 
 const isExerciseComplete = (ep: ComputedExercisePlan) =>
   ep.totalSets > 0 && ep.completedSets >= ep.totalSets;
@@ -218,14 +229,14 @@ export function TodayView({
         continue;
       }
       anyLoggedNow = true;
-      const defaultRpe = ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7;
       const hasRpe = sl.rpe !== null;
-      onUpdateSet(sl.key, {
+      const patch: Partial<SetLogInput> = {
         actualLb: ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb),
         actualReps: sl.actualReps ?? sl.planReps,
-        rpe: hasRpe ? sl.rpe : defaultRpe,
-        rpeSource: hasRpe ? (sl.isRpeEstimated ? 'estimated' : 'confirmed') : 'estimated',
-      });
+        rpe: hasRpe ? sl.rpe : getDefaultRpe(ep),
+      };
+      patch.rpeSource = hasRpe ? preserveRpeSource(sl) : 'estimated';
+      onUpdateSet(sl.key, patch);
     }
     if (anyLoggedNow && !skippedInvalid) {
       scheduleAutoCollapse(ep.key);
@@ -245,21 +256,18 @@ export function TodayView({
   const handleQuickLogSet = (
     ep: ComputedExercisePlan,
     sl: ComputedExercisePlan['sets'][number],
-    rpe: number | null = sl.rpe
+    rpe: number | null = sl.rpe,
+    confirmRpe = false
   ) => {
     if (sl.isLogged || sl.hasValidationError) return;
-    const chipSelected = rpe !== null && rpe !== sl.rpe;
     const nextLb =
       ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb);
     const nextReps = sl.actualReps ?? sl.planReps;
-    const defaultRpe = ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7;
-    const nextRpe = rpe ?? defaultRpe;
-    const nextRpeSource = chipSelected
+    const nextRpe = rpe ?? getDefaultRpe(ep);
+    const nextRpeSource: SetLogInput['rpeSource'] = confirmRpe
       ? 'confirmed'
       : sl.rpe !== null
-        ? sl.isRpeEstimated
-          ? 'estimated'
-          : 'confirmed'
+        ? preserveRpeSource(sl)
         : 'estimated';
     onUpdateSet(sl.key, {
       actualLb: nextLb,
@@ -284,6 +292,29 @@ export function TodayView({
   const handleConfirmSetRpe = (sl: ComputedExercisePlan['sets'][number]) => {
     if (sl.rpe === null) return;
     onUpdateSet(sl.key, { rpeSource: 'confirmed' });
+  };
+
+  const renderRpeConfirmBanner = (ep: ComputedExercisePlan, className: string) => {
+    const finalPlannedSet = ep.sets[ep.planSets - 1];
+    if (!ep.needsRpeConfirmation || !finalPlannedSet) return null;
+    const reasonText =
+      ep.finalRpe !== null && ep.finalRpe >= 10
+        ? `Final RPE ${ep.finalRpe} is estimated — confirm to apply RPE-10 check.`
+        : `Final RPE ${ep.finalRpe} is estimated — holding target until confirmed.`;
+    return (
+      <div
+        className={`${className} px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100`}
+      >
+        <span>{reasonText}</span>
+        <button
+          type="button"
+          onClick={() => handleConfirmSetRpe(finalPlannedSet)}
+          className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-bold border border-amber-400/40 cursor-pointer"
+        >
+          Confirm RPE {ep.finalRpe}
+        </button>
+      </div>
+    );
   };
 
   const handleTypedSetLogged = (
@@ -780,8 +811,22 @@ export function TodayView({
                               ·{' '}
                               {isBw
                                 ? `BW × ${ep.finalReps}`
-                                : `${ep.finalLb !== null ? fmtNum(ep.finalLb, 1) : '—'} lb × ${ep.finalReps}`}
-                              {ep.finalRpe !== null ? ` @ RPE ${ep.finalRpe}` : ''}
+                                : `${fmtLb(ep.finalLb)} lb × ${ep.finalReps}`}
+                              {ep.finalRpe !== null && (
+                                <span className={ep.finalRpeSource === 'estimated' ? ' text-amber-300' : ''}>
+                                  {ep.finalRpeSource === 'estimated'
+                                    ? ` @ Est. RPE ${ep.finalRpe}`
+                                    : ` @ RPE ${ep.finalRpe}`}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          {ep.previousComparable && (
+                            <span className="text-slate-400">
+                              · Last {ep.previousComparable.dateLabel}:{' '}
+                              {isBw
+                                ? `BW × ${ep.previousComparable.finalReps}`
+                                : `${fmtLb(ep.previousComparable.finalLb)}×${ep.previousComparable.finalReps}`}
                             </span>
                           )}
                           {ep.tracksE1rm && ep.bestE1rmLb !== null ? (
@@ -820,20 +865,7 @@ export function TodayView({
                     </button>
                   )}
                 </div>
-                {ep.needsRpeConfirmation && ep.sets[ep.planSets - 1] && (
-                  <div className="mx-3 mb-3 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
-                    <span>
-                      Final RPE {ep.finalRpe} is estimated — holding target until confirmed.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleConfirmSetRpe(ep.sets[ep.planSets - 1])}
-                      className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-bold border border-amber-400/40 cursor-pointer"
-                    >
-                      Confirm RPE {ep.finalRpe}
-                    </button>
-                  </div>
-                )}
+                {renderRpeConfirmBanner(ep, 'mx-3 mb-3')}
                 {rest.ownerKey === ep.key && (
                   <div className="px-3 pb-3">{renderRestTimer(ep)}</div>
                 )}
@@ -914,7 +946,7 @@ export function TodayView({
                           <strong className="text-slate-100">
                             {isBw
                               ? `BW × ${ep.previousComparable.finalReps}`
-                              : `${ep.previousComparable.finalLb !== null ? fmtNum(ep.previousComparable.finalLb, ep.previousComparable.finalLb % 1 === 0 ? 0 : 1) : '—'} lb × ${ep.previousComparable.finalReps}`}
+                              : `${fmtLb(ep.previousComparable.finalLb)} lb × ${ep.previousComparable.finalReps}`}
                           </strong>{' '}
                           @ RPE {ep.previousComparable.finalRpe}
                           {ep.previousComparable.finalRpeSource === 'estimated' && (
@@ -1035,20 +1067,7 @@ export function TodayView({
                   </div>
                 )}
 
-                {ep.needsRpeConfirmation && ep.sets[ep.planSets - 1] && (
-                  <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
-                    <span>
-                      Final RPE {ep.finalRpe} is estimated — holding target until confirmed.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleConfirmSetRpe(ep.sets[ep.planSets - 1])}
-                      className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-bold border border-amber-400/40 cursor-pointer"
-                    >
-                      Confirm RPE {ep.finalRpe}
-                    </button>
-                  </div>
-                )}
+                {renderRpeConfirmBanner(ep, 'mt-1')}
 
                 {ep.noRackNote && (
                   <div className="mt-1 px-3 py-2 rounded-xl bg-cyan-500/8 border border-cyan-400/25 flex items-start gap-1.5 text-[11px] text-cyan-100">
@@ -1092,7 +1111,7 @@ export function TodayView({
                     exerciseName={ep.exerciseName}
                     set={sl}
                     onUpdate={(patch) => onUpdateSet(sl.key, patch)}
-                    onLogSet={(rpe) => handleQuickLogSet(ep, sl, rpe)}
+                    onLogSet={(rpe, confirmRpe) => handleQuickLogSet(ep, sl, rpe, confirmRpe)}
                     onTypedSetLogged={(collapseCard) => handleTypedSetLogged(ep, sl.rpe, collapseCard)}
                     onConfirmRpe={() => handleConfirmSetRpe(sl)}
                     onRemove={

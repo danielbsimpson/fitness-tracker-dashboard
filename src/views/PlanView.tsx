@@ -584,7 +584,14 @@ export function PlanView({
                           }`}
                         />
                         {sl.isRpeEstimated && (
-                          <span className="text-[10px] font-semibold text-amber-300">est.</span>
+                          <button
+                            type="button"
+                            onClick={() => onUpdateSet(sl.key, { rpeSource: 'confirmed' })}
+                            aria-label={`Confirm RPE ${sl.rpe} for ${sl.exerciseName} set ${sl.setNumber}`}
+                            className="px-1.5 py-0.5 rounded bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 border border-amber-400/45 text-[10px] font-bold cursor-pointer"
+                          >
+                            Confirm
+                          </button>
                         )}
                       </div>
                       {sl.validationErrors.rpe && (

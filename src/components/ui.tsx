@@ -106,6 +106,10 @@ export function fmtInt(val: number | null | undefined, fallback = '—'): string
   return Math.round(val).toLocaleString();
 }
 
+export function fmtLb(lb: number | null): string {
+  return lb === null ? '—' : fmtNum(lb, lb % 1 === 0 ? 0 : 1);
+}
+
 export function parseNullableNumber(raw: string): number | null {
   const trimmed = raw.trim();
   if (trimmed === '') return null;
