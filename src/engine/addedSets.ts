@@ -23,21 +23,19 @@ function withAddedSets(
   count: number
 ): TrainingState {
   const sk = sessionKey(ep.week, ep.day);
-  const session = state.sessionLogs[sk] ?? emptySessionLog();
-  return {
-    ...state,
-    sessionLogs: {
-      ...state.sessionLogs,
-      [sk]: { ...session, addedSets: { ...session.addedSets, [ep.exerciseId]: count } },
-    },
-  };
+  const session = { ...(state.sessionLogs[sk] ?? emptySessionLog()) };
+  const addedSets = { ...session.addedSets, [ep.exerciseId]: count };
+  if (count === 0) delete addedSets[ep.exerciseId];
+  if (Object.keys(addedSets).length > 0) session.addedSets = addedSets;
+  else delete session.addedSets;
+  return { ...state, sessionLogs: { ...state.sessionLogs, [sk]: session } };
 }
 
 /** Adds one set to an exercise, in this workout only. */
 export function addSet(state: TrainingState, week: number, slotId: string): TrainingState {
   const ep = findExercise(state, week, slotId);
   if (!ep || ep.totalSets >= MAX_SETS_PER_EXERCISE) return state;
-  return withAddedSets(state, ep, ep.totalSets - ep.planSets + 1);
+  return withAddedSets(state, ep, ep.addedSets + 1);
 }
 
 /** Takes an added set away, moving any added sets after it up one. Planned sets stay. */
@@ -56,5 +54,5 @@ export function removeAddedSet(
     if (following) setLogs[setLogKey(week, slotId, s)] = following;
     else delete setLogs[setLogKey(week, slotId, s)];
   }
-  return withAddedSets({ ...state, setLogs }, ep, ep.totalSets - ep.planSets - 1);
+  return withAddedSets({ ...state, setLogs }, ep, ep.addedSets - 1);
 }

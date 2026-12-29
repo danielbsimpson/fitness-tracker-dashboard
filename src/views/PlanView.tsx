@@ -426,8 +426,8 @@ export function PlanView({
                     <td className="px-3 py-2 text-slate-400">{ep.loadMode}</td>
                     <td className="px-3 py-2 font-tabular text-slate-300">
                       {ep.planSets}
-                      {ep.totalSets > ep.planSets && (
-                        <span className="text-cyan-300"> +{ep.totalSets - ep.planSets}</span>
+                      {ep.addedSets > 0 && (
+                        <span className="text-cyan-300"> +{ep.addedSets}</span>
                       )}
                     </td>
                     <td className="px-3 py-2 font-tabular text-slate-300">{fmtNum(ep.baseTopLb, 1)}</td>

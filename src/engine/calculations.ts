@@ -456,8 +456,11 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const effectiveTracksE1rm =
         !isSessionSwap && !resolvedVar.noRackLift && ex.tracksE1rm && loadMode === 'Total';
 
-      const addedSets = state.sessionLogs[sk]?.addedSets?.[ex.id] ?? 0;
-      const totalSets = Math.min(MAX_SETS_PER_EXERCISE, planSets + addedSets);
+      const addedSets = Math.min(
+        state.sessionLogs[sk]?.addedSets?.[ex.id] ?? 0,
+        MAX_SETS_PER_EXERCISE - planSets
+      );
+      const totalSets = planSets + addedSets;
       // 3 or 4 rows per exercise in Set Log, or more once sets are added
       const numSlots = Math.max(ex.defaultRatios.length, totalSets);
       const firstGlobalSet = globalSetCounter + 1;
@@ -474,14 +477,12 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         const isPlanned = s <= planSets;
         const planActive = s <= totalSets;
         const isAdded = planActive && !isPlanned;
-        // An added set starts from the last planned one: as lifted, or as planned until then
+        // An added set starts from the last planned one: as entered, or as planned until then
         const lastPlanned = epSets[planSets - 1];
         const planReps = isPlanned
           ? (reps[s - 1] ?? null)
           : isAdded
-            ? lastPlanned.isLogged
-              ? lastPlanned.actualReps
-              : lastPlanned.planReps
+            ? (lastPlanned.actualReps ?? lastPlanned.planReps)
             : null;
         const ratio =
           phase === 'Warm-up'
@@ -489,11 +490,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             : (ratios[s - 1] ?? 1);
 
         let planLb: number | null = null;
-        if (isAdded) {
-          planLb = holdToLimit(
-            lastPlanned.isLogged ? lastPlanned.actualLb : lastPlanned.planLb,
-            planLimitLb
-          );
+        if (isAdded && !isBodyweight) {
+          planLb = holdToLimit(lastPlanned.actualLb ?? lastPlanned.planLb, planLimitLb);
         } else if (
           isPlanned &&
           !isBodyweight &&
@@ -588,9 +586,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
       const lastGlobalSet = globalSetCounter;
       // Added sets never decide the next weight, so progression only reads the planned ones
-      const plannedSets = epSets.slice(0, planSets);
-      const completedPlannedSets = plannedSets.filter((s) => s.isLogged).length;
-      const finalActiveSet = plannedSets[planSets - 1];
+      const plannedSetLogs = epSets.slice(0, planSets);
+      const completedPlannedSets = plannedSetLogs.filter((s) => s.isLogged).length;
+      const finalActiveSet = plannedSetLogs[planSets - 1];
       const finalLb =
         finalActiveSet && finalActiveSet.isLogged ? finalActiveSet.actualLb : null;
       const finalReps =
@@ -714,7 +712,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         resolvedVar.equipment,
         resolvedVar.name,
         planTopLb,
-        plannedSets
+        plannedSetLogs
       );
 
       const computedEp: ComputedExercisePlan = {
@@ -758,6 +756,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         loadMode,
         tracksE1rm: effectiveTracksE1rm,
         planSets,
+        addedSets,
         totalSets,
         baseTopLb,
         carriedLoad: incoming,

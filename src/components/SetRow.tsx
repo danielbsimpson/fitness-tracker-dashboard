@@ -209,7 +209,11 @@ export function SetRow({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setConfirmingRemove(false)}
+              onClick={() => {
+                // This button unmounts, so no blur will settle the row
+                setConfirmingRemove(false);
+                setIsEditing(false);
+              }}
               className="h-9 px-3 rounded-lg bg-white/8 text-[11px] font-semibold text-slate-200 cursor-pointer"
             >
               Keep

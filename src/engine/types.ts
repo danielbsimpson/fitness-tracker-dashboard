@@ -368,7 +368,8 @@ export interface ComputedExercisePlan {
   loadMode: LoadMode;
   tracksE1rm: boolean;
   planSets: number;
-  /** Planned sets plus the ones the user added. */
+  /** Sets the user added on top of the plan. */
+  addedSets: number;
   totalSets: number;
   baseTopLb: number | null;
   /** The weights this week started from, before any limit or week-type adjustment. */

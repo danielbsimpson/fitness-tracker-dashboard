@@ -13,7 +13,7 @@ function logSet(
   key: string,
   actualLb: number | null,
   actualReps: number,
-  rpe: number,
+  rpe: number | null,
 ): TrainingState {
   const entry: SetLogInput = { actualLb, actualReps, rpe, notes: '' };
   return { ...state, setLogs: { ...state.setLogs, [key]: entry } };
@@ -57,15 +57,29 @@ describe('adding a set to an exercise', () => {
     }
   });
 
-  it('starts from what was lifted on the last planned set once that is logged', () => {
-    const state = logSet(
-      addSet(createDefaultTrainingState(), 3, 'bench-press'),
-      'w3-bench-press-s4',
-      195,
-      4,
-      8,
+  it('starts from what is entered on the last planned set, logged or not', () => {
+    const state = addSet(createDefaultTrainingState(), 3, 'bench-press');
+    for (const rpe of [8, null]) {
+      const entered = logSet(state, 'w3-bench-press-s4', 195, 4, rpe);
+      expect(plan(entered, 3, 'bench-press').sets[4]).toMatchObject({ planLb: 195, planReps: 4 });
+    }
+  });
+
+  it('plans no weight on a bodyweight exercise, even after a swap that kept one', () => {
+    const swapped = applyExerciseSwap(
+      logSet(createDefaultTrainingState(), 'w3-bench-press-s4', 185, 5, 8),
+      {
+        slotId: 'bench-press',
+        week: 3,
+        day: 'Tuesday',
+        scope: 'session',
+        customName: 'Push-up',
+        loadMode: 'Bodyweight',
+        incrementLb: null,
+      },
     );
-    expect(plan(state, 3, 'bench-press').sets[4]).toMatchObject({ planLb: 195, planReps: 4 });
+    const ep = plan(addSet(swapped, 3, 'bench-press'), 3, 'bench-press');
+    expect(ep.sets[4]).toMatchObject({ isAdded: true, planLb: null, planReps: 5 });
   });
 
   it('only changes the workout it was added to', () => {
@@ -74,7 +88,10 @@ describe('adding a set to an exercise', () => {
     const others = (s: TrainingState) =>
       computeWorkbook(s)
         .exercisePlans.filter((ep) => ep.key !== 'w3-bench-press')
-        .map(({ setRangeLabel: _, sets, ...ep }) => ({ ...ep, sets: sets.length }));
+        .map(({ setRangeLabel: _, sets, ...ep }) => ({
+          ...ep,
+          sets: sets.map(({ setIndexGlobal: __, ...set }) => set),
+        }));
     expect(others(after)).toEqual(others(before));
   });
 });
@@ -166,6 +183,7 @@ describe('removing an added set', () => {
     const before = createDefaultTrainingState();
     const after = removeAddedSet(addSet(before, 3, 'bench-press'), 3, 'bench-press', 5);
     expect(plan(after, 3, 'bench-press')).toEqual(plan(before, 3, 'bench-press'));
+    expect(summarizeTrainingState(after).sessions).toBe(0);
   });
 
   it('forgets its numbers, so the next added set starts empty', () => {

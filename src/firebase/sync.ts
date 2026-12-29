@@ -44,7 +44,7 @@ export function summarizeTrainingState(state: TrainingState): DataSummary {
         s.notes ||
         s.gymOverride ||
         (s.exerciseSwaps && Object.keys(s.exerciseSwaps).length > 0) ||
-        Object.values(s.addedSets ?? {}).some((count) => count > 0))
+        (s.addedSets && Object.keys(s.addedSets).length > 0))
     ) {
       sessions++;
     }

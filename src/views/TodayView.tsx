@@ -132,7 +132,7 @@ export function TodayView({
   }, []);
 
   /** Drops a manual expand, so a card folds once its sets are done. */
-  const collapseCard = (epKey: string) =>
+  const clearManualExpand = (epKey: string) =>
     setManualExpanded((prev) => {
       const next = { ...prev };
       delete next[epKey];
@@ -144,7 +144,7 @@ export function TodayView({
       window.clearTimeout(collapseTimersRef.current[epKey]);
     }
     setPendingCollapse((prev) => ({ ...prev, [epKey]: true }));
-    collapseCard(epKey);
+    clearManualExpand(epKey);
     collapseTimersRef.current[epKey] = window.setTimeout(() => {
       setPendingCollapse((prev) => {
         const next = { ...prev };
@@ -267,7 +267,7 @@ export function TodayView({
 
   const handleAddSet = (ep: ComputedExercisePlan) => {
     // The open set now keeps the card open, and finishing it folds the card again
-    collapseCard(ep.key);
+    clearManualExpand(ep.key);
     setFocusedEpKey(null);
     onAddSet(ep.week, ep.exerciseId);
   };
@@ -719,13 +719,13 @@ export function TodayView({
                     onClick={() =>
                       setManualExpanded((prev) => ({ ...prev, [ep.key]: true }))
                     }
-                    className="flex-1 min-w-0 px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03]"
+                    className="flex-1 min-w-0 pl-4 pr-2 py-3.5 min-h-[60px] flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.03]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
-                          <span className="truncate">{ep.exerciseName}</span>
+                          <span>{ep.exerciseName}</span>
                           {ep.isSessionSwap ? (
                             <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/35">
                               Today only
@@ -781,7 +781,7 @@ export function TodayView({
                       onClick={() => handleAddSet(ep)}
                       aria-label={`Add set to ${ep.exerciseName}`}
                       title="Add set"
-                      className="w-12 shrink-0 flex items-center justify-center border-l border-white/8 text-slate-300 hover:text-cyan-200 hover:bg-white/5 cursor-pointer"
+                      className="w-11 shrink-0 flex items-center justify-center border-l border-white/8 text-slate-300 hover:text-cyan-200 hover:bg-white/5 cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -868,7 +868,7 @@ export function TodayView({
                       {isComplete && (
                         <button
                           type="button"
-                          onClick={() => collapseCard(ep.key)}
+                          onClick={() => clearManualExpand(ep.key)}
                           aria-label={`Collapse ${ep.exerciseName}`}
                           title="Collapse completed exercise"
                           className="p-1.5 rounded-lg bg-white/6 hover:bg-white/12 text-slate-300 border border-white/10 cursor-pointer"

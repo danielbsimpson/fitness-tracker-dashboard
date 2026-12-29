@@ -233,7 +233,7 @@ export function exportWorkbookToXlsx(
       ep.category,
       ep.loadMode,
       ep.planSets,
-      ep.totalSets - ep.planSets,
+      ep.addedSets,
       roundOrBlank(ep.baseTopLb, 1),
       roundOrBlank(ep.planTopLb, 1),
       ep.completedSets,

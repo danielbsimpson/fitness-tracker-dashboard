@@ -933,7 +933,7 @@ export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Data conventions',
-    body: 'Estimated 1RM = final set load × (1 + reps/30), not a tested max. Volume = recorded load × reps; not directly comparable across machines or bilateral conventions. No switching equipment mid-series.',
+    body: 'Estimated 1RM = final set load × (1 + reps/30), or an added set’s when that is higher; not a tested max. Volume = recorded load × reps; not directly comparable across machines or bilateral conventions. No switching equipment mid-series.',
   },
   {
     title: '4-Phase Long-Term Roadmap',
