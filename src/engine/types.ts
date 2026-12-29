@@ -76,6 +76,10 @@ export interface GlobalAssumptions {
   strengthMaintenanceMaxReps: number;
   longTermRhrTarget: number;
   longTermVo2Target: number;
+  /** Heaviest total bar weight planned for floor presses where there is no rack. */
+  noRackPressLimitLb: number;
+  /** Heaviest total bar weight planned for front and Zercher squats where there is no rack. */
+  noRackSquatLimitLb: number;
   /** Calendar slots (0 = Monday … 6 = Sunday) taken as breaks, by week key ("w3"). */
   breakDays: Record<string, number[]>;
   /** Training weeks (0..12) pushed back by a vacation; see schedule.ts for the timeline. */
@@ -116,6 +120,9 @@ export interface ExerciseConfigOverride {
   restSecOverride?: number;
 }
 
+/** Which no-rack weight limit a light barbell lift follows at the apartment. */
+export type NoRackLift = 'press' | 'squat';
+
 export interface ExerciseVariation {
   id: string;
   slotId: string;
@@ -126,6 +133,8 @@ export interface ExerciseVariation {
   gymFit: 'Apartment' | 'Office' | 'Both';
   cue: string;
   isDefault?: boolean;
+  /** Set on light barbell lifts that are weight-limited wherever there is no rack. */
+  noRackLift?: NoRackLift;
 }
 
 export interface VariationPreset {
@@ -324,6 +333,10 @@ export interface ComputedExercisePlan {
   variationGymFit: 'Apartment' | 'Office' | 'Both';
   isAvailableAtGym: boolean;
   dbRackWarning: string | null;
+  /** Safety reminder for a light barbell lift done without a rack. */
+  noRackNote: string | null;
+  /** Set when an entered weight is over the no-rack limit. */
+  noRackWarning: string | null;
   goalWeightLb: number | null;
   inMaintenanceMode: boolean;
   maintenanceRepRangeLabel: string | null;

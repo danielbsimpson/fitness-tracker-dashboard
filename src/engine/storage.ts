@@ -4,6 +4,7 @@ import {
   createDefaultExerciseConfigs,
   createDefaultTrainingState,
 } from '../data/templateData';
+import { sanitizeNoRackLimits } from './gymRules';
 import { clampRestSeconds } from './restTimer';
 import { sanitizeSchedule } from './schedule';
 import type {
@@ -153,6 +154,7 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
     ...DEFAULT_ASSUMPTIONS,
     ...rawAssumptions,
     ...sanitizeSchedule(rawAssumptions),
+    ...sanitizeNoRackLimits(rawAssumptions),
   };
 
   const defaultConfigs = createDefaultExerciseConfigs();

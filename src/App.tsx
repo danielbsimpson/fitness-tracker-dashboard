@@ -638,6 +638,7 @@ export default function App() {
           swapModalTarget ? (state.exerciseConfigs[swapModalTarget.slotId] ?? null) : null
         }
         computed={computed}
+        assumptions={state.assumptions}
         onClose={() => setSwapModalTarget(null)}
         onApplySwap={handleApplySwap}
         onRevertSessionSwap={handleRevertSessionSwap}

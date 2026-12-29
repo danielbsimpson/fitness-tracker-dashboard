@@ -54,6 +54,8 @@ export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
   strengthMaintenanceMaxReps: 8,
   longTermRhrTarget: 52,
   longTermVo2Target: 54,
+  noRackPressLimitLb: 135,
+  noRackSquatLimitLb: 135,
   breakDays: {},
   vacationWeeks: [],
 };

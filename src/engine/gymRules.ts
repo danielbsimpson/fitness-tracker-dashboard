@@ -1,4 +1,13 @@
-import type { ComputedSetLog, GymLocation, LoadMode } from './types';
+import { DEFAULT_ASSUMPTIONS } from '../data/templateData';
+import type {
+  ComputedSetLog,
+  GlobalAssumptions,
+  GymLocation,
+  LoadMode,
+  NoRackLift,
+} from './types';
+
+type NoRackLimits = Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
 
 export function isVariationAvailableAtGym(
   gymFit: 'Apartment' | 'Office' | 'Both',
@@ -46,4 +55,53 @@ export function getApartmentDbRackWarning(
     return `Apartment DBs max out at 75 lb (planned ${refLb} lb). Build reps at 75 lb, slow the tempo, or swap to Smith machine.`;
   }
   return null;
+}
+
+/** The weight limit a lift follows at this gym, or null when none applies. */
+export function getNoRackLimitLb(
+  lift: NoRackLift | undefined,
+  gym: GymLocation,
+  limits: NoRackLimits
+): number | null {
+  if (!lift || gym !== 'Apartment') return null;
+  return lift === 'press' ? limits.noRackPressLimitLb : limits.noRackSquatLimitLb;
+}
+
+/** The heaviest weight at or under a limit that can be built in steps of `incrementLb`. */
+export function heaviestLoadableLb(
+  limitLb: number | null,
+  incrementLb: number | null
+): number | null {
+  if (limitLb === null || !incrementLb || incrementLb <= 0) return limitLb;
+  const loadable = Math.floor(limitLb / incrementLb) * incrementLb;
+  return loadable > 0 ? loadable : limitLb;
+}
+
+export function getNoRackNote(limitLb: number | null, atLimit: boolean): string | null {
+  if (limitLb === null) return null;
+  const note = 'No safety bars: stop a couple of reps before failure.';
+  return atLimit
+    ? `${note} You are at your ${limitLb} lb limit, so add reps, not weight.`
+    : note;
+}
+
+export function getNoRackWarning(
+  limitLb: number | null,
+  sets: Array<{ actualLb: number | null }>
+): string | null {
+  if (limitLb === null) return null;
+  const heaviestLb = Math.max(...sets.map((s) => s.actualLb ?? 0));
+  return heaviestLb > limitLb
+    ? `${heaviestLb} lb is over your ${limitLb} lb limit for lifting without safety bars.`
+    : null;
+}
+
+/** Falls back to the default limits when saved or imported data has none that make sense. */
+export function sanitizeNoRackLimits(raw: Partial<NoRackLimits>): NoRackLimits {
+  const valid = (value: unknown, fallback: number) =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+  return {
+    noRackPressLimitLb: valid(raw.noRackPressLimitLb, DEFAULT_ASSUMPTIONS.noRackPressLimitLb),
+    noRackSquatLimitLb: valid(raw.noRackSquatLimitLb, DEFAULT_ASSUMPTIONS.noRackSquatLimitLb),
+  };
 }

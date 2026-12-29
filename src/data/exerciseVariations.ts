@@ -2,6 +2,7 @@ import type {
   ExerciseConfigOverride,
   ExerciseTemplate,
   ExerciseVariation,
+  NoRackLift,
   VariationPreset,
 } from '../engine/types';
 
@@ -68,6 +69,28 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       equipment: 'Dumbbells + bench',
       gymFit: 'Both',
       cue: 'Long stance for glutes or shorter stance for quads; log per leg.',
+    },
+    {
+      id: 'barbell-front-squat-mon',
+      slotId: 'smith-squat',
+      name: 'Barbell front squat',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'High elbows and a tall torso. With no rack, clean the bar from the floor first.',
+      noRackLift: 'squat',
+    },
+    {
+      id: 'zercher-squat-mon',
+      slotId: 'smith-squat',
+      name: 'Zercher squat',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'Hold the bar in your elbow creases, brace, and sit between your hips. Lift it from the floor or your lap.',
+      noRackLift: 'squat',
     },
     {
       id: 'leg-press-mon-office',
@@ -312,6 +335,17 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       equipment: 'Barbell + bench rack',
       gymFit: 'Office',
       cue: 'Hands just inside shoulder width to emphasize lockout & triceps.',
+    },
+    {
+      id: 'barbell-floor-press',
+      slotId: 'bench-press',
+      name: 'Barbell floor press',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell + mat',
+      gymFit: 'Both',
+      cue: 'Lie on the floor, pause 1 second with your upper arms on it, then press. Keep the bar light enough to roll off.',
+      noRackLift: 'press',
     },
     {
       id: 'machine-chest-press-tue',
@@ -1030,6 +1064,17 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       cue: 'Touch elbows gently on floor, pause 1s, drive up cleanly.',
     },
     {
+      id: 'barbell-floor-press-thu',
+      slotId: 'smith-bench',
+      name: 'Barbell floor press',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell + mat',
+      gymFit: 'Both',
+      cue: 'Lie on the floor, pause 1 second with your upper arms on it, then press. Keep the bar light enough to roll off.',
+      noRackLift: 'press',
+    },
+    {
       id: 'deficit-pushup',
       slotId: 'smith-bench',
       name: 'Deficit / weighted push-up',
@@ -1249,9 +1294,21 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       name: 'Barbell front squat',
       loadMode: 'Total',
       incrementLb: 5,
-      equipment: 'Barbell + squat rack',
-      gymFit: 'Office',
-      cue: 'High elbows, vertical torso, huge quad and upper-back stimulus.',
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'High elbows and a tall torso. With no rack, clean the bar from the floor first.',
+      noRackLift: 'squat',
+    },
+    {
+      id: 'zercher-squat',
+      slotId: 'back-squat',
+      name: 'Zercher squat',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Barbell',
+      gymFit: 'Both',
+      cue: 'Hold the bar in your elbow creases, brace, and sit between your hips. Lift it from the floor or your lap.',
+      noRackLift: 'squat',
     },
     {
       id: 'smith-squat-fri-apt',
@@ -1578,6 +1635,7 @@ export function resolveVariationSelection(
   equipment: string;
   cue: string;
   gymFit: 'Apartment' | 'Office' | 'Both';
+  noRackLift?: NoRackLift;
 } {
   const list = getVariationsForSlot(slot.id);
   const defaultVar = list[0];
@@ -1604,6 +1662,7 @@ export function resolveVariationSelection(
         equipment: found.equipment,
         cue: found.cue,
         gymFit: found.gymFit,
+        noRackLift: found.noRackLift,
       };
     }
   }
