@@ -6,7 +6,7 @@ import {
   getWeekPhase,
 } from '../data/templateData';
 import { resolveVariationSelection } from '../data/exerciseVariations';
-import { getApartmentDbRackWarning, isVariationAvailableAtGym } from './swaps';
+import { getApartmentDbRackWarning, isVariationAvailableAtGym } from './gymRules';
 import type {
   ComputedDashboard,
   ComputedExercisePlan,

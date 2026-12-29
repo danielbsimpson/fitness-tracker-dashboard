@@ -393,6 +393,27 @@ describe('Multi-week swaps & history locks (Slice 3)', () => {
     expect(wb.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'leg-press')!.exerciseName).toBe(
       'Dumbbell walking lunge'
     );
+
+    // Switching back to classic clears same-mode swapped machine weight instead of carrying it onto barbell/default
+    state = applyExerciseSwap(state, {
+      slotId: 'incline-db-press',
+      scope: 'all-unlogged',
+      variationId: 'incline-machine-press',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 150,
+    });
+    state = applyExerciseSwap(state, {
+      slotId: 'bench-press',
+      scope: 'all-unlogged',
+      variationId: 'machine-chest-press-tue',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 140,
+    });
+    state = applyVariationPresetSafely(state, 'classic');
+    expect(state.exerciseConfigs['bench-press'].topLoadLb).toBeNull();
+    expect(state.exerciseConfigs['incline-db-press'].topLoadLb).toBeNull();
   });
 });
 

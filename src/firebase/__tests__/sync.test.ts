@@ -256,4 +256,41 @@ describe('Firebase sync serialization helpers', () => {
     };
     expect(hasUserLoggedData(gymOnly)).toBe(true);
   });
+
+  it('locks legacy Total chest-supported-row logged weeks as history-lock on migration', () => {
+    const legacy = {
+      version: 1,
+      assumptions: { week1Monday: '2027-01-04', age: 37, baselineRhr: 67 },
+      exerciseConfigs: {
+        'chest-supported-row': {
+          loadMode: 'Total',
+          topLoadLb: 135,
+          incrementLb: 5,
+          ratios: [0.75, 0.85, 0.92, 1],
+        },
+      },
+      sessionLogs: {},
+      setLogs: {
+        'w1-chest-supported-row-s4': {
+          actualLb: 135,
+          actualReps: 8,
+          rpe: 7.5,
+          notes: '',
+        },
+      },
+      exerciseNotes: {},
+      garminDaily: {},
+      treadmillTests: {},
+    };
+
+    const migrated = validateAndNormalizeState(legacy)!;
+    expect(migrated.sessionLogs['w1-Wednesday'].exerciseSwaps?.['chest-supported-row']).toEqual({
+      kind: 'history-lock',
+      customName: 'Chest-supported row',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 135,
+    });
+    expect(migrated.sessionLogs['w2-Wednesday']).toBeUndefined();
+  });
 });

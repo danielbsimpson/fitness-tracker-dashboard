@@ -178,6 +178,29 @@ export default function App() {
       setState((prev) => {
         const cur = prev.exerciseConfigs[exerciseId];
         if (!cur) return prev;
+        if (patch.loadMode !== undefined && patch.loadMode !== cur.loadMode) {
+          const nextInc =
+            patch.loadMode === 'Bodyweight'
+              ? null
+              : patch.incrementLb !== undefined
+                ? patch.incrementLb
+                : (cur.incrementLb ?? 5);
+          const nextTop =
+            patch.loadMode === 'Bodyweight'
+              ? null
+              : patch.topLoadLb !== undefined
+                ? patch.topLoadLb
+                : null;
+          return applyExerciseSwap(prev, {
+            slotId: exerciseId,
+            scope: 'all-unlogged',
+            variationId: cur.selectedVariationId ?? exerciseId,
+            customName: cur.customVariationName,
+            loadMode: patch.loadMode,
+            incrementLb: nextInc,
+            topLoadLb: nextTop,
+          });
+        }
         return {
           ...prev,
           exerciseConfigs: {

@@ -1,9 +1,11 @@
 import {
   DEFAULT_ASSUMPTIONS,
+  WEEKS_ORDER,
   createDefaultExerciseConfigs,
   createDefaultTrainingState,
 } from '../data/templateData';
 import type {
+  ExerciseSwapSelection,
   GymLocation,
   LoadMode,
   ScheduledVariationChange,
@@ -57,25 +59,12 @@ export function savePreferences(prefs: AppPreferences): void {
 const VALID_LOAD_MODES: LoadMode[] = ['Total', 'Per hand', 'Per side', 'Bodyweight'];
 const VALID_GYMS: GymLocation[] = ['Apartment', 'Office'];
 
-function normalizeSwapSelection(raw: unknown): {
-  variationId?: string;
-  customName?: string;
-  loadMode: LoadMode;
-  incrementLb: number | null;
-  topLoadLb?: number | null;
-} | null {
+function normalizeSwapSelection(raw: unknown): ExerciseSwapSelection | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   if (!VALID_LOAD_MODES.includes(obj.loadMode as LoadMode)) return null;
-  const loadMode = obj.loadMode as LoadMode;
-  const out: {
-    variationId?: string;
-    customName?: string;
-    loadMode: LoadMode;
-    incrementLb: number | null;
-    topLoadLb?: number | null;
-  } = {
-    loadMode,
+  const out: ExerciseSwapSelection = {
+    loadMode: obj.loadMode as LoadMode,
     incrementLb:
       obj.incrementLb === null || typeof obj.incrementLb === 'number'
         ? obj.incrementLb
@@ -210,18 +199,68 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
     }
   }
 
+  const sessionLogs: TrainingState['sessionLogs'] =
+    obj.sessionLogs && typeof obj.sessionLogs === 'object'
+      ? normalizeSessionLogs(obj.sessionLogs)
+      : defaults.sessionLogs;
+  const setLogs: TrainingState['setLogs'] =
+    obj.setLogs && typeof obj.setLogs === 'object'
+      ? (obj.setLogs as TrainingState['setLogs'])
+      : defaults.setLogs;
+
+  // Migrate unambiguous legacy 'chest-supported-row' (old default was Total; new default is Per hand)
+  const rawRowCfg = rawConfigs['chest-supported-row'] as Record<string, unknown> | undefined;
+  const isLegacyRowConfig =
+    rawRowCfg &&
+    rawRowCfg.loadMode === 'Total' &&
+    !rawRowCfg.selectedVariationId &&
+    !(typeof rawRowCfg.customVariationName === 'string' && rawRowCfg.customVariationName.trim());
+  if (isLegacyRowConfig) {
+    for (const w of WEEKS_ORDER) {
+      const sk = `w${w}-Wednesday`;
+      if (sessionLogs[sk]?.exerciseSwaps?.['chest-supported-row']) continue;
+      let hasSetData = false;
+      for (let s = 1; s <= 4; s++) {
+        const sl = setLogs[`w${w}-chest-supported-row-s${s}`];
+        if (sl && (sl.actualLb !== null || sl.actualReps !== null || sl.rpe !== null)) {
+          hasSetData = true;
+          break;
+        }
+      }
+      if (hasSetData) {
+        const existing = sessionLogs[sk] ?? {
+          actualMin: null,
+          actualMode: '',
+          avgHr: null,
+          hardMin: null,
+          status: '',
+          notes: '',
+        };
+        sessionLogs[sk] = {
+          ...existing,
+          exerciseSwaps: {
+            ...(existing.exerciseSwaps ?? {}),
+            'chest-supported-row': {
+              kind: 'history-lock',
+              customName: 'Chest-supported row',
+              loadMode: 'Total',
+              incrementLb:
+                typeof rawRowCfg.incrementLb === 'number' ? rawRowCfg.incrementLb : 5,
+              topLoadLb:
+                typeof rawRowCfg.topLoadLb === 'number' ? rawRowCfg.topLoadLb : null,
+            },
+          },
+        };
+      }
+    }
+  }
+
   return {
     version: 1,
     assumptions,
     exerciseConfigs,
-    sessionLogs:
-      obj.sessionLogs && typeof obj.sessionLogs === 'object'
-        ? normalizeSessionLogs(obj.sessionLogs)
-        : defaults.sessionLogs,
-    setLogs:
-      obj.setLogs && typeof obj.setLogs === 'object'
-        ? (obj.setLogs as TrainingState['setLogs'])
-        : defaults.setLogs,
+    sessionLogs,
+    setLogs,
     exerciseNotes:
       obj.exerciseNotes && typeof obj.exerciseNotes === 'object'
         ? (obj.exerciseNotes as TrainingState['exerciseNotes'])

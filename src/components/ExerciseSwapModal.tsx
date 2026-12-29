@@ -262,6 +262,7 @@ export function ExerciseSwapModal({
   };
 
   const handleResetDefault = () => {
+    const isAlreadyDefault = currentActiveVarId === slot.id && currentLoadMode === slot.loadMode;
     onApplySwap({
       slotId: slot.id,
       scope: isSessionContext ? 'remaining' : 'all-unlogged',
@@ -270,12 +271,10 @@ export function ExerciseSwapModal({
       variationId: slot.id,
       loadMode: slot.loadMode,
       incrementLb: slot.defaultIncrementLb,
-      topLoadLb:
-        slot.loadMode === currentLoadMode && currentPlan?.baseTopLb !== undefined
-          ? (currentPlan.baseTopLb ?? slot.defaultTopLoadLb)
-          : slot.defaultTopLoadLb,
-      clearEnteredSetLoads:
-        Boolean(context.hasEnteredSetWeights && slot.loadMode !== currentLoadMode),
+      topLoadLb: isAlreadyDefault
+        ? (currentPlan?.baseTopLb ?? slot.defaultTopLoadLb)
+        : null,
+      clearEnteredSetLoads: false,
     });
     onClose();
   };
