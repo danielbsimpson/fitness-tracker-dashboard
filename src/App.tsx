@@ -546,6 +546,19 @@ export default function App() {
     saveWorkbookStore(imported);
   }, []);
 
+  const handleSelectViewedBlock = useCallback(
+    (id: string) => {
+      setViewedBlockId(id);
+      const nextBlock = getBlockById(workbookStore, id);
+      if (nextBlock) {
+        const info = detectTodayWeekAndDay(nextBlock.state.assumptions);
+        setPickedWeek(info.week);
+        setSelectedDay(info.day);
+      }
+    },
+    [workbookStore]
+  );
+
   const handleExportBlockXlsx = useCallback(
     (blockId: string) => {
       const target = getBlockById(workbookStore, blockId) ?? currentBlock;
@@ -637,15 +650,7 @@ export default function App() {
       blocks={workbookStore.blocks}
       activeBlockId={workbookStore.activeBlockId}
       viewedBlockId={currentBlock.id}
-      onSelectViewedBlock={(id) => {
-        setViewedBlockId(id);
-        const nextBlock = getBlockById(workbookStore, id);
-        if (nextBlock) {
-          const info = detectTodayWeekAndDay(nextBlock.state.assumptions);
-          setPickedWeek(info.week);
-          setSelectedDay(info.day);
-        }
-      }}
+      onSelectViewedBlock={handleSelectViewedBlock}
     >
       {activeTab === 'today' && (
         <div className="mb-5">
@@ -765,7 +770,7 @@ export default function App() {
           blocks={workbookStore.blocks}
           activeBlockId={workbookStore.activeBlockId}
           viewedBlockId={currentBlock.id}
-          onSelectViewedBlock={setViewedBlockId}
+          onSelectViewedBlock={handleSelectViewedBlock}
           onExportBlockXlsx={handleExportBlockXlsx}
         />
       )}

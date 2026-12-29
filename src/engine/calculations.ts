@@ -292,6 +292,38 @@ interface ComparableDifficultyRecord {
   evidence: DifficultySessionEvidence;
 }
 
+function isSameTargetOverride(
+  a: NextTargetOverride | null | undefined,
+  b: NextTargetOverride | null | undefined
+): boolean {
+  if (!a || !b) return false;
+  return (
+    a.reps === b.reps &&
+    ((a.loadLb === null && b.loadLb === null) ||
+      (a.loadLb !== null && b.loadLb !== null && Math.abs(a.loadLb - b.loadLb) < 1e-6))
+  );
+}
+
+function makeEmptyRecoveryMetric(
+  key: 'sleep' | 'hrv' | 'rhr',
+  label: string,
+  unit: string,
+  baseline: number | null = null
+): RecoveryMetricSnapshot {
+  return {
+    key,
+    label,
+    unit,
+    value: null,
+    baseline,
+    delta: null,
+    dateIso: null,
+    dateLabel: null,
+    daysAgo: null,
+    isStale: false,
+  };
+}
+
 function getVariationNoRackLift(exerciseId: string, activeVariationId: string) {
   return getVariationsForSlot(exerciseId).find((v) => v.id === activeVariationId)?.noRackLift;
 }
@@ -373,13 +405,7 @@ function buildRepeatedDifficultyReview(params: {
       : null;
   const isApplied = Boolean(
     targetEp?.isTargetOverridden &&
-      targetEp.targetOverride &&
-      suggestedOverride &&
-      targetEp.targetOverride.reps === suggestedOverride.reps &&
-      ((targetEp.targetOverride.loadLb === null && suggestedOverride.loadLb === null) ||
-        (targetEp.targetOverride.loadLb !== null &&
-          suggestedOverride.loadLb !== null &&
-          Math.abs(targetEp.targetOverride.loadLb - suggestedOverride.loadLb) < 1e-6))
+      isSameTargetOverride(targetEp.targetOverride, suggestedOverride)
   );
   const canApply = Boolean(!alreadyReduced && suggestedOverride !== null && targetEp && targetEp.completedSets === 0);
   const targetWeek = targetEp?.week ?? null;
@@ -598,42 +624,9 @@ export function computeWorkbook(
       recovery: {
         dayIndex: null,
         dateIso: dt ? formatIsoUtc(dt) : '',
-        sleep: {
-          key: 'sleep',
-          label: 'Sleep',
-          unit: 'h',
-          value: null,
-          baseline: null,
-          delta: null,
-          dateIso: null,
-          dateLabel: null,
-          daysAgo: null,
-          isStale: false,
-        },
-        hrv: {
-          key: 'hrv',
-          label: 'HRV',
-          unit: 'ms',
-          value: null,
-          baseline: null,
-          delta: null,
-          dateIso: null,
-          dateLabel: null,
-          daysAgo: null,
-          isStale: false,
-        },
-        rhr: {
-          key: 'rhr',
-          label: 'RHR',
-          unit: 'bpm',
-          value: null,
-          baseline: assumptions.baselineRhr,
-          delta: null,
-          dateIso: null,
-          dateLabel: null,
-          daysAgo: null,
-          isStale: false,
-        },
+        sleep: makeEmptyRecoveryMetric('sleep', 'Sleep', 'h'),
+        hrv: makeEmptyRecoveryMetric('hrv', 'HRV', 'ms'),
+        rhr: makeEmptyRecoveryMetric('rhr', 'RHR', 'bpm', assumptions.baselineRhr),
         todayFatigue: null,
         latestFatigue: null,
         isHighFatigue: false,
@@ -2115,18 +2108,7 @@ export function computeWorkbook(
       }
     }
     if (latestIdx === -1) {
-      return {
-        key,
-        label,
-        unit,
-        value: null,
-        baseline: fallbackBaseline,
-        delta: null,
-        dateIso: null,
-        dateLabel: null,
-        daysAgo: null,
-        isStale: false,
-      };
+      return makeEmptyRecoveryMetric(key, label, unit, fallbackBaseline);
     }
     const latestRow = garminDays[latestIdx];
     const value = picker(latestRow)!;
@@ -2228,12 +2210,7 @@ export function computeWorkbook(
         if (!suggestedOverride) continue;
         const isAlreadyApplied = Boolean(
           ep.isTargetOverridden &&
-            ep.targetOverride &&
-            ep.targetOverride.reps === suggestedOverride.reps &&
-            ((ep.targetOverride.loadLb === null && suggestedOverride.loadLb === null) ||
-              (ep.targetOverride.loadLb !== null &&
-                suggestedOverride.loadLb !== null &&
-                Math.abs(ep.targetOverride.loadLb - suggestedOverride.loadLb) < 1e-6))
+            isSameTargetOverride(ep.targetOverride, suggestedOverride)
         );
         suggestedAdjustments.push({
           exerciseId: ep.exerciseId,

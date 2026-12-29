@@ -559,11 +559,11 @@ export function PlanView({
                               )
                             )}
                           </div>
-                          <div className="text-slate-200/90">
-                            {ep.repeatedDifficultyReview.sessions
-                              .map((s) => `${s.weekLabel} (${s.dateLabel})`)
-                              .join(' & ')}
-                          </div>
+                          <ul className="space-y-0.5 text-slate-200/90">
+                            {ep.repeatedDifficultyReview.sessions.map((s) => (
+                              <li key={`${s.blockId ?? 'cur'}-${s.week}`}>• {s.summary}</li>
+                            ))}
+                          </ul>
                         </div>
                       )}
                     </td>

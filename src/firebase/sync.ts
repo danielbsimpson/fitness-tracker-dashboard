@@ -178,20 +178,10 @@ export function serializeWorkbookPayload(
   state: TrainingState,
   updatedAt = Date.now()
 ): CloudWorkbookDoc {
-  const cleanState: TrainingState = {
-    version: 1,
-    assumptions: stripUndefinedDeep(state.assumptions),
-    exerciseConfigs: stripUndefinedDeep(state.exerciseConfigs),
-    sessionLogs: stripUndefinedDeep(state.sessionLogs),
-    setLogs: stripUndefinedDeep(state.setLogs),
-    exerciseNotes: stripUndefinedDeep(state.exerciseNotes),
-    garminDaily: stripUndefinedDeep(state.garminDaily),
-    treadmillTests: stripUndefinedDeep(state.treadmillTests),
-  };
   return {
     version: 1,
     updatedAt: Math.max(1, Math.round(updatedAt)),
-    state: cleanState,
+    state: cleanTrainingStateForFirestore(state),
   };
 }
 
@@ -328,7 +318,6 @@ export function deserializeMultiBlockCloudDocs(
     // Include any concurrent blocks present in the subcollection not yet listed in blockOrder
     const extras = [...byId.values()].sort((a, b) => a.blockNumber - b.blockNumber);
     orderedBlocks.push(...extras);
-    orderedBlocks.sort((a, b) => a.blockNumber - b.blockNumber);
 
     const activeBlockId =
       typeof rootData.activeBlockId === 'string' &&
@@ -412,15 +401,20 @@ export async function fetchCloudMultiBlockWorkbook(
 
 export async function saveCloudMultiBlockWorkbook(
   uid: string,
-  store: MultiBlockWorkbookState
+  store: MultiBlockWorkbookState,
+  dirtyBlockIds?: string[]
 ): Promise<number> {
   if (!db) {
     throw new Error('Cloud sync is not configured.');
   }
   const payload = serializeMultiBlockCloudPayload(store);
+  const dirtySet =
+    dirtyBlockIds && dirtyBlockIds.length > 0 ? new Set(dirtyBlockIds) : null;
   const batch = writeBatch(db);
   for (const blockDoc of payload.blockDocs) {
-    batch.set(blockDocRef(uid, blockDoc.id), blockDoc);
+    if (!dirtySet || dirtySet.has(blockDoc.id)) {
+      batch.set(blockDocRef(uid, blockDoc.id), blockDoc);
+    }
   }
   batch.set(workbookRef(uid), payload.indexDoc);
   await batch.commit();

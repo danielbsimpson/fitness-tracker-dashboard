@@ -83,6 +83,22 @@ export function NavShell({
   const isViewingHistory = Boolean(
     showBlockSwitcher && viewedBlockId && activeBlockId && viewedBlockId !== activeBlockId
   );
+
+  const renderBlockSelect = (ariaLabel: string, className: string) => (
+    <select
+      aria-label={ariaLabel}
+      value={viewedBlockId}
+      onChange={(e) => onSelectViewedBlock!(e.target.value)}
+      className={className}
+    >
+      {blocks!.map((b) => (
+        <option key={b.id} value={b.id}>
+          {b.name}
+          {b.id === activeBlockId ? ' (Active)' : ' (History)'}
+        </option>
+      ))}
+    </select>
+  );
   const syncPillMeta = (() => {
     switch (syncStatus) {
       case 'synced':
@@ -163,19 +179,10 @@ export function NavShell({
             <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
               Training Block
             </label>
-            <select
-              aria-label="Switch viewed training block"
-              value={viewedBlockId}
-              onChange={(e) => onSelectViewedBlock!(e.target.value)}
-              className="w-full h-9 px-2.5 rounded-lg bg-[#0B0F1A] border border-white/12 text-xs font-semibold text-slate-100 cursor-pointer"
-            >
-              {blocks!.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                  {b.id === activeBlockId ? ' (Active)' : ' (History)'}
-                </option>
-              ))}
-            </select>
+            {renderBlockSelect(
+              'Switch viewed training block',
+              'w-full h-9 px-2.5 rounded-lg bg-[#0B0F1A] border border-white/12 text-xs font-semibold text-slate-100 cursor-pointer'
+            )}
           </div>
         )}
 
@@ -349,19 +356,10 @@ export function NavShell({
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">
               Block
             </span>
-            <select
-              aria-label="Switch viewed training block (mobile)"
-              value={viewedBlockId}
-              onChange={(e) => onSelectViewedBlock!(e.target.value)}
-              className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#0B0F1A] border border-white/12 text-xs font-semibold text-slate-100 cursor-pointer"
-            >
-              {blocks!.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                  {b.id === activeBlockId ? ' (Active)' : ' (History)'}
-                </option>
-              ))}
-            </select>
+            {renderBlockSelect(
+              'Switch viewed training block (mobile)',
+              'flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#0B0F1A] border border-white/12 text-xs font-semibold text-slate-100 cursor-pointer'
+            )}
           </div>
         )}
 

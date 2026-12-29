@@ -911,7 +911,15 @@ export function TodayView({
                       {m.label}
                     </div>
                     {m.value === null ? (
-                      <div className="mt-0.5 text-[11px] text-slate-500">Unavailable</div>
+                      <div className="mt-0.5 space-y-0.5">
+                        <div className="text-[11px] text-slate-500">Unavailable</div>
+                        {m.baseline !== null && (
+                          <div className="font-tabular text-[10px] text-slate-500 truncate">
+                            Base {m.key === 'sleep' ? m.baseline.toFixed(1) : Math.round(m.baseline)}
+                            {m.unit}
+                          </div>
+                        )}
+                      </div>
                     ) : (
                       <>
                         <div className="font-tabular font-bold text-sm leading-tight mt-0.5">
@@ -921,13 +929,16 @@ export function TodayView({
                           </span>
                         </div>
                         <div className="font-tabular text-[10px] text-slate-400 truncate mt-0.5">
-                          {deltaText ? `${deltaText} vs avg` : 'Baseline'}
+                          {m.baseline !== null
+                            ? `Avg ${m.key === 'sleep' ? m.baseline.toFixed(1) : Math.round(m.baseline)}${m.unit}${deltaText ? ` (${deltaText})` : ''}`
+                            : 'No baseline yet'}
                         </div>
                         <div
                           className={`text-[10px] truncate ${
                             m.isStale ? 'text-amber-300' : 'text-slate-500'
                           }`}
                         >
+                          {m.dateLabel ? `${m.dateLabel} · ` : ''}
                           {formatRecency(m.daysAgo, m.isStale)}
                         </div>
                       </>
@@ -940,6 +951,7 @@ export function TodayView({
             {rec.todayFatigue === null && rec.latestFatigue && (
               <p className="text-[10px] text-slate-400">
                 No fatigue logged for today · Last logged: {rec.latestFatigue.value}/5 (
+                {rec.latestFatigue.dateLabel} ·{' '}
                 {formatRecency(rec.latestFatigue.daysAgo, rec.latestFatigue.isStale)}).
               </p>
             )}

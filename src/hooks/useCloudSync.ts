@@ -95,6 +95,7 @@ export function useCloudSync({
   const initialSyncDoneRef = useRef(false);
   const skipNextUploadRef = useRef(false);
   const lastRemoteJsonRef = useRef<string>('');
+  const lastUploadedBlocksRef = useRef<Map<string, string>>(new Map());
   const pendingWriteRef = useRef<number | null>(null);
   const hasUnsavedChangesRef = useRef(false);
 
@@ -121,25 +122,48 @@ export function useCloudSync({
     });
   }, []);
 
-  const performUpload = useCallback(async (uid: string, snapshotStore: MultiBlockWorkbookState) => {
-    if (isDemoRef.current) return;
-    if (!navigator.onLine) {
-      setSyncStatus('offline');
-    } else {
-      setSyncStatus('syncing');
-    }
-    try {
-      const updatedAt = await saveCloudMultiBlockWorkbook(uid, snapshotStore);
-      lastRemoteJsonRef.current = JSON.stringify(snapshotStore);
-      hasUnsavedChangesRef.current = false;
-      setLastSyncedAt(updatedAt);
-      setSyncError(null);
-      setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-    } catch (err) {
-      setSyncError(err instanceof Error ? err.message : 'Failed to sync to cloud.');
-      setSyncStatus(navigator.onLine ? 'error' : 'offline');
-    }
-  }, []);
+  const performUpload = useCallback(
+    async (
+      uid: string,
+      snapshotStore: MultiBlockWorkbookState,
+      uploadAll = false
+    ) => {
+      if (isDemoRef.current) return;
+      if (!navigator.onLine) {
+        setSyncStatus('offline');
+      } else {
+        setSyncStatus('syncing');
+      }
+      try {
+        const dirtyBlockIds = uploadAll
+          ? undefined
+          : snapshotStore.blocks
+              .filter(
+                (b) => lastUploadedBlocksRef.current.get(b.id) !== JSON.stringify(b)
+              )
+              .map((b) => b.id);
+        const updatedAt = await saveCloudMultiBlockWorkbook(
+          uid,
+          snapshotStore,
+          dirtyBlockIds && dirtyBlockIds.length > 0 ? dirtyBlockIds : undefined
+        );
+        lastRemoteJsonRef.current = JSON.stringify(snapshotStore);
+        const nextMap = new Map<string, string>();
+        for (const b of snapshotStore.blocks) {
+          nextMap.set(b.id, JSON.stringify(b));
+        }
+        lastUploadedBlocksRef.current = nextMap;
+        hasUnsavedChangesRef.current = false;
+        setLastSyncedAt(updatedAt);
+        setSyncError(null);
+        setSyncStatus(navigator.onLine ? 'synced' : 'offline');
+      } catch (err) {
+        setSyncError(err instanceof Error ? err.message : 'Failed to sync to cloud.');
+        setSyncStatus(navigator.onLine ? 'error' : 'offline');
+      }
+    },
+    []
+  );
 
   // Auth listener + initial fetch + real-time snapshot subscription
   useEffect(() => {
@@ -186,6 +210,11 @@ export function useCloudSync({
           const cloudJson = JSON.stringify(cloudDoc.store);
           const localJson = JSON.stringify(localStore);
           lastRemoteJsonRef.current = cloudJson;
+          const nextMap = new Map<string, string>();
+          for (const b of cloudDoc.store.blocks) {
+            nextMap.set(b.id, JSON.stringify(b));
+          }
+          lastUploadedBlocksRef.current = nextMap;
 
           if (!localHasData || cloudJson === localJson) {
             if (!isDemoRef.current && cloudJson !== localJson) {
@@ -197,7 +226,7 @@ export function useCloudSync({
             initialSyncDoneRef.current = true;
             // Persist legacy v1 -> v2 upgrade in Firestore seamlessly
             if (cloudDoc.migratedFromLegacy && !isDemoRef.current) {
-              await performUpload(nextUser.uid, cloudDoc.store);
+              await performUpload(nextUser.uid, cloudDoc.store, true);
             }
           } else {
             // Both device and cloud have different logged data — ask user safely
@@ -213,7 +242,7 @@ export function useCloudSync({
           // First time signing in — upload existing device state (if not in demo preview)
           initialSyncDoneRef.current = true;
           if (!isDemoRef.current) {
-            await performUpload(nextUser.uid, localStore);
+            await performUpload(nextUser.uid, localStore, true);
           } else {
             setSyncStatus(navigator.onLine ? 'synced' : 'offline');
           }
@@ -401,7 +430,7 @@ export function useCloudSync({
     if (!user || !pendingConflict) return;
     setPendingConflict(null);
     initialSyncDoneRef.current = true;
-    await performUpload(user.uid, storeRef.current);
+    await performUpload(user.uid, storeRef.current, true);
   }, [user, pendingConflict, performUpload]);
 
   return {

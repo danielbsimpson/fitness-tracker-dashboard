@@ -492,30 +492,22 @@ export function validateAndNormalizeMultiBlockState(
   };
 }
 
+function createDefaultStore(): MultiBlockWorkbookState {
+  return {
+    version: 2,
+    activeBlockId: 'block-1',
+    blocks: [makeInitialTrainingBlock(createDefaultTrainingState())],
+  };
+}
+
 export function loadWorkbookStore(): MultiBlockWorkbookState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return {
-        version: 2,
-        activeBlockId: 'block-1',
-        blocks: [makeInitialTrainingBlock(createDefaultTrainingState())],
-      };
-    }
+    if (!raw) return createDefaultStore();
     const parsed = JSON.parse(raw);
-    return (
-      validateAndNormalizeMultiBlockState(parsed) ?? {
-        version: 2,
-        activeBlockId: 'block-1',
-        blocks: [makeInitialTrainingBlock(createDefaultTrainingState())],
-      }
-    );
+    return validateAndNormalizeMultiBlockState(parsed) ?? createDefaultStore();
   } catch {
-    return {
-      version: 2,
-      activeBlockId: 'block-1',
-      blocks: [makeInitialTrainingBlock(createDefaultTrainingState())],
-    };
+    return createDefaultStore();
   }
 }
 
