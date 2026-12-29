@@ -46,6 +46,10 @@ interface NavShellProps {
   onOpenAuth: () => void;
   showSignInHint: boolean;
   onDismissSignInHint: () => void;
+  blocks?: Array<{ id: string; name: string }>;
+  activeBlockId?: string;
+  viewedBlockId?: string;
+  onSelectViewedBlock?: (blockId: string) => void;
   children: ReactNode;
 }
 
@@ -67,8 +71,18 @@ export function NavShell({
   onOpenAuth,
   showSignInHint,
   onDismissSignInHint,
+  blocks,
+  activeBlockId,
+  viewedBlockId,
+  onSelectViewedBlock,
   children,
 }: NavShellProps) {
+  const showBlockSwitcher = Boolean(blocks && blocks.length > 1 && onSelectViewedBlock);
+  const viewedBlockName = blocks?.find((b) => b.id === viewedBlockId)?.name ?? '';
+  const activeBlockName = blocks?.find((b) => b.id === activeBlockId)?.name ?? '';
+  const isViewingHistory = Boolean(
+    showBlockSwitcher && viewedBlockId && activeBlockId && viewedBlockId !== activeBlockId
+  );
   const syncPillMeta = (() => {
     switch (syncStatus) {
       case 'synced':
@@ -143,6 +157,27 @@ export function NavShell({
             </div>
           </div>
         </div>
+
+        {showBlockSwitcher && (
+          <div className="px-4 py-2.5 border-b border-white/8">
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              Training Block
+            </label>
+            <select
+              aria-label="Switch viewed training block"
+              value={viewedBlockId}
+              onChange={(e) => onSelectViewedBlock!(e.target.value)}
+              className="w-full h-9 px-2.5 rounded-lg bg-[#0B0F1A] border border-white/12 text-xs font-semibold text-slate-100 cursor-pointer"
+            >
+              {blocks!.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                  {b.id === activeBlockId ? ' (Active)' : ' (History)'}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <nav className="flex-1 p-3 space-y-1">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -308,6 +343,43 @@ export function NavShell({
             </button>
           </div>
         </header>
+
+        {showBlockSwitcher && (
+          <div className="lg:hidden px-3 py-2 border-b border-white/8 bg-[#080B13]/90 flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">
+              Block
+            </span>
+            <select
+              aria-label="Switch viewed training block (mobile)"
+              value={viewedBlockId}
+              onChange={(e) => onSelectViewedBlock!(e.target.value)}
+              className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#0B0F1A] border border-white/12 text-xs font-semibold text-slate-100 cursor-pointer"
+            >
+              {blocks!.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                  {b.id === activeBlockId ? ' (Active)' : ' (History)'}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {isViewingHistory && (
+          <div className="bg-violet-500/15 border-b border-violet-400/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-violet-100">
+              Viewing history: <strong>{viewedBlockName}</strong> · Active:{' '}
+              <strong>{activeBlockName}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectViewedBlock!(activeBlockId!)}
+              className="px-2.5 py-1 rounded-lg bg-violet-400/25 hover:bg-violet-400/35 text-violet-50 border border-violet-300/40 font-semibold cursor-pointer"
+            >
+              Return to Active Block
+            </button>
+          </div>
+        )}
 
         {/* Scrollable Content */}
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-28 lg:pb-12">

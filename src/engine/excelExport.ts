@@ -18,14 +18,33 @@ function weekCell(week: number): number | string {
 
 export function exportWorkbookToXlsx(
   state: TrainingState,
-  computed: ComputedWorkbook
+  computed: ComputedWorkbook,
+  blockMeta?: { id: string; name: string; blockNumber?: number }
 ): void {
+  const wb = buildWorkbookForXlsx(state, computed, blockMeta);
+  const today = new Date();
+  const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const slug = blockMeta
+    ? `_${blockMeta.name.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '')}`
+    : '';
+  XLSX.writeFile(wb, `Hybrid_Training_12_Weeks${slug}_Export_${dateStr}.xlsx`);
+}
+
+export function buildWorkbookForXlsx(
+  state: TrainingState,
+  computed: ComputedWorkbook,
+  blockMeta?: { id: string; name: string; blockNumber?: number }
+): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   const { assumptions } = state;
 
   // 1. Dashboard
   const dashRows: Array<Array<string | number>> = [
-    ['12-week hybrid training dashboard'],
+    [
+      blockMeta
+        ? `12-week hybrid training dashboard — ${blockMeta.name}`
+        : '12-week hybrid training dashboard',
+    ],
     ['Dashboard'],
     [],
     ['Strength milestone', 'Reported e1RM', 'Best logged e1RM', 'Goal lb', '% of goal'],
@@ -473,8 +492,5 @@ export function exportWorkbookToXlsx(
     ]),
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(roadmapRows), '4-Phase Roadmap');
-
-  const today = new Date();
-  const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  XLSX.writeFile(wb, `Hybrid_Training_12_Weeks_Export_${dateStr}.xlsx`);
+  return wb;
 }

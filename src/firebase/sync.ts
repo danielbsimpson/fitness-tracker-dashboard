@@ -1,16 +1,27 @@
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   setDoc,
+  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { createDefaultTrainingState } from '../data/templateData';
-import { validateAndNormalizeState } from '../engine/storage';
-import type { TrainingState } from '../engine/types';
+import {
+  makeInitialTrainingBlock,
+  validateAndNormalizeState,
+} from '../engine/storage';
+import type {
+  MultiBlockWorkbookState,
+  TrainingBlock,
+  TrainingState,
+} from '../engine/types';
 import { db } from './config';
 
 export const WORKBOOK_DOC_ID = 'hybrid12';
+export const BLOCKS_SUBCOLLECTION = 'blocks';
 
 export interface CloudWorkbookDoc {
   version: 1;
@@ -18,11 +29,41 @@ export interface CloudWorkbookDoc {
   state: TrainingState;
 }
 
+export interface CloudWorkbookIndexDoc {
+  version: 2;
+  updatedAt: number;
+  activeBlockId: string;
+  blockOrder: string[];
+}
+
+export interface CloudBlockDoc {
+  version: 1;
+  id: string;
+  blockNumber: number;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  state: TrainingState;
+}
+
+export interface MultiBlockCloudPayload {
+  indexDoc: CloudWorkbookIndexDoc;
+  blockDocs: CloudBlockDoc[];
+}
+
+export interface CloudMultiBlockWorkbookDoc {
+  version: 2;
+  updatedAt: number;
+  store: MultiBlockWorkbookState;
+  migratedFromLegacy: boolean;
+}
+
 export interface DataSummary {
   sets: number;
   sessions: number;
   garminDays: number;
   treadmillTests: number;
+  blocks?: number;
 }
 
 export function summarizeTrainingState(state: TrainingState): DataSummary {
@@ -151,6 +192,283 @@ export function serializeWorkbookPayload(
     version: 1,
     updatedAt: Math.max(1, Math.round(updatedAt)),
     state: cleanState,
+  };
+}
+
+export function summarizeMultiBlockState(store: MultiBlockWorkbookState): DataSummary {
+  let sets = 0;
+  let sessions = 0;
+  let garminDays = 0;
+  let treadmillTests = 0;
+  for (const block of store.blocks) {
+    const s = summarizeTrainingState(block.state);
+    sets += s.sets;
+    sessions += s.sessions;
+    garminDays += s.garminDays;
+    treadmillTests += s.treadmillTests;
+  }
+  return { sets, sessions, garminDays, treadmillTests, blocks: store.blocks.length };
+}
+
+export function hasUserLoggedMultiBlockData(store: MultiBlockWorkbookState): boolean {
+  if (store.blocks.length > 1) return true;
+  return store.blocks.some((block) => hasUserLoggedData(block.state));
+}
+
+function cleanTrainingStateForFirestore(state: TrainingState): TrainingState {
+  return {
+    version: 1,
+    assumptions: stripUndefinedDeep(state.assumptions),
+    exerciseConfigs: stripUndefinedDeep(state.exerciseConfigs),
+    sessionLogs: stripUndefinedDeep(state.sessionLogs),
+    setLogs: stripUndefinedDeep(state.setLogs),
+    exerciseNotes: stripUndefinedDeep(state.exerciseNotes),
+    garminDaily: stripUndefinedDeep(state.garminDaily),
+    treadmillTests: stripUndefinedDeep(state.treadmillTests),
+  };
+}
+
+export function serializeMultiBlockCloudPayload(
+  store: MultiBlockWorkbookState,
+  updatedAt = Date.now()
+): MultiBlockCloudPayload {
+  const safeNow = Math.max(1, Math.round(updatedAt));
+  const ordered = [...store.blocks].sort((a, b) => a.blockNumber - b.blockNumber);
+  const blockDocs: CloudBlockDoc[] = ordered.map((b) => ({
+    version: 1,
+    id: b.id,
+    blockNumber: Math.max(1, Math.min(100, Math.round(b.blockNumber))),
+    name: (b.name.trim() || `Block ${b.blockNumber}`).slice(0, 80),
+    createdAt: Math.max(1, Math.round(b.createdAt || safeNow)),
+    updatedAt: Math.max(1, Math.round(b.updatedAt || safeNow)),
+    state: cleanTrainingStateForFirestore(b.state),
+  }));
+  const blockOrder = blockDocs.map((b) => b.id);
+  const activeBlockId = blockOrder.includes(store.activeBlockId)
+    ? store.activeBlockId
+    : blockOrder[blockOrder.length - 1];
+  return {
+    indexDoc: {
+      version: 2,
+      updatedAt: safeNow,
+      activeBlockId,
+      blockOrder,
+    },
+    blockDocs,
+  };
+}
+
+export function deserializeMultiBlockCloudDocs(
+  rootData: Record<string, unknown> | null | undefined,
+  rawBlockDocs: Array<Record<string, unknown>>
+): CloudMultiBlockWorkbookDoc | null {
+  if (!rootData || typeof rootData !== 'object') return null;
+
+  // Legacy v1 single-block cloud document
+  if (rootData.version === 1 && rootData.state) {
+    const normalized = validateAndNormalizeState(rootData.state);
+    if (!normalized) return null;
+    const updatedAt =
+      typeof rootData.updatedAt === 'number' && Number.isFinite(rootData.updatedAt)
+        ? Math.max(1, Math.round(rootData.updatedAt))
+        : Date.now();
+    return {
+      version: 2,
+      updatedAt,
+      store: {
+        version: 2,
+        activeBlockId: 'block-1',
+        blocks: [makeInitialTrainingBlock(normalized, updatedAt)],
+      },
+      migratedFromLegacy: true,
+    };
+  }
+
+  // Multi-block v2 index + blocks subcollection
+  if (rootData.version === 2) {
+    const orderList = Array.isArray(rootData.blockOrder)
+      ? rootData.blockOrder.filter((x): x is string => typeof x === 'string')
+      : [];
+    const byId = new Map<string, TrainingBlock>();
+    const fallbackNow = Date.now();
+    for (const rawDoc of rawBlockDocs) {
+      if (!rawDoc || typeof rawDoc !== 'object') continue;
+      const id = typeof rawDoc.id === 'string' ? rawDoc.id : '';
+      if (!id) continue;
+      const state = validateAndNormalizeState(rawDoc.state);
+      if (!state) continue;
+      const blockNumber =
+        typeof rawDoc.blockNumber === 'number' && Number.isInteger(rawDoc.blockNumber) && rawDoc.blockNumber >= 1
+          ? rawDoc.blockNumber
+          : byId.size + 1;
+      const name =
+        typeof rawDoc.name === 'string' && rawDoc.name.trim()
+          ? rawDoc.name.trim().slice(0, 80)
+          : `Block ${blockNumber}`;
+      const createdAt =
+        typeof rawDoc.createdAt === 'number' && Number.isFinite(rawDoc.createdAt)
+          ? Math.max(1, Math.round(rawDoc.createdAt))
+          : fallbackNow;
+      const updatedAt =
+        typeof rawDoc.updatedAt === 'number' && Number.isFinite(rawDoc.updatedAt)
+          ? Math.max(1, Math.round(rawDoc.updatedAt))
+          : createdAt;
+      byId.set(id, { id, blockNumber, name, createdAt, updatedAt, state });
+    }
+    if (byId.size === 0) return null;
+
+    const orderedBlocks: TrainingBlock[] = [];
+    for (const id of orderList) {
+      const b = byId.get(id);
+      if (b) {
+        orderedBlocks.push(b);
+        byId.delete(id);
+      }
+    }
+    // Include any concurrent blocks present in the subcollection not yet listed in blockOrder
+    const extras = [...byId.values()].sort((a, b) => a.blockNumber - b.blockNumber);
+    orderedBlocks.push(...extras);
+    orderedBlocks.sort((a, b) => a.blockNumber - b.blockNumber);
+
+    const activeBlockId =
+      typeof rootData.activeBlockId === 'string' &&
+      orderedBlocks.some((b) => b.id === rootData.activeBlockId)
+        ? rootData.activeBlockId
+        : orderedBlocks[orderedBlocks.length - 1].id;
+    const updatedAt =
+      typeof rootData.updatedAt === 'number' && Number.isFinite(rootData.updatedAt)
+        ? Math.max(1, Math.round(rootData.updatedAt))
+        : fallbackNow;
+    return {
+      version: 2,
+      updatedAt,
+      store: {
+        version: 2,
+        activeBlockId,
+        blocks: orderedBlocks,
+      },
+      migratedFromLegacy: false,
+    };
+  }
+
+  return null;
+}
+
+export function mergeConcurrentMultiBlockStores(
+  local: MultiBlockWorkbookState,
+  remote: MultiBlockWorkbookState
+): MultiBlockWorkbookState {
+  const byId = new Map<string, TrainingBlock>();
+  for (const b of local.blocks) {
+    byId.set(b.id, b);
+  }
+  for (const rb of remote.blocks) {
+    const existing = byId.get(rb.id);
+    if (!existing || rb.updatedAt >= existing.updatedAt) {
+      byId.set(rb.id, rb);
+    }
+  }
+  const blocks = [...byId.values()].sort((a, b) => a.blockNumber - b.blockNumber);
+  const activeBlockId = blocks.some((b) => b.id === local.activeBlockId)
+    ? local.activeBlockId
+    : blocks.some((b) => b.id === remote.activeBlockId)
+      ? remote.activeBlockId
+      : blocks[blocks.length - 1].id;
+  return {
+    version: 2,
+    activeBlockId,
+    blocks,
+  };
+}
+
+function blocksCollectionRef(uid: string) {
+  if (!db) {
+    throw new Error('Cloud sync is not configured.');
+  }
+  return collection(db, 'users', uid, 'workbooks', WORKBOOK_DOC_ID, BLOCKS_SUBCOLLECTION);
+}
+
+function blockDocRef(uid: string, blockId: string) {
+  if (!db) {
+    throw new Error('Cloud sync is not configured.');
+  }
+  return doc(db, 'users', uid, 'workbooks', WORKBOOK_DOC_ID, BLOCKS_SUBCOLLECTION, blockId);
+}
+
+export async function fetchCloudMultiBlockWorkbook(
+  uid: string
+): Promise<CloudMultiBlockWorkbookDoc | null> {
+  if (!db) return null;
+  const rootSnap = await getDoc(workbookRef(uid));
+  if (!rootSnap.exists()) return null;
+  const rootData = rootSnap.data() as Record<string, unknown>;
+  if (rootData.version === 1) {
+    return deserializeMultiBlockCloudDocs(rootData, []);
+  }
+  const blocksSnap = await getDocs(blocksCollectionRef(uid));
+  const rawBlocks = blocksSnap.docs.map((d) => d.data() as Record<string, unknown>);
+  return deserializeMultiBlockCloudDocs(rootData, rawBlocks);
+}
+
+export async function saveCloudMultiBlockWorkbook(
+  uid: string,
+  store: MultiBlockWorkbookState
+): Promise<number> {
+  if (!db) {
+    throw new Error('Cloud sync is not configured.');
+  }
+  const payload = serializeMultiBlockCloudPayload(store);
+  const batch = writeBatch(db);
+  for (const blockDoc of payload.blockDocs) {
+    batch.set(blockDocRef(uid, blockDoc.id), blockDoc);
+  }
+  batch.set(workbookRef(uid), payload.indexDoc);
+  await batch.commit();
+  return payload.indexDoc.updatedAt;
+}
+
+export function subscribeCloudMultiBlockWorkbook(
+  uid: string,
+  onRemote: (doc: CloudMultiBlockWorkbookDoc) => void,
+  onError: (err: Error) => void
+): Unsubscribe {
+  if (!db) return () => {};
+  let latestRoot: Record<string, unknown> | null = null;
+  let latestBlocks: Array<Record<string, unknown>> = [];
+  let rootPending = false;
+  let blocksPending = false;
+
+  const emitIfReady = () => {
+    if (rootPending || blocksPending || !latestRoot) return;
+    if (latestRoot.version === 2 && latestBlocks.length === 0) return;
+    const parsed = deserializeMultiBlockCloudDocs(latestRoot, latestBlocks);
+    if (parsed) onRemote(parsed);
+  };
+
+  const unsubRoot = onSnapshot(
+    workbookRef(uid),
+    (snapshot) => {
+      rootPending = snapshot.metadata.hasPendingWrites;
+      if (!snapshot.exists()) return;
+      latestRoot = snapshot.data() as Record<string, unknown>;
+      emitIfReady();
+    },
+    (err) => onError(err)
+  );
+
+  const unsubBlocks = onSnapshot(
+    blocksCollectionRef(uid),
+    (snapshot) => {
+      blocksPending = snapshot.metadata.hasPendingWrites;
+      latestBlocks = snapshot.docs.map((d) => d.data() as Record<string, unknown>);
+      emitIfReady();
+    },
+    (err) => onError(err)
+  );
+
+  return () => {
+    unsubRoot();
+    unsubBlocks();
   };
 }
 

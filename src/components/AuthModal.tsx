@@ -206,6 +206,9 @@ export function AuthModal({
                     <strong>{pendingConflict.localSummary.sessions}</strong> sessions
                   </div>
                   <div className="font-tabular text-[11px] text-slate-400">
+                    {pendingConflict.localSummary.blocks && pendingConflict.localSummary.blocks > 1
+                      ? `${pendingConflict.localSummary.blocks} blocks · `
+                      : ''}
                     {pendingConflict.localSummary.garminDays} Garmin ·{' '}
                     {pendingConflict.localSummary.treadmillTests} tests
                   </div>
@@ -220,6 +223,9 @@ export function AuthModal({
                     <strong>{pendingConflict.cloudSummary.sessions}</strong> sessions
                   </div>
                   <div className="font-tabular text-[11px] text-slate-300">
+                    {pendingConflict.cloudSummary.blocks && pendingConflict.cloudSummary.blocks > 1
+                      ? `${pendingConflict.cloudSummary.blocks} blocks · `
+                      : ''}
                     {pendingConflict.cloudSummary.garminDays} Garmin ·{' '}
                     {pendingConflict.cloudSummary.treadmillTests} tests
                   </div>

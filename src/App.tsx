@@ -9,17 +9,21 @@ import { GymTimerDrawer } from './components/GymTimerDrawer';
 import type { RestTimerControls } from './components/InlineRestTimer';
 import { NavShell, type NavTab } from './components/NavShell';
 import { createSampleTrainingState } from './data/sampleData';
-import {
-  EXERCISE_TEMPLATES,
-  createDefaultTrainingState,
-} from './data/templateData';
+import { EXERCISE_TEMPLATES } from './data/templateData';
 import { addSet, removeAddedSet } from './engine/addedSets';
+import {
+  createDefaultMultiBlockState,
+  createInitialBlock,
+  getActiveBlock,
+  getBlockById,
+  updateBlockState,
+} from './engine/blocks';
 import {
   MAX_SETS_PER_EXERCISE,
   buildIntervalProtocolForWeek,
   buildTreadmillTestProtocol,
   canTakeVacation,
-  computeWorkbook,
+  computeMultiBlockWorkbook,
   detectTodayWeekAndDay,
   sessionKey,
   setLogKey,
@@ -55,14 +59,14 @@ import {
   weekLabel,
 } from './engine/schedule';
 import {
-  exportStateAsJson,
+  exportWorkbookStoreAsJson,
   loadPreferences,
-  loadTrainingState,
-  parseImportedJson,
-  popRealStateAfterDemo,
+  loadWorkbookStore,
+  parseImportedWorkbookJson,
+  popRealWorkbookAfterDemo,
   savePreferences,
-  saveTrainingState,
-  stashRealStateForDemo,
+  saveWorkbookStore,
+  stashRealWorkbookForDemo,
   type AppPreferences,
 } from './engine/storage';
 import type {
@@ -72,6 +76,7 @@ import type {
   GarminDailyInput,
   GlobalAssumptions,
   GymLocation,
+  MultiBlockWorkbookState,
   NextTargetOverride,
   SessionLogInput,
   SetLogInput,
@@ -95,10 +100,32 @@ function readHashTab(): NavTab {
 }
 
 export default function App() {
-  const [state, setState] = useState<TrainingState>(() => loadTrainingState());
+  const [workbookStore, setWorkbookStore] = useState<MultiBlockWorkbookState>(() =>
+    loadWorkbookStore()
+  );
+  const [viewedBlockId, setViewedBlockId] = useState<string>(
+    () => workbookStore.activeBlockId
+  );
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [prefs, setPrefs] = useState<AppPreferences>(() => loadPreferences());
   const [activeTab, setActiveTab] = useState<NavTab>(() => readHashTab());
+
+  const currentBlock =
+    getBlockById(workbookStore, viewedBlockId) ?? getActiveBlock(workbookStore);
+  const state = currentBlock.state;
+
+  const setState = useCallback(
+    (updater: TrainingState | ((prev: TrainingState) => TrainingState)) => {
+      setWorkbookStore((prevStore) => {
+        const target =
+          getBlockById(prevStore, viewedBlockId) ?? getActiveBlock(prevStore);
+        const nextState =
+          typeof updater === 'function' ? updater(target.state) : updater;
+        return updateBlockState(prevStore, target.id, nextState);
+      });
+    },
+    [viewedBlockId]
+  );
 
   const initialDay = useMemo(
     () => detectTodayWeekAndDay(state.assumptions),
@@ -126,15 +153,18 @@ export default function App() {
 
   const timers = useTimers(prefs.timerSoundEnabled);
 
-  const handleApplyRemoteState = useCallback((next: TrainingState) => {
-    setState(next);
-    saveTrainingState(next);
+  const handleApplyRemoteStore = useCallback((next: MultiBlockWorkbookState) => {
+    setWorkbookStore(next);
+    setViewedBlockId((cur) =>
+      next.blocks.some((b) => b.id === cur) ? cur : next.activeBlockId
+    );
+    saveWorkbookStore(next);
   }, []);
 
   const cloudSync = useCloudSync({
-    state,
+    store: workbookStore,
     isDemoMode,
-    onApplyRemoteState: handleApplyRemoteState,
+    onApplyRemoteStore: handleApplyRemoteStore,
   });
 
   // Automatically open conflict resolution modal if both local & cloud have data
@@ -168,18 +198,21 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  // Persist real state (skip overwriting user data while in Demo Mode)
+  // Persist real store (skip overwriting user data while in Demo Mode)
   useEffect(() => {
     if (!isDemoMode) {
-      saveTrainingState(state);
+      saveWorkbookStore(workbookStore);
     }
-  }, [state, isDemoMode]);
+  }, [workbookStore, isDemoMode]);
 
   useEffect(() => {
     savePreferences(prefs);
   }, [prefs]);
 
-  const computed = useMemo(() => computeWorkbook(state), [state]);
+  const computed = useMemo(
+    () => computeMultiBlockWorkbook(workbookStore, currentBlock.id),
+    [workbookStore, currentBlock.id]
+  );
 
   // A vacation or return week can vanish under the selection (undo, sync, import)
   const selectedWeek = computed.timeline.some((w) => w.id === pickedWeek)
@@ -470,39 +503,57 @@ export default function App() {
     []
   );
 
-  // Demo mode (non-destructive)
+  // Demo mode (non-destructive, isolates all real blocks)
   const handleEnableDemo = useCallback(() => {
     if (isDemoMode) return;
-    stashRealStateForDemo(state);
-    setState(createSampleTrainingState());
+    stashRealWorkbookForDemo(workbookStore);
+    const demoStore: MultiBlockWorkbookState = {
+      version: 2,
+      activeBlockId: 'block-1',
+      blocks: [createInitialBlock(createSampleTrainingState())],
+    };
+    setWorkbookStore(demoStore);
+    setViewedBlockId('block-1');
     setIsDemoMode(true);
     setPickedWeek(3);
     setSelectedDay('Tuesday');
-  }, [isDemoMode, state]);
+  }, [isDemoMode, workbookStore]);
 
   const handleExitDemo = useCallback(() => {
-    const restored = popRealStateAfterDemo() ?? loadTrainingState();
-    setState(restored);
+    const restored = popRealWorkbookAfterDemo() ?? loadWorkbookStore();
+    setWorkbookStore(restored);
+    setViewedBlockId(restored.activeBlockId);
     setIsDemoMode(false);
   }, []);
 
   const handleResetAll = useCallback(() => {
     if (isDemoMode) {
-      popRealStateAfterDemo();
+      popRealWorkbookAfterDemo();
       setIsDemoMode(false);
     }
-    const blank = createDefaultTrainingState();
-    setState(blank);
-    saveTrainingState(blank);
+    const blank = createDefaultMultiBlockState();
+    setWorkbookStore(blank);
+    setViewedBlockId(blank.activeBlockId);
+    saveWorkbookStore(blank);
   }, [isDemoMode]);
 
   const handleImportJson = useCallback((text: string) => {
-    const imported = parseImportedJson(text);
+    const imported = parseImportedWorkbookJson(text);
     setIsDemoMode(false);
-    popRealStateAfterDemo();
-    setState(imported);
-    saveTrainingState(imported);
+    popRealWorkbookAfterDemo();
+    setWorkbookStore(imported);
+    setViewedBlockId(imported.activeBlockId);
+    saveWorkbookStore(imported);
   }, []);
+
+  const handleExportBlockXlsx = useCallback(
+    (blockId: string) => {
+      const target = getBlockById(workbookStore, blockId) ?? currentBlock;
+      const targetComputed = computeMultiBlockWorkbook(workbookStore, target.id);
+      exportWorkbookToXlsx(target.state, targetComputed, target);
+    },
+    [workbookStore, currentBlock]
+  );
 
   const handleJumpToToday = useCallback(() => {
     const info = detectTodayWeekAndDay(state.assumptions);
@@ -574,7 +625,7 @@ export default function App() {
       isDemoMode={isDemoMode}
       onExitDemo={handleExitDemo}
       onOpenTimer={() => setTimerOpen(true)}
-      onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
+      onExportXlsx={() => exportWorkbookToXlsx(state, computed, currentBlock)}
       timerBadgeText={timerBadgeSec !== null ? formatMmSs(timerBadgeSec) : null}
       timerActive={runningTimerSec !== null}
       timerRemainingSec={runningTimerSec}
@@ -583,6 +634,18 @@ export default function App() {
       onOpenAuth={() => setAuthModalOpen(true)}
       showSignInHint={showSignInHint && cloudSync.isConfigured}
       onDismissSignInHint={handleDismissSignInHint}
+      blocks={workbookStore.blocks}
+      activeBlockId={workbookStore.activeBlockId}
+      viewedBlockId={currentBlock.id}
+      onSelectViewedBlock={(id) => {
+        setViewedBlockId(id);
+        const nextBlock = getBlockById(workbookStore, id);
+        if (nextBlock) {
+          const info = detectTodayWeekAndDay(nextBlock.state.assumptions);
+          setPickedWeek(info.week);
+          setSelectedDay(info.day);
+        }
+      }}
     >
       {activeTab === 'today' && (
         <div className="mb-5">
@@ -689,8 +752,8 @@ export default function App() {
           onUpdateExerciseConfig={handleUpdateExerciseConfig}
           onApplyPreset={handleApplyPreset}
           onOpenSwapModal={(slotId) => setSwapModalTarget({ slotId })}
-          onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
-          onExportJson={() => exportStateAsJson(state)}
+          onExportXlsx={() => exportWorkbookToXlsx(state, computed, currentBlock)}
+          onExportJson={() => exportWorkbookStoreAsJson(workbookStore)}
           onImportJson={handleImportJson}
           onEnableDemo={handleEnableDemo}
           onExitDemo={handleExitDemo}
@@ -699,6 +762,11 @@ export default function App() {
           userEmail={cloudSync.user?.email ?? null}
           lastSyncedAt={cloudSync.lastSyncedAt}
           onOpenAuth={() => setAuthModalOpen(true)}
+          blocks={workbookStore.blocks}
+          activeBlockId={workbookStore.activeBlockId}
+          viewedBlockId={currentBlock.id}
+          onSelectViewedBlock={setViewedBlockId}
+          onExportBlockXlsx={handleExportBlockXlsx}
         />
       )}
 

@@ -18,11 +18,13 @@ import {
   GUIDE_NOTES,
   GUIDE_STEPS,
 } from '../data/templateData';
+import { summarizeTrainingState } from '../firebase/sync';
 import type {
   ComputedWorkbook,
   ExerciseConfigOverride,
   GlobalAssumptions,
   LoadMode,
+  TrainingBlock,
   TrainingState,
 } from '../engine/types';
 import { SegmentedTabs, parseNullableNumber } from '../components/ui';
@@ -50,6 +52,11 @@ interface MoreViewProps {
   userEmail: string | null;
   lastSyncedAt: number | null;
   onOpenAuth: () => void;
+  blocks: TrainingBlock[];
+  activeBlockId: string;
+  viewedBlockId: string;
+  onSelectViewedBlock: (blockId: string) => void;
+  onExportBlockXlsx: (blockId: string) => void;
 }
 
 export function MoreView({
@@ -70,6 +77,11 @@ export function MoreView({
   userEmail,
   lastSyncedAt,
   onOpenAuth,
+  blocks,
+  activeBlockId,
+  viewedBlockId,
+  onSelectViewedBlock,
+  onExportBlockXlsx,
 }: MoreViewProps) {
   const [subTab, setSubTab] = useState<MoreSubTab>('assumptions');
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -677,6 +689,73 @@ export function MoreView({
                 <Cloud className="w-4 h-4" />
                 {userEmail ? 'Manage Sync & Account' : 'Sign In to Enable Sync'}
               </button>
+            </div>
+          </div>
+
+          <div className="glass-card rounded-2xl p-5 space-y-3 md:col-span-2 border border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display font-bold text-white text-base">
+                  Training Blocks &amp; History ({blocks.length})
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Browse prior blocks without modifying your active block, or export any block to Excel.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {[...blocks].sort((a, b) => b.blockNumber - a.blockNumber).map((b) => {
+                const summary = summarizeTrainingState(b.state);
+                const isActive = b.id === activeBlockId;
+                const isViewed = b.id === viewedBlockId;
+                return (
+                  <div
+                    key={b.id}
+                    className={`rounded-xl px-3.5 py-2.5 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      isViewed
+                        ? 'bg-cyan-500/10 border-cyan-400/35'
+                        : 'bg-white/[0.03] border-white/8'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-white">{b.name}</span>
+                        {isActive && (
+                          <span className="px-1.5 py-0.5 rounded bg-lime-500/20 text-lime-200 border border-lime-400/35 text-[9px] font-bold uppercase">
+                            Active
+                          </span>
+                        )}
+                        {isViewed && !isActive && (
+                          <span className="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/35 text-[9px] font-bold uppercase">
+                            Viewing
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-tabular text-[11px] text-slate-400">
+                        Start {b.state.assumptions.week1Monday} · {summary.sets} sets ·{' '}
+                        {summary.sessions} sessions
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onSelectViewedBlock(b.id)}
+                        className="min-h-[34px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-slate-100 border border-white/10 font-semibold cursor-pointer"
+                      >
+                        {isViewed ? 'Viewing' : 'View'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onExportBlockXlsx(b.id)}
+                        className="min-h-[34px] px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/30 font-semibold cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        .xlsx
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

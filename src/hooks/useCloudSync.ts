@@ -9,15 +9,16 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import type { TrainingState } from '../engine/types';
+import type { MultiBlockWorkbookState } from '../engine/types';
 import { auth, googleProvider, isFirebaseConfigured } from '../firebase/config';
 import {
-  fetchCloudWorkbook,
-  hasUserLoggedData,
-  saveCloudWorkbook,
-  subscribeCloudWorkbook,
-  summarizeTrainingState,
-  type CloudWorkbookDoc,
+  fetchCloudMultiBlockWorkbook,
+  hasUserLoggedMultiBlockData,
+  mergeConcurrentMultiBlockStores,
+  saveCloudMultiBlockWorkbook,
+  subscribeCloudMultiBlockWorkbook,
+  summarizeMultiBlockState,
+  type CloudMultiBlockWorkbookDoc,
   type DataSummary,
 } from '../firebase/sync';
 
@@ -30,7 +31,7 @@ export type SyncStatus =
   | 'error';
 
 export interface SyncConflict {
-  cloudDoc: CloudWorkbookDoc;
+  cloudDoc: CloudMultiBlockWorkbookDoc;
   localSummary: DataSummary;
   cloudSummary: DataSummary;
 }
@@ -63,15 +64,15 @@ function formatAuthError(err: unknown): string {
 }
 
 interface UseCloudSyncOptions {
-  state: TrainingState;
+  store: MultiBlockWorkbookState;
   isDemoMode: boolean;
-  onApplyRemoteState: (next: TrainingState) => void;
+  onApplyRemoteStore: (next: MultiBlockWorkbookState) => void;
 }
 
 export function useCloudSync({
-  state,
+  store,
   isDemoMode,
-  onApplyRemoteState,
+  onApplyRemoteStore,
 }: UseCloudSyncOptions) {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(isFirebaseConfigured);
@@ -84,12 +85,12 @@ export function useCloudSync({
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
 
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  const storeRef = useRef(store);
+  storeRef.current = store;
   const isDemoRef = useRef(isDemoMode);
   isDemoRef.current = isDemoMode;
-  const onApplyRef = useRef(onApplyRemoteState);
-  onApplyRef.current = onApplyRemoteState;
+  const onApplyRef = useRef(onApplyRemoteStore);
+  onApplyRef.current = onApplyRemoteStore;
 
   const initialSyncDoneRef = useRef(false);
   const skipNextUploadRef = useRef(false);
@@ -120,7 +121,7 @@ export function useCloudSync({
     });
   }, []);
 
-  const performUpload = useCallback(async (uid: string, snapshotState: TrainingState) => {
+  const performUpload = useCallback(async (uid: string, snapshotStore: MultiBlockWorkbookState) => {
     if (isDemoRef.current) return;
     if (!navigator.onLine) {
       setSyncStatus('offline');
@@ -128,8 +129,8 @@ export function useCloudSync({
       setSyncStatus('syncing');
     }
     try {
-      const updatedAt = await saveCloudWorkbook(uid, snapshotState);
-      lastRemoteJsonRef.current = JSON.stringify(snapshotState);
+      const updatedAt = await saveCloudMultiBlockWorkbook(uid, snapshotStore);
+      lastRemoteJsonRef.current = JSON.stringify(snapshotStore);
       hasUnsavedChangesRef.current = false;
       setLastSyncedAt(updatedAt);
       setSyncError(null);
@@ -175,31 +176,35 @@ export function useCloudSync({
       setSyncError(null);
 
       try {
-        const cloudDoc = await fetchCloudWorkbook(nextUser.uid);
+        const cloudDoc = await fetchCloudMultiBlockWorkbook(nextUser.uid);
         if (!active) return;
 
-        const localState = stateRef.current;
-        const localHasData = hasUserLoggedData(localState);
+        const localStore = storeRef.current;
+        const localHasData = hasUserLoggedMultiBlockData(localStore);
 
         if (cloudDoc) {
-          const cloudJson = JSON.stringify(cloudDoc.state);
-          const localJson = JSON.stringify(localState);
+          const cloudJson = JSON.stringify(cloudDoc.store);
+          const localJson = JSON.stringify(localStore);
           lastRemoteJsonRef.current = cloudJson;
 
           if (!localHasData || cloudJson === localJson) {
             if (!isDemoRef.current && cloudJson !== localJson) {
               skipNextUploadRef.current = true;
-              onApplyRef.current(cloudDoc.state);
+              onApplyRef.current(cloudDoc.store);
             }
             setLastSyncedAt(cloudDoc.updatedAt);
             setSyncStatus(navigator.onLine ? 'synced' : 'offline');
             initialSyncDoneRef.current = true;
+            // Persist legacy v1 -> v2 upgrade in Firestore seamlessly
+            if (cloudDoc.migratedFromLegacy && !isDemoRef.current) {
+              await performUpload(nextUser.uid, cloudDoc.store);
+            }
           } else {
             // Both device and cloud have different logged data — ask user safely
             setPendingConflict({
               cloudDoc,
-              localSummary: summarizeTrainingState(localState),
-              cloudSummary: summarizeTrainingState(cloudDoc.state),
+              localSummary: summarizeMultiBlockState(localStore),
+              cloudSummary: summarizeMultiBlockState(cloudDoc.store),
             });
             setLastSyncedAt(cloudDoc.updatedAt);
             setSyncStatus(navigator.onLine ? 'synced' : 'offline');
@@ -208,23 +213,28 @@ export function useCloudSync({
           // First time signing in — upload existing device state (if not in demo preview)
           initialSyncDoneRef.current = true;
           if (!isDemoRef.current) {
-            await performUpload(nextUser.uid, localState);
+            await performUpload(nextUser.uid, localStore);
           } else {
             setSyncStatus(navigator.onLine ? 'synced' : 'offline');
           }
         }
 
         // Subscribe for real-time updates from other devices
-        unsubSnapshot = subscribeCloudWorkbook(
+        unsubSnapshot = subscribeCloudMultiBlockWorkbook(
           nextUser.uid,
           (remoteDoc) => {
             if (!active || isDemoRef.current) return;
-            const remoteJson = JSON.stringify(remoteDoc.state);
+            const remoteJson = JSON.stringify(remoteDoc.store);
             if (remoteJson === lastRemoteJsonRef.current) return;
-            if (hasUnsavedChangesRef.current) return;
+            if (hasUnsavedChangesRef.current) {
+              const merged = mergeConcurrentMultiBlockStores(storeRef.current, remoteDoc.store);
+              lastRemoteJsonRef.current = remoteJson;
+              onApplyRef.current(merged);
+              return;
+            }
             lastRemoteJsonRef.current = remoteJson;
             skipNextUploadRef.current = true;
-            onApplyRef.current(remoteDoc.state);
+            onApplyRef.current(remoteDoc.store);
             setLastSyncedAt(remoteDoc.updatedAt);
             setSyncStatus(navigator.onLine ? 'synced' : 'offline');
           },
@@ -257,7 +267,7 @@ export function useCloudSync({
       return;
     }
 
-    const currentJson = JSON.stringify(state);
+    const currentJson = JSON.stringify(store);
     if (currentJson === lastRemoteJsonRef.current) return;
 
     hasUnsavedChangesRef.current = true;
@@ -268,7 +278,7 @@ export function useCloudSync({
     }
     pendingWriteRef.current = window.setTimeout(() => {
       pendingWriteRef.current = null;
-      performUpload(user.uid, stateRef.current);
+      performUpload(user.uid, storeRef.current);
     }, 600);
 
     return () => {
@@ -276,7 +286,7 @@ export function useCloudSync({
         window.clearTimeout(pendingWriteRef.current);
       }
     };
-  }, [state, user, isDemoMode, pendingConflict, performUpload]);
+  }, [store, user, isDemoMode, pendingConflict, performUpload]);
 
   // Flush pending cloud writes immediately when app is backgrounded/closed on mobile
   useEffect(() => {
@@ -287,7 +297,7 @@ export function useCloudSync({
           window.clearTimeout(pendingWriteRef.current);
           pendingWriteRef.current = null;
         }
-        performUpload(user.uid, stateRef.current);
+        performUpload(user.uid, storeRef.current);
       }
     };
     const onVis = () => {
@@ -304,7 +314,7 @@ export function useCloudSync({
   // Auto-flush once network returns
   useEffect(() => {
     if (isOnline && user && hasUnsavedChangesRef.current && initialSyncDoneRef.current && !isDemoMode) {
-      performUpload(user.uid, stateRef.current);
+      performUpload(user.uid, storeRef.current);
     }
   }, [isOnline, user, isDemoMode, performUpload]);
 
@@ -373,15 +383,15 @@ export function useCloudSync({
 
   const forceSyncNow = useCallback(async () => {
     if (!user || isDemoRef.current) return;
-    await performUpload(user.uid, stateRef.current);
+    await performUpload(user.uid, storeRef.current);
   }, [user, performUpload]);
 
   const resolveConflictUseCloud = useCallback(() => {
     if (!pendingConflict) return;
-    const cloudState = pendingConflict.cloudDoc.state;
-    lastRemoteJsonRef.current = JSON.stringify(cloudState);
+    const cloudStore = pendingConflict.cloudDoc.store;
+    lastRemoteJsonRef.current = JSON.stringify(cloudStore);
     skipNextUploadRef.current = true;
-    onApplyRef.current(cloudState);
+    onApplyRef.current(cloudStore);
     setPendingConflict(null);
     initialSyncDoneRef.current = true;
     setSyncStatus(navigator.onLine ? 'synced' : 'offline');
@@ -391,7 +401,7 @@ export function useCloudSync({
     if (!user || !pendingConflict) return;
     setPendingConflict(null);
     initialSyncDoneRef.current = true;
-    await performUpload(user.uid, stateRef.current);
+    await performUpload(user.uid, storeRef.current);
   }, [user, pendingConflict, performUpload]);
 
   return {

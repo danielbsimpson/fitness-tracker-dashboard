@@ -38,6 +38,7 @@ import type {
   CalendarDay,
   CarriedLoad,
   ComparableSetSnapshot,
+  ComputeWorkbookOptions,
   ComputedDashboard,
   ComputedExercisePlan,
   ComputedGarminDay,
@@ -57,6 +58,7 @@ import type {
   IntervalProtocol,
   IntervalStep,
   LoadMode,
+  MultiBlockWorkbookState,
   NextTargetOverride,
   NextTargetSummary,
   PersonalRecord,
@@ -72,6 +74,7 @@ import type {
   SetComparisonDelta,
   SetStatus,
   SetValidationErrors,
+  TrainingBlock,
   TrainingState,
 } from './types';
 
@@ -514,7 +517,10 @@ export function findResumeTarget(
   return null;
 }
 
-export function computeWorkbook(state: TrainingState): ComputedWorkbook {
+export function computeWorkbook(
+  state: TrainingState,
+  options?: ComputeWorkbookOptions
+): ComputedWorkbook {
   const { assumptions } = state;
   const hrZones = computeHrZones(assumptions);
   const timeline = getTimeline(assumptions);
@@ -650,6 +656,145 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const volumeBaselineByTrack = new Map<string, number>();
   const e1rmBaselineByTrack = new Map<string, number>();
   const repsBaselineByTrackLoad = new Map<string, number>();
+
+  // Seed comparable history, difficulty records, and PR baselines from prior blocks in training order
+  // without leaking prior blocks' carried loads or rep targets into this block's exerciseConfigs.
+  if (options?.priorBlocks && options.priorBlocks.length > 0) {
+    const orderedPrior = [...options.priorBlocks].sort((a, b) => a.blockNumber - b.blockNumber);
+    for (let bi = 0; bi < orderedPrior.length; bi++) {
+      const priorBlock = orderedPrior[bi];
+      const priorComputed = computeWorkbook(priorBlock.state, {
+        priorBlocks: orderedPrior.slice(0, bi),
+      });
+      for (const ep of priorComputed.exercisePlans) {
+        if (ep.calendarDay === null) continue;
+        const isBw = ep.loadMode === 'Bodyweight';
+        const variationIdentity =
+          ep.activeVariationId === 'custom'
+            ? `custom:${ep.exerciseName.trim().toLowerCase().replace(/\s+/g, ' ')}`
+            : ep.activeVariationId;
+        const exerciseRecordTrackKey = `${ep.exerciseId}|${variationIdentity}|${ep.loadMode}`;
+        const eligibleSets = ep.sets.filter(
+          (s) =>
+            s.isLogged &&
+            !s.hasValidationError &&
+            s.actualReps !== null &&
+            s.actualReps > 0 &&
+            (isBw || (s.actualLb !== null && s.actualLb > 0))
+        );
+
+        // Seed PR baselines from prior block's eligible sets
+        if (eligibleSets.length > 0) {
+          if (!isBw) {
+            const maxWt = Math.max(...eligibleSets.map((s) => s.actualLb!));
+            const prevWt = weightBaselineByTrack.get(exerciseRecordTrackKey);
+            if (prevWt === undefined || maxWt > prevWt) {
+              weightBaselineByTrack.set(exerciseRecordTrackKey, maxWt);
+            }
+            const eligibleVol = eligibleSets.reduce((acc, s) => acc + (s.volumeLbReps ?? 0), 0);
+            if (eligibleVol > 0) {
+              const prevVol = volumeBaselineByTrack.get(exerciseRecordTrackKey);
+              if (prevVol === undefined || eligibleVol > prevVol) {
+                volumeBaselineByTrack.set(exerciseRecordTrackKey, eligibleVol);
+              }
+            }
+          }
+          for (const s of eligibleSets) {
+            const loadToken = isBw ? 'BW' : String(s.actualLb);
+            const repKey = `${exerciseRecordTrackKey}|${loadToken}`;
+            const prevReps = repsBaselineByTrackLoad.get(repKey);
+            if (prevReps === undefined || s.actualReps! > prevReps) {
+              repsBaselineByTrackLoad.set(repKey, s.actualReps!);
+            }
+            if (ep.tracksE1rm && s.e1rmLb !== null) {
+              const prevE1rm = e1rmBaselineByTrack.get(exerciseRecordTrackKey);
+              if (prevE1rm === undefined || s.e1rmLb > prevE1rm) {
+                e1rmBaselineByTrack.set(exerciseRecordTrackKey, s.e1rmLb);
+              }
+            }
+          }
+        }
+
+        // Seed comparable regular history & repeated-difficulty records
+        const isPriorRegular = ep.phase === 'Introduce' || ep.phase === 'Build';
+        const plannedSets = ep.sets.slice(0, ep.planSets);
+        const allPlannedLogged =
+          ep.planSets > 0 && plannedSets.length === ep.planSets && plannedSets.every((s) => s.isLogged);
+        if (
+          isPriorRegular &&
+          !ep.isSessionSwap &&
+          allPlannedLogged &&
+          ep.finalReps !== null &&
+          ep.finalRpe !== null &&
+          ep.finalRpeSource !== null
+        ) {
+          const snapshots: ComparableSetSnapshot[] = plannedSets.map((ps, idx) => ({
+            setNumber: ps.setNumber,
+            isFinalPlannedSet: idx === ep.planSets - 1,
+            actualLb: ps.loadMode === 'Bodyweight' ? null : ps.actualLb,
+            actualReps: ps.actualReps!,
+            rpe: ps.rpe!,
+            rpeSource: ps.rpeSource!,
+          }));
+          lastComparableByTrack.set(ep.comparableTrackKey, {
+            blockId: priorBlock.id,
+            blockName: priorBlock.name,
+            exercisePlanKey: ep.key,
+            week: ep.week,
+            day: ep.day,
+            calendarDay: ep.calendarDay,
+            dateIso: ep.dateIso,
+            dateLabel: formatDayMonthLabel(parseUtcDate(ep.dateIso)),
+            shortDate: ep.shortDate,
+            exerciseName: ep.exerciseName,
+            loadMode: ep.loadMode,
+            planSets: ep.planSets,
+            finalLb: isBw ? null : ep.finalLb,
+            finalReps: ep.finalReps,
+            finalRpe: ep.finalRpe,
+            finalRpeSource: ep.finalRpeSource,
+            volumeLbReps: ep.volumeLbReps,
+            sets: snapshots,
+          });
+
+          const sessionIssues: string[] = [...ep.earlierSetIssues];
+          if (ep.finalReps < ep.targetFinalReps) {
+            sessionIssues.push(`Final: ${ep.finalReps}/${ep.targetFinalReps} reps`);
+          }
+          if (ep.finalRpe >= 9 && ep.finalRpeSource !== 'estimated') {
+            sessionIssues.push(`Final RPE ${ep.finalRpe}`);
+          }
+          const finalSummaryLabel = formatTargetLabel(
+            ep.loadMode,
+            isBw ? null : ep.finalLb,
+            ep.finalReps
+          );
+          const dateLabel = formatDayMonthLabel(parseUtcDate(ep.dateIso));
+          const evidence: DifficultySessionEvidence = {
+            blockId: priorBlock.id,
+            blockName: priorBlock.name,
+            week: ep.week,
+            weekLabel: `${priorBlock.name} · ${weekLabel(ep.week)}`,
+            dateIso: ep.dateIso,
+            dateLabel,
+            finalLb: isBw ? null : ep.finalLb,
+            finalReps: ep.finalReps,
+            finalRpe: ep.finalRpe,
+            finalRpeSource: ep.finalRpeSource,
+            issues: sessionIssues,
+            summary: `${priorBlock.name} · ${weekLabel(ep.week)} (${dateLabel}): ${finalSummaryLabel} @ RPE ${ep.finalRpe}${sessionIssues.length > 0 ? ` · ${sessionIssues.join(', ')}` : ''}`,
+          };
+          const history = comparableHistoryByTrack.get(ep.comparableTrackKey) ?? [];
+          history.push({
+            hasDifficulty: sessionIssues.length > 0,
+            autoReduced: ep.action === 'Reduce' || ep.action === 'Reduce reps',
+            evidence,
+          });
+          comparableHistoryByTrack.set(ep.comparableTrackKey, history);
+        }
+      }
+    }
+  }
   const epByWeekEx = new Map<string, ComputedExercisePlan>();
   const maintenanceReachedByEx = new Set<string>();
   let globalSetCounter = 0;
@@ -1663,6 +1808,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         const autoReduced = action === 'Reduce' || action === 'Reduce reps';
         const finalSummaryLabel = formatTargetLabel(loadMode, isBodyweight ? null : finalLb, finalReps);
         const evidence: DifficultySessionEvidence = {
+          ...(options?.currentBlockId ? { blockId: options.currentBlockId } : {}),
+          ...(options?.currentBlockName ? { blockName: options.currentBlockName } : {}),
           week,
           weekLabel: weekLabel(week),
           dateIso,
@@ -1672,7 +1819,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           finalRpe,
           finalRpeSource,
           issues: sessionIssues,
-          summary: `${weekLabel(week)} (${formatDayMonthLabel(dt)}): ${finalSummaryLabel} @ RPE ${finalRpe}${sessionIssues.length > 0 ? ` · ${sessionIssues.join(', ')}` : ''}`,
+          summary: `${options?.currentBlockName ? `${options.currentBlockName} · ` : ''}${weekLabel(week)} (${formatDayMonthLabel(dt)}): ${finalSummaryLabel} @ RPE ${finalRpe}${sessionIssues.length > 0 ? ` · ${sessionIssues.join(', ')}` : ''}`,
         };
         const history = comparableHistoryByTrack.get(comparableTrackKey) ?? [];
         const prevRecord = history.length > 0 ? history[history.length - 1] : null;
@@ -2721,4 +2868,20 @@ export function detectTodayWeekAndDay(
   const lastPlanned = slots.filter((slot) => slot !== null).length - 1;
   const workout = upcoming !== -1 ? upcoming : Math.max(0, lastPlanned);
   return { week, day: DAYS_ORDER[workout], dayIndex };
+}
+
+export function computeMultiBlockWorkbook(
+  store: MultiBlockWorkbookState,
+  selectedBlockId: string = store.activeBlockId
+): ComputedWorkbook {
+  const ordered = [...store.blocks].sort((a, b) => a.blockNumber - b.blockNumber);
+  const targetIdx = ordered.findIndex((b) => b.id === selectedBlockId);
+  const idx = targetIdx !== -1 ? targetIdx : ordered.length - 1;
+  const targetBlock: TrainingBlock = ordered[idx];
+  const priorBlocks = ordered.slice(0, idx);
+  return computeWorkbook(targetBlock.state, {
+    priorBlocks,
+    currentBlockId: targetBlock.id,
+    currentBlockName: targetBlock.name,
+  });
 }

@@ -4,19 +4,42 @@ rules_version = '2';
 // Assumed Data Model
 // ===============================================================
 //
-// This security rules file assumes the following data structure:
+// This security rules file assumes the following data structures:
 //
+// 1. Workbook Document
 // Collection path: /users/{userId}/workbooks/{workbookId}
 // Allowed document ID: 'hybrid12' only
 // Access pattern: Authenticated owner only (get, create, update).
 //   list and delete are explicitly denied; resets overwrite the document
-//   with a clean blank `state` map via setDoc.
+//   with a clean blank `state` map (v1) or updated index (v2) via setDoc.
 //   No parent /users/{userId} document is required or accessible.
 //
-// Document fields (exact keys required; no extra fields permitted):
+// Schema A — Legacy v1 single-block workbook doc (exact keys; no extras):
 //   - version: int (required, must equal 1) - document schema version
 //   - updatedAt: int (required, > 0) - client update timestamp (e.g., epoch ms)
 //   - state: map (required, exact keys below) - workbook payload
+//
+// Schema B — Multi-block v2 index doc (exact keys; no extras):
+//   - version: int (required, must equal 2) - document schema version
+//   - updatedAt: int (required, > 0) - client update timestamp (e.g., epoch ms)
+//   - activeBlockId: string (required, matches ^[a-zA-Z0-9_-]{1,64}$, must be in blockOrder)
+//   - blockOrder: list (required, 1 <= size <= 50) - ordered block IDs
+//
+// 2. Block Subcollection Document
+// Collection path: /users/{userId}/workbooks/{workbookId}/blocks/{blockId}
+// Allowed parent document ID: 'hybrid12' only
+// Allowed blockId pattern: ^[a-zA-Z0-9_-]{1,64}$
+// Access pattern: Authenticated owner only (get, list, create, update).
+//   delete is explicitly denied.
+//
+// Block document fields (exact keys required; no extra fields permitted):
+//   - version: int (required, must equal 1) - block schema version
+//   - id: string (required, must equal path blockId) - immutable block ID
+//   - blockNumber: int (required, 1 <= blockNumber <= 100) - display block number
+//   - name: string (required, 1 <= size <= 80) - block display name
+//   - createdAt: int (required, > 0) - client creation timestamp (e.g., epoch ms)
+//   - updatedAt: int (required, > 0) - client update timestamp (e.g., epoch ms)
+//   - state: map (required, exact keys below) - block workbook payload
 //
 // Nested `state` map fields (exact keys required; no extra fields permitted):
 //   - version: int (required, must equal 1) - state schema version
@@ -33,7 +56,9 @@ rules_version = '2';
 //
 // Note: Individual entry schemas inside the seven `state.*` sub-maps are
 // currently bounded by entry count (and Firestore's 1 MiB document limit),
-// not deeply validated per key/value.
+// not deeply validated per key/value. Individual elements of `blockOrder`
+// (beyond `activeBlockId in data.blockOrder` and list size) are also not
+// individually type/pattern checked because CEL has no list iteration.
 //
 // ===============================================================
 
@@ -57,6 +82,11 @@ service cloud.firestore {
     // Restrict access strictly to the single supported workbook document ID.
     function isHybridWorkbook(workbookId) {
       return workbookId == 'hybrid12';
+    }
+
+    // Restrict block IDs to safe URL/path identifier characters and length.
+    function isValidBlockId(blockId) {
+      return blockId is string && blockId.matches('^[a-zA-Z0-9_-]{1,64}$');
     }
 
     // Verify a value is a map containing all required keys and no extra keys.
@@ -99,12 +129,61 @@ service cloud.firestore {
         isBoundedMap(state.treadmillTests, 20);
     }
 
-    // Validate the top-level /users/{userId}/workbooks/hybrid12 document.
-    function isValidWorkbook(data) {
+    // Validate legacy v1 single-block /users/{userId}/workbooks/hybrid12 doc.
+    function isValidWorkbookV1(data) {
       let requiredKeys = ['version', 'updatedAt', 'state'];
       return hasExactKeys(data, requiredKeys) &&
         data.version is int &&
         data.version == 1 &&
+        data.updatedAt is int &&
+        data.updatedAt > 0 &&
+        isValidWorkbookState(data.state);
+    }
+
+    // Validate multi-block v2 /users/{userId}/workbooks/hybrid12 index doc.
+    function isValidWorkbookV2(data) {
+      let requiredKeys = ['version', 'updatedAt', 'activeBlockId', 'blockOrder'];
+      return hasExactKeys(data, requiredKeys) &&
+        data.version is int &&
+        data.version == 2 &&
+        data.updatedAt is int &&
+        data.updatedAt > 0 &&
+        isValidBlockId(data.activeBlockId) &&
+        data.blockOrder is list &&
+        data.blockOrder.size() >= 1 &&
+        data.blockOrder.size() <= 50 &&
+        data.activeBlockId in data.blockOrder;
+    }
+
+    // Validate the top-level /users/{userId}/workbooks/hybrid12 document.
+    function isValidWorkbook(data) {
+      return isValidWorkbookV1(data) || isValidWorkbookV2(data);
+    }
+
+    // Validate a /users/{userId}/workbooks/hybrid12/blocks/{blockId} document.
+    function isValidBlockDoc(data, blockId) {
+      let requiredKeys = [
+        'version',
+        'id',
+        'blockNumber',
+        'name',
+        'createdAt',
+        'updatedAt',
+        'state'
+      ];
+      return hasExactKeys(data, requiredKeys) &&
+        data.version is int &&
+        data.version == 1 &&
+        data.id is string &&
+        data.id == blockId &&
+        data.blockNumber is int &&
+        data.blockNumber >= 1 &&
+        data.blockNumber <= 100 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        data.createdAt is int &&
+        data.createdAt > 0 &&
         data.updatedAt is int &&
         data.updatedAt > 0 &&
         isValidWorkbookState(data.state);
@@ -120,6 +199,15 @@ service cloud.firestore {
         isHybridWorkbook(workbookId) &&
         isValidWorkbook(request.resource.data);
       allow list, delete: if false;
+
+      match /blocks/{blockId} {
+        allow get, list: if isOwner(userId) && isHybridWorkbook(workbookId);
+        allow create, update: if isOwner(userId) &&
+          isHybridWorkbook(workbookId) &&
+          isValidBlockId(blockId) &&
+          isValidBlockDoc(request.resource.data, blockId);
+        allow delete: if false;
+      }
     }
 
     // Default deny everything else.

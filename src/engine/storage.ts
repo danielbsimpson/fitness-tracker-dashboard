@@ -11,11 +11,13 @@ import type {
   ExerciseSwapSelection,
   GymLocation,
   LoadMode,
+  MultiBlockWorkbookState,
   NextTargetOverride,
   ScheduledVariationChange,
   SessionExerciseSwap,
   SessionLogInput,
   SetLogInput,
+  TrainingBlock,
   TrainingState,
 } from './types';
 
@@ -399,6 +401,171 @@ export function popRealStateAfterDemo(): TrainingState | null {
     if (!raw) return null;
     localStorage.removeItem(DEMO_BACKUP_KEY);
     return validateAndNormalizeState(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+const VALID_BLOCK_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
+export function makeInitialTrainingBlock(
+  state: TrainingState,
+  now = Date.now()
+): TrainingBlock {
+  return {
+    id: 'block-1',
+    blockNumber: 1,
+    name: 'Block 1',
+    createdAt: now,
+    updatedAt: now,
+    state,
+  };
+}
+
+export function validateAndNormalizeMultiBlockState(
+  raw: unknown,
+  now = Date.now()
+): MultiBlockWorkbookState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+
+  if (obj.version === 2 && Array.isArray(obj.blocks)) {
+    const seenIds = new Set<string>();
+    const blocks: TrainingBlock[] = [];
+    for (const candidate of obj.blocks) {
+      if (!candidate || typeof candidate !== 'object') continue;
+      const b = candidate as Record<string, unknown>;
+      const id =
+        typeof b.id === 'string' && VALID_BLOCK_ID_RE.test(b.id)
+          ? b.id
+          : null;
+      if (!id || seenIds.has(id)) continue;
+      const normalizedState = validateAndNormalizeState(b.state);
+      if (!normalizedState) continue;
+      seenIds.add(id);
+      const blockNumber =
+        typeof b.blockNumber === 'number' &&
+        Number.isInteger(b.blockNumber) &&
+        b.blockNumber >= 1 &&
+        b.blockNumber <= 100
+          ? b.blockNumber
+          : blocks.length + 1;
+      const rawName = typeof b.name === 'string' ? b.name.trim() : '';
+      const name = rawName ? rawName.slice(0, 80) : `Block ${blockNumber}`;
+      const createdAt =
+        typeof b.createdAt === 'number' && Number.isFinite(b.createdAt) && b.createdAt > 0
+          ? Math.round(b.createdAt)
+          : now;
+      const updatedAt =
+        typeof b.updatedAt === 'number' && Number.isFinite(b.updatedAt) && b.updatedAt > 0
+          ? Math.round(b.updatedAt)
+          : createdAt;
+      blocks.push({
+        id,
+        blockNumber,
+        name,
+        createdAt,
+        updatedAt,
+        state: normalizedState,
+      });
+    }
+    if (blocks.length === 0) return null;
+    blocks.sort((a, b) => a.blockNumber - b.blockNumber);
+    const activeBlockId =
+      typeof obj.activeBlockId === 'string' && blocks.some((b) => b.id === obj.activeBlockId)
+        ? obj.activeBlockId
+        : blocks[blocks.length - 1].id;
+    return {
+      version: 2,
+      activeBlockId,
+      blocks,
+    };
+  }
+
+  // Legacy v1 single-block migration
+  const legacyState = validateAndNormalizeState(raw);
+  if (!legacyState) return null;
+  return {
+    version: 2,
+    activeBlockId: 'block-1',
+    blocks: [makeInitialTrainingBlock(legacyState, now)],
+  };
+}
+
+export function loadWorkbookStore(): MultiBlockWorkbookState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return {
+        version: 2,
+        activeBlockId: 'block-1',
+        blocks: [makeInitialTrainingBlock(createDefaultTrainingState())],
+      };
+    }
+    const parsed = JSON.parse(raw);
+    return (
+      validateAndNormalizeMultiBlockState(parsed) ?? {
+        version: 2,
+        activeBlockId: 'block-1',
+        blocks: [makeInitialTrainingBlock(createDefaultTrainingState())],
+      }
+    );
+  } catch {
+    return {
+      version: 2,
+      activeBlockId: 'block-1',
+      blocks: [makeInitialTrainingBlock(createDefaultTrainingState())],
+    };
+  }
+}
+
+export function saveWorkbookStore(store: MultiBlockWorkbookState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function exportWorkbookStoreAsJson(store: MultiBlockWorkbookState): void {
+  const today = new Date();
+  const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const blob = new Blob([JSON.stringify(store, null, 2)], {
+    type: 'application/json',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `hybrid-training-backup-${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function parseImportedWorkbookJson(text: string): MultiBlockWorkbookState {
+  const parsed = JSON.parse(text);
+  const validated = validateAndNormalizeMultiBlockState(parsed);
+  if (!validated) {
+    throw new Error("Invalid backup file format. Expected a Dan's Fitness JSON backup.");
+  }
+  return validated;
+}
+
+export function stashRealWorkbookForDemo(store: MultiBlockWorkbookState): void {
+  try {
+    localStorage.setItem(DEMO_BACKUP_KEY, JSON.stringify(store));
+  } catch {
+    // ignore
+  }
+}
+
+export function popRealWorkbookAfterDemo(): MultiBlockWorkbookState | null {
+  try {
+    const raw = localStorage.getItem(DEMO_BACKUP_KEY);
+    if (!raw) return null;
+    localStorage.removeItem(DEMO_BACKUP_KEY);
+    return validateAndNormalizeMultiBlockState(JSON.parse(raw));
   } catch {
     return null;
   }

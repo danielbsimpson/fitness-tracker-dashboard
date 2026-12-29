@@ -289,6 +289,29 @@ export interface TrainingState {
   treadmillTests: Record<number, TreadmillTestInput>; // key: week (1,2,4,6,8,10,12)
 }
 
+export interface TrainingBlock {
+  id: string;
+  blockNumber: number;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  state: TrainingState;
+}
+
+export interface MultiBlockWorkbookState {
+  version: 2;
+  activeBlockId: string;
+  blocks: TrainingBlock[];
+}
+
+export interface ComputeWorkbookOptions {
+  /** Prior blocks in chronological order used to seed comparable history, difficulty trends, and PR baselines. */
+  priorBlocks?: TrainingBlock[];
+  /** Identity of the block currently being computed (for cross-block evidence labels). */
+  currentBlockId?: string;
+  currentBlockName?: string;
+}
+
 /** One calendar week of the programme. */
 export interface ProgramWeek {
   /**
@@ -442,6 +465,8 @@ export interface ComparableSetSnapshot {
 }
 
 export interface PreviousComparableExercise {
+  blockId?: string;
+  blockName?: string;
   exercisePlanKey: string;
   week: number;
   day: DayOfWeek;

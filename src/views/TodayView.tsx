@@ -1557,7 +1557,12 @@ export function TodayView({
                     <div className="mt-1 text-[11px] font-tabular leading-snug">
                       {ep.previousComparable ? (
                         <span className="text-slate-300">
-                          Last ({ep.previousComparable.dateLabel} · {weekLabel(ep.previousComparable.week)}):{' '}
+                          Last (
+                          {ep.previousComparable.blockName
+                            ? `${ep.previousComparable.blockName} · `
+                            : ''}
+                          {ep.previousComparable.dateLabel} · {weekLabel(ep.previousComparable.week)}
+                          ):{' '}
                           <strong className="text-slate-100">
                             {isBw
                               ? `BW × ${ep.previousComparable.finalReps}`
