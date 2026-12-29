@@ -512,7 +512,7 @@ export function PlanView({
                         />
                       )}
                       {sl.noRackWarning && (
-                        <p className="mt-1 w-44 text-[11px] leading-snug text-amber-200">
+                        <p className="mt-1 w-36 whitespace-normal text-[11px] leading-snug text-amber-200">
                           {sl.noRackWarning}
                         </p>
                       )}
