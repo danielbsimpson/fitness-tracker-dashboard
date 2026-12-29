@@ -344,6 +344,33 @@ export interface PreviousComparableExercise {
   sets: ComparableSetSnapshot[];
 }
 
+export interface SetComparisonDelta {
+  loadDeltaLb: number | null;
+  repsDelta: number;
+  rpeDelta: number | null;
+  summary: string;
+}
+
+export interface ExerciseLiveFeedback {
+  remainingPlannedSets: number;
+  nextSetNumber: number | null;
+  nextSetKey: string | null;
+  nextSetLabel: string | null;
+  isProvisional: boolean;
+  latestDeltaLabel: string | null;
+}
+
+export interface ResumeSetTarget {
+  week: number;
+  day: DayOfWeek;
+  exerciseId: string;
+  exerciseName: string;
+  setNumber: number;
+  setKey: string;
+  label: string;
+  isCurrentSession: boolean;
+}
+
 export interface ComputedSetLog {
   key: string;
   exercisePlanKey: string;
@@ -368,6 +395,7 @@ export interface ComputedSetLog {
   rpeSource: RpeSource | null;
   isRpeEstimated: boolean;
   previousSet: ComparableSetSnapshot | null;
+  comparisonDelta: SetComparisonDelta | null;
   validationErrors: SetValidationErrors;
   hasValidationError: boolean;
   isLogged: boolean;
@@ -446,6 +474,7 @@ export interface ComputedExercisePlan {
   needsRpeConfirmation: boolean;
   comparableTrackKey: string;
   previousComparable: PreviousComparableExercise | null;
+  liveFeedback: ExerciseLiveFeedback;
   volumeLbReps: number | null;
   finalE1rmLb: number | null;
   /** The best estimated max from the final planned set and any added sets. */

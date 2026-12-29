@@ -18,7 +18,12 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
 import { getVariationsForSlot } from '../data/exerciseVariations';
-import { MAX_SETS_PER_EXERCISE, sessionKey } from '../engine/calculations';
+import {
+  MAX_SETS_PER_EXERCISE,
+  exercisePlanKey,
+  findResumeTarget,
+  sessionKey,
+} from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
 import { WEEKEND_BUFFER_DAYS, describeWeek, weekLabel } from '../engine/schedule';
 import { validateTargetOverride } from '../engine/targetOverrides';
@@ -157,9 +162,36 @@ export function TodayView({
   const [editingOverrideKey, setEditingOverrideKey] = useState<string | null>(null);
   const [overrideLoadInput, setOverrideLoadInput] = useState('');
   const [overrideRepsInput, setOverrideRepsInput] = useState('');
+  const [pendingScrollSetKey, setPendingScrollSetKey] = useState<string | null>(null);
   // Counts removals, so the rows that move up a place start fresh
   const [removedSets, setRemovedSets] = useState(0);
   const collapseTimersRef = useRef<Record<string, number>>({});
+
+  const resumeTarget = findResumeTarget(computed, week, day);
+
+  useEffect(() => {
+    if (!pendingScrollSetKey) return;
+    const timerId = window.setTimeout(() => {
+      const el = document.getElementById(`set-row-${pendingScrollSetKey}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const input = el.querySelector<HTMLInputElement>('input');
+        if (input) input.focus({ preventScroll: true });
+      }
+      setPendingScrollSetKey(null);
+    }, 60);
+    return () => window.clearTimeout(timerId);
+  }, [pendingScrollSetKey, week, day]);
+
+  const handleResumeUnfinished = () => {
+    if (!resumeTarget) return;
+    const targetEpKey = exercisePlanKey(resumeTarget.week, resumeTarget.exerciseId);
+    setManualExpanded((prev) => ({ ...prev, [targetEpKey]: true }));
+    if (!resumeTarget.isCurrentSession) {
+      onSelectWeekDay(resumeTarget.week, resumeTarget.day);
+    }
+    setPendingScrollSetKey(resumeTarget.setKey);
+  };
 
   const openOverrideEditor = (ep: ComputedExercisePlan) => {
     const next = ep.nextRegularTarget;
@@ -668,6 +700,32 @@ export function TodayView({
           </p>
         )}
       </div>
+
+      {resumeTarget && (
+        <div className="rounded-2xl px-4 py-3 bg-gradient-to-r from-cyan-500/15 via-sky-500/10 to-transparent border border-cyan-400/35 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+              Resume unfinished workout
+              {!resumeTarget.isCurrentSession && (
+                <span className="ml-1.5 text-slate-300 font-semibold">
+                  · {weekLabel(resumeTarget.week)} {resumeTarget.day}
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-tabular text-slate-100 truncate">
+              {resumeTarget.label}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleResumeUnfinished}
+            className="min-h-[40px] px-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <Play className="w-3.5 h-3.5" />
+            Resume Set {resumeTarget.setNumber}
+          </button>
+        </div>
+      )}
 
       {isDropped && (
         <div className="rounded-2xl p-4 bg-rose-500/10 border border-rose-400/30 flex items-start gap-3">
@@ -1351,6 +1409,26 @@ export function TodayView({
 
                 {shouldShowNextTarget(ep) && renderNextTargetOverrideEditor(ep)}
 
+                {ep.liveFeedback.isProvisional && (
+                  <div className="mt-1 px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-cyan-400/20 text-cyan-100 border border-cyan-400/35 text-[9px] font-bold uppercase tracking-wider">
+                        Provisional
+                      </span>
+                      <span className="text-slate-200 font-tabular">
+                        {ep.liveFeedback.remainingPlannedSets}{' '}
+                        {ep.liveFeedback.remainingPlannedSets === 1 ? 'set' : 'sets'} left
+                        {ep.liveFeedback.nextSetLabel ? ` · Next ${ep.liveFeedback.nextSetLabel}` : ''}
+                      </span>
+                    </div>
+                    {ep.liveFeedback.latestDeltaLabel && (
+                      <span className="font-tabular text-cyan-200 font-semibold">
+                        Last: {ep.liveFeedback.latestDeltaLabel}
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {renderRestTimer(ep)}
 
                 {!ep.isAvailableAtGym && (
@@ -1410,6 +1488,8 @@ export function TodayView({
                 {ep.sets.filter((sl) => sl.planActive).map((sl) => (
                   <SetRow
                     key={sl.isAdded ? `${sl.key}-${removedSets}` : sl.key}
+                    rowId={`set-row-${sl.key}`}
+                    isNextSet={ep.liveFeedback.nextSetKey === sl.key}
                     exerciseName={ep.exerciseName}
                     set={sl}
                     onUpdate={(patch) => onUpdateSet(sl.key, patch)}

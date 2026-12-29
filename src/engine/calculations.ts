@@ -47,6 +47,7 @@ import type {
   ComputedWeeklyMetric,
   ComputedWorkbook,
   DayOfWeek,
+  ExerciseLiveFeedback,
   ExerciseTemplate,
   GlobalAssumptions,
   IntervalProtocol,
@@ -56,7 +57,9 @@ import type {
   Phase,
   PreviousComparableExercise,
   ProgressionAction,
+  ResumeSetTarget,
   RpeSource,
+  SetComparisonDelta,
   SetStatus,
   SetValidationErrors,
   TrainingState,
@@ -268,6 +271,119 @@ function matchPreviousPlannedSet(
   if (setNumber > planSets || prevSets.length === 0) return null;
   if (setNumber === planSets) return prevSets[prevSets.length - 1];
   return setNumber <= prevSets.length - 1 ? prevSets[setNumber - 1] : null;
+}
+
+function computeSetComparisonDelta(params: {
+  loadMode: LoadMode;
+  isLogged: boolean;
+  isAdded: boolean;
+  hasValidationError: boolean;
+  actualLb: number | null;
+  actualReps: number | null;
+  rpe: number | null;
+  rpeSource: RpeSource | null;
+  previousSet: ComparableSetSnapshot | null;
+}): SetComparisonDelta | null {
+  const {
+    loadMode,
+    isLogged,
+    isAdded,
+    hasValidationError,
+    actualLb,
+    actualReps,
+    rpe,
+    rpeSource,
+    previousSet,
+  } = params;
+  if (!isLogged || isAdded || hasValidationError || !previousSet || actualReps === null) {
+    return null;
+  }
+
+  const isBw = loadMode === 'Bodyweight';
+  const loadDeltaLb =
+    !isBw && actualLb !== null && previousSet.actualLb !== null
+      ? actualLb - previousSet.actualLb
+      : null;
+  const repsDelta = actualReps - previousSet.actualReps;
+  const rpeDelta =
+    rpe !== null &&
+    rpeSource !== null &&
+    rpeSource !== 'estimated' &&
+    previousSet.rpeSource !== 'estimated'
+      ? rpe - previousSet.rpe
+      : null;
+
+  const parts: string[] = [];
+  if (loadDeltaLb !== null && Math.abs(loadDeltaLb) > 1e-6) {
+    parts.push(`${loadDeltaLb > 0 ? '+' : ''}${fmtLoadCompact(loadDeltaLb)} lb`);
+  }
+  if (repsDelta !== 0) {
+    parts.push(`${repsDelta > 0 ? '+' : ''}${repsDelta} ${Math.abs(repsDelta) === 1 ? 'rep' : 'reps'}`);
+  }
+  if (rpeDelta !== null && Math.abs(rpeDelta) > 1e-6) {
+    parts.push(`${rpeDelta > 0 ? '+' : ''}${fmtLoadCompact(rpeDelta)} RPE`);
+  }
+
+  return {
+    loadDeltaLb,
+    repsDelta,
+    rpeDelta,
+    summary: parts.length > 0 ? parts.join(' · ') : 'Matched last',
+  };
+}
+
+export function findResumeTarget(
+  computed: ComputedWorkbook,
+  currentWeek: number,
+  currentDay: DayOfWeek
+): ResumeSetTarget | null {
+  const isResumableSession = (s: ComputedSession) =>
+    s.calendarDay !== null && s.status !== 'Done' && s.status !== 'Skipped';
+
+  const pickTarget = (
+    session: ComputedSession,
+    isCurrentSession: boolean
+  ): ResumeSetTarget | null => {
+    if (!isResumableSession(session)) return null;
+    const sessionEps = computed.exercisePlans.filter(
+      (ep) => ep.week === session.week && ep.day === session.day
+    );
+    const hasProgress =
+      session.status === 'In progress' || sessionEps.some((ep) => ep.completedSets > 0);
+    if (!hasProgress) return null;
+
+    for (const ep of sessionEps) {
+      if (ep.liveFeedback.nextSetKey && ep.liveFeedback.nextSetNumber !== null) {
+        return {
+          week: session.week,
+          day: session.day,
+          exerciseId: ep.exerciseId,
+          exerciseName: ep.exerciseName,
+          setNumber: ep.liveFeedback.nextSetNumber,
+          setKey: ep.liveFeedback.nextSetKey,
+          label: `${ep.exerciseName} · ${ep.liveFeedback.nextSetLabel ?? `Set ${ep.liveFeedback.nextSetNumber}`}`,
+          isCurrentSession,
+        };
+      }
+    }
+    return null;
+  };
+
+  const currentSession = computed.sessions.find(
+    (s) => s.week === currentWeek && s.day === currentDay
+  );
+  if (currentSession) {
+    const currentTarget = pickTarget(currentSession, true);
+    if (currentTarget) return currentTarget;
+  }
+
+  for (const session of computed.sessions) {
+    if (session.week === currentWeek && session.day === currentDay) continue;
+    const target = pickTarget(session, false);
+    if (target) return target;
+  }
+
+  return null;
 }
 
 export function computeWorkbook(state: TrainingState): ComputedWorkbook {
@@ -701,6 +817,21 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             ? actualLb * (1 + actualReps / 30)
             : null;
 
+        const previousSet = previousComparable
+          ? matchPreviousPlannedSet(s, planSets, previousComparable.sets)
+          : null;
+        const comparisonDelta = computeSetComparisonDelta({
+          loadMode,
+          isLogged,
+          isAdded,
+          hasValidationError,
+          actualLb,
+          actualReps,
+          rpe,
+          rpeSource,
+          previousSet,
+        });
+
         const computedSet: ComputedSetLog = {
           key: slKey,
           exercisePlanKey: epKey,
@@ -722,9 +853,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           rpe,
           rpeSource,
           isRpeEstimated,
-          previousSet: previousComparable
-            ? matchPreviousPlannedSet(s, planSets, previousComparable.sets)
-            : null,
+          previousSet,
+          comparisonDelta,
           validationErrors,
           hasValidationError,
           isLogged,
@@ -994,6 +1124,29 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         plannedSetLogs
       );
 
+      const firstUnfinishedPlanned = plannedSetLogs.find((s) => !s.isLogged) ?? null;
+      const latestDeltaLabel =
+        [...plannedSetLogs].reverse().find((s) => s.comparisonDelta !== null)?.comparisonDelta
+          ?.summary ?? null;
+      const liveFeedback: ExerciseLiveFeedback = {
+        remainingPlannedSets: Math.max(0, planSets - completedPlannedSets),
+        nextSetNumber: firstUnfinishedPlanned?.setNumber ?? null,
+        nextSetKey: firstUnfinishedPlanned?.key ?? null,
+        nextSetLabel: firstUnfinishedPlanned
+          ? `Set ${firstUnfinishedPlanned.setNumber}: ${
+              isBodyweight
+                ? `BW × ${firstUnfinishedPlanned.planReps ?? '?'}`
+                : `${
+                    firstUnfinishedPlanned.planLb !== null
+                      ? `${fmtLoadCompact(firstUnfinishedPlanned.planLb)} lb`
+                      : 'Set load'
+                  } × ${firstUnfinishedPlanned.planReps ?? '?'}`
+            }`
+          : null,
+        isProvisional: completedPlannedSets > 0 && completedPlannedSets < planSets,
+        latestDeltaLabel,
+      };
+
       const computedEp: ComputedExercisePlan = {
         key: epKey,
         week,
@@ -1049,6 +1202,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         needsRpeConfirmation,
         comparableTrackKey,
         previousComparable,
+        liveFeedback,
         volumeLbReps: completedSets === 0 ? null : volumeSum,
         finalE1rmLb,
         bestE1rmLb,

@@ -31,6 +31,8 @@ function formatPreviousSet(set: ComputedSetLog): string | null {
 interface SetRowProps {
   exerciseName: string;
   set: ComputedSetLog;
+  isNextSet?: boolean;
+  rowId?: string;
   onUpdate: (patch: Partial<SetLogInput>) => void;
   /** Logs an incomplete set, filling gaps from the plan. */
   onLogSet: (rpe?: number, confirmRpe?: boolean) => void;
@@ -45,6 +47,8 @@ interface SetRowProps {
 export function SetRow({
   exerciseName,
   set,
+  isNextSet = false,
+  rowId,
   onUpdate,
   onLogSet,
   onTypedSetLogged,
@@ -101,7 +105,10 @@ export function SetRow({
 
   if (isFolded) {
     return (
-      <div className="w-full min-h-[44px] px-3 sm:px-4 py-2 flex items-center gap-2 bg-lime-500/[0.05] hover:bg-lime-500/[0.09]">
+      <div
+        id={rowId}
+        className="w-full min-h-[44px] px-3 sm:px-4 py-2 flex items-center gap-2 bg-lime-500/[0.05] hover:bg-lime-500/[0.09]"
+      >
         <button
           type="button"
           onClick={() => setIsEditing(true)}
@@ -122,8 +129,14 @@ export function SetRow({
                 @ {set.isRpeEstimated ? `Est. RPE ${set.rpe}` : `RPE ${set.rpe}`}
               </span>
             </span>
-            {prevText && (
+            {(prevText || set.comparisonDelta) && (
               <span className="block truncate font-tabular text-[10px] text-slate-400">
+                {set.comparisonDelta && (
+                  <span className="text-cyan-300 font-semibold">
+                    {set.comparisonDelta.summary}
+                    {prevText ? ' · ' : ''}
+                  </span>
+                )}
                 {prevText}
               </span>
             )}
@@ -195,7 +208,9 @@ export function SetRow({
 
   return (
     <div
+      id={rowId}
       ref={rowRef}
+      tabIndex={-1}
       onFocusCapture={() => {
         cancelSettle();
         setIsEditing(true);
@@ -204,8 +219,12 @@ export function SetRow({
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) settleSoon();
       }}
-      className={`p-3 sm:px-4 space-y-2 transition-colors ${
-        set.isLogged ? 'bg-lime-500/[0.05]' : ''
+      className={`p-3 sm:px-4 space-y-2 transition-colors focus:outline-none ${
+        set.isLogged
+          ? 'bg-lime-500/[0.05]'
+          : isNextSet
+            ? 'border-l-2 border-cyan-400 bg-cyan-500/[0.04]'
+            : ''
       }`}
     >
       <div className="flex items-center gap-2 sm:gap-3">
@@ -216,6 +235,11 @@ export function SetRow({
           <div className="font-tabular text-[11px] text-slate-300 leading-tight">
             {isBw ? `×${set.planReps}` : `${fmtLb(set.planLb)}×${set.planReps}`}
           </div>
+          {isNextSet && !set.isLogged && (
+            <span className="mt-0.5 inline-block px-1.5 py-px rounded bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 text-[9px] font-bold uppercase tracking-wider">
+              Next
+            </span>
+          )}
         </div>
 
         <div className={`flex-1 grid gap-2 ${isBw ? 'grid-cols-2' : 'grid-cols-3'}`}>
@@ -283,8 +307,14 @@ export function SetRow({
         </button>
       </div>
 
-      {prevText && (
+      {(prevText || set.comparisonDelta) && (
         <div className="pl-13 font-tabular text-[11px] text-slate-400 truncate">
+          {set.comparisonDelta && (
+            <span className="text-cyan-300 font-semibold">
+              {set.comparisonDelta.summary}
+              {prevText ? ' · ' : ''}
+            </span>
+          )}
           {prevText}
         </div>
       )}
