@@ -120,3 +120,175 @@ export function sanitizeNoRackLimits(raw: Partial<NoRackLimits>): NoRackLimits {
     noRackSquatLimitLb: valid(raw.noRackSquatLimitLb, DEFAULT_ASSUMPTIONS.noRackSquatLimitLb),
   };
 }
+
+export interface EquipmentCapInfo {
+  kind: 'none' | 'no-rack' | 'apt-kb' | 'apt-db';
+  limitLb: number | null;
+  reason: string | null;
+  trackToken: string;
+}
+
+const NO_EQUIPMENT_CAP: EquipmentCapInfo = {
+  kind: 'none',
+  limitLb: null,
+  reason: null,
+  trackToken: 'none',
+};
+
+function isApartmentKettlebell(
+  gym: GymLocation,
+  loadMode: LoadMode,
+  equipment: string,
+  name: string
+): boolean {
+  return (
+    gym === 'Apartment' &&
+    loadMode !== 'Bodyweight' &&
+    /kettlebell|\bkb\b/i.test(`${equipment} ${name}`)
+  );
+}
+
+function isApartmentDumbbell(
+  gym: GymLocation,
+  loadMode: LoadMode,
+  equipment: string,
+  name: string,
+  noRackLift: NoRackLift | undefined
+): boolean {
+  if (gym !== 'Apartment' || loadMode === 'Bodyweight' || noRackLift) return false;
+  if (isApartmentKettlebell(gym, loadMode, equipment, name)) return false;
+  return loadMode === 'Per hand' || /dumbbell|\bdb\b/i.test(`${equipment} ${name}`);
+}
+
+export function resolveEquipmentCap(params: {
+  gym: GymLocation;
+  loadMode: LoadMode;
+  equipment: string;
+  name: string;
+  noRackLift?: NoRackLift;
+  incrementLb: number | null;
+  limits: NoRackLimits;
+  referenceLb: number | null;
+}): EquipmentCapInfo {
+  const { gym, loadMode, equipment, name, noRackLift, incrementLb, limits, referenceLb } = params;
+  if (loadMode === 'Bodyweight') return NO_EQUIPMENT_CAP;
+
+  if (noRackLift && gym === 'Apartment') {
+    const limitLb = heaviestLoadableLb(getNoRackLimitLb(noRackLift, gym, limits), loadMode, incrementLb);
+    if (limitLb === null) return NO_EQUIPMENT_CAP;
+    return {
+      kind: 'no-rack',
+      limitLb,
+      reason: `${limitLb} lb no-rack limit`,
+      trackToken: `no-rack:${limitLb}`,
+    };
+  }
+
+  if (isApartmentKettlebell(gym, loadMode, equipment, name)) {
+    const step = incrementLb && incrementLb > 0 ? Math.floor(50 / incrementLb) * incrementLb : 50;
+    const limitLb = step > 0 ? step : 50;
+    return {
+      kind: 'apt-kb',
+      limitLb,
+      reason: `${limitLb} lb Apartment kettlebell max`,
+      trackToken: `apt-kb:${limitLb}`,
+    };
+  }
+
+  if (isApartmentDumbbell(gym, loadMode, equipment, name, noRackLift)) {
+    if (referenceLb !== null && Number.isFinite(referenceLb) && referenceLb >= 75) {
+      return {
+        kind: 'apt-db',
+        limitLb: 75,
+        reason: '75 lb Apartment DB max',
+        trackToken: 'apt-db:75',
+      };
+    }
+    return {
+      kind: 'apt-db',
+      limitLb: 50,
+      reason: '50 lb Apartment DB cap (55–70 lb missing)',
+      trackToken: 'apt-db:50',
+    };
+  }
+
+  return NO_EQUIPMENT_CAP;
+}
+
+export function clampToEquipmentCap(
+  lb: number | null,
+  cap: EquipmentCapInfo
+): number | null {
+  if (lb === null || cap.limitLb === null) return lb;
+  if (cap.kind === 'apt-db') {
+    if (lb > 75) return 75;
+    if (lb > 50 && lb < 75) return 50;
+    return lb;
+  }
+  return Math.min(lb, cap.limitLb);
+}
+
+/**
+ * Returns the next strictly lower loadable weight for a reduction, or null if already at the
+ * minimum loadable increment (so progression can reduce reps instead of issuing a no-op Reduce).
+ */
+export function stepDownLoadable(
+  finalLb: number,
+  inc: number,
+  reduceLoadFraction: number,
+  cap: EquipmentCapInfo,
+  roundFn: (value: number, increment: number) => number
+): { loadLb: number; roundedToSame: boolean } | null {
+  if (!Number.isFinite(finalLb) || !Number.isFinite(inc) || inc <= 0) return null;
+  const rawRounded = roundFn(finalLb * (1 - reduceLoadFraction), inc);
+  const roundedToSame = rawRounded >= finalLb;
+  let candidate = roundedToSame
+    ? Math.floor((finalLb - 1e-9) / inc) * inc
+    : rawRounded;
+
+  if (cap.kind === 'apt-db') {
+    if (candidate > 75) {
+      candidate = finalLb > 75 ? 75 : 50;
+    } else if (candidate > 50 && candidate < 75) {
+      candidate = 50;
+    }
+  } else if (cap.limitLb !== null && candidate > cap.limitLb) {
+    candidate =
+      cap.limitLb < finalLb
+        ? cap.limitLb
+        : Math.floor((cap.limitLb - 1e-9) / inc) * inc;
+  }
+
+  if (candidate < inc || candidate >= finalLb) return null;
+  return { loadLb: candidate, roundedToSame };
+}
+
+/**
+ * Returns the next strictly higher loadable weight for an increase, or null if capped at an
+ * equipment limit or goal weight (so progression can build reps instead).
+ */
+export function stepUpLoadable(
+  finalLb: number,
+  inc: number,
+  cap: EquipmentCapInfo,
+  goalCapLb: number | null
+): number | null {
+  if (!Number.isFinite(finalLb) || !Number.isFinite(inc) || inc <= 0) return null;
+  let candidate = finalLb + inc;
+  if (goalCapLb !== null) {
+    candidate = Math.min(goalCapLb, candidate);
+  }
+
+  if (cap.kind === 'apt-db') {
+    if (finalLb < 50) {
+      candidate = Math.min(50, candidate);
+    } else {
+      return null;
+    }
+  } else if (cap.limitLb !== null) {
+    if (finalLb >= cap.limitLb) return null;
+    candidate = Math.min(cap.limitLb, candidate);
+  }
+
+  return candidate > finalLb ? candidate : null;
+}

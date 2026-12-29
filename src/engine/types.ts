@@ -375,6 +375,16 @@ export interface ComputedSetLog {
   setIndexGlobal: number;
 }
 
+export interface NextTargetSummary {
+  week: number | null;
+  weekLabel: string | null;
+  loadLb: number | null;
+  reps: number;
+  label: string;
+  interveningLightWeeks: string[];
+  interveningPrescriptionLabel: string | null;
+}
+
 export interface ComputedExercisePlan {
   key: string;
   week: number;
@@ -431,6 +441,11 @@ export interface ComputedExercisePlan {
   action: ProgressionAction;
   nextBaseLb: number | null;
   targetFinalReps: number;
+  nextTargetFinalReps: number;
+  plannedTargetLabel: string;
+  increaseThresholdLabel: string | null;
+  nextRegularTarget: NextTargetSummary | null;
+  decisionReason: string;
   incrementLb: number | null;
   setRangeLabel: string;
   notes: string;

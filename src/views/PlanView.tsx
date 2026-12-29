@@ -401,7 +401,9 @@ export function PlanView({
                   <th className="px-3 py-3">Volume</th>
                   <th className="px-3 py-3">e1RM</th>
                   <th className="px-3 py-3">Action</th>
-                  <th className="px-3 py-3">Next base</th>
+                  <th className="px-3 py-3">Target</th>
+                  <th className="px-3 py-3">Next target</th>
+                  <th className="px-3 py-3">Reason</th>
                   <th className="px-3 py-3">Notes</th>
                 </tr>
               </thead>
@@ -440,7 +442,31 @@ export function PlanView({
                     <td className="px-3 py-2 font-tabular text-slate-300">{ep.volumeLbReps !== null ? Math.round(ep.volumeLbReps).toLocaleString() : '—'}</td>
                     <td className="px-3 py-2 font-tabular text-lime-300">{ep.tracksE1rm ? fmtNum(ep.bestE1rmLb, 1) : ''}</td>
                     <td className="px-3 py-2"><ActionBadge action={ep.action} incrementLb={ep.incrementLb} /></td>
-                    <td className="px-3 py-2 font-tabular text-cyan-300">{fmtNum(ep.nextBaseLb, 1)}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-200">{ep.plannedTargetLabel}</td>
+                    <td className="px-3 py-2 font-tabular text-cyan-300">
+                      {ep.nextRegularTarget ? (
+                        <div>
+                          <div>
+                            {ep.nextRegularTarget.label}
+                            {ep.nextRegularTarget.weekLabel && (
+                              <span className="ml-1 text-[10px] text-slate-400">
+                                ({ep.nextRegularTarget.weekLabel})
+                              </span>
+                            )}
+                          </div>
+                          {ep.nextRegularTarget.interveningPrescriptionLabel && (
+                            <div className="text-[10px] text-amber-200/90">
+                              Before: {ep.nextRegularTarget.interveningPrescriptionLabel}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        fmtNum(ep.nextBaseLb, 1)
+                      )}
+                    </td>
+                    <td className="px-3 py-2 max-w-[260px] whitespace-normal text-[11px] leading-snug text-slate-300">
+                      {ep.decisionReason || '—'}
+                    </td>
                     <td className="px-3 py-2">
                       <input
                         type="text"

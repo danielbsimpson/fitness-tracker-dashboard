@@ -6,12 +6,15 @@ import {
 import { resolveVariationSelection } from '../data/exerciseVariations';
 import { getMacroPhase, getPhaseRhrRange } from '../data/longTermRoadmap';
 import {
+  clampToEquipmentCap,
   getApartmentDbRackWarning,
   getNoRackLimitLb,
   getNoRackNote,
   getNoRackWarning,
-  heaviestLoadableLb,
   isVariationAvailableAtGym,
+  resolveEquipmentCap,
+  stepDownLoadable,
+  stepUpLoadable,
 } from './gymRules';
 import {
   CALENDAR_DAYS,
@@ -24,6 +27,7 @@ import {
   lastDayIndex,
   weekAtDayIndex,
   weekKey,
+  weekLabel,
   weekName,
 } from './schedule';
 import type {
@@ -44,6 +48,8 @@ import type {
   GlobalAssumptions,
   IntervalProtocol,
   IntervalStep,
+  LoadMode,
+  NextTargetSummary,
   Phase,
   PreviousComparableExercise,
   ProgressionAction,
@@ -205,8 +211,14 @@ function maxOrNull(vals: Array<number | null>): number | null {
 export const MAX_SETS_PER_EXERCISE = 8;
 
 /** Keeps a weight at or under a limit; a null limit means none applies. */
-function holdToLimit(lb: number | null, limitLb: number | null): number | null {
-  return lb === null || limitLb === null ? lb : Math.min(lb, limitLb);
+function fmtLoadCompact(lb: number | null): string {
+  if (lb === null || !Number.isFinite(lb)) return '—';
+  return lb % 1 === 0 ? String(lb) : lb.toFixed(1);
+}
+
+function formatTargetLabel(loadMode: LoadMode, lb: number | null, reps: number): string {
+  if (loadMode === 'Bodyweight') return `BW × ${reps}`;
+  return lb !== null ? `${fmtLoadCompact(lb)} lb × ${reps}` : `${reps} reps`;
 }
 
 function getGoalWeightForExercise(
@@ -330,6 +342,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const carriedByWeekEx = new Map<string, CarriedLoad>();
   const plannedTrackKeyByWeekEx = new Map<string, string>();
   const lastComparableByTrack = new Map<string, PreviousComparableExercise>();
+  const carriedRepTargetByTrack = new Map<string, number>();
   const epByWeekEx = new Map<string, ComputedExercisePlan>();
   const maintenanceReachedByEx = new Set<string>();
   let globalSetCounter = 0;
@@ -402,25 +415,6 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const epKey = exercisePlanKey(week, ex.id);
 
       const noRackLimitLb = getNoRackLimitLb(resolvedVar.noRackLift, sessionGym, assumptions);
-      const planLimitLb = heaviestLoadableLb(noRackLimitLb, loadMode, inc);
-      // A single-session swap carries the planned lift's weight, not its own
-      const baseLimitLb = isSessionSwap
-        ? heaviestLoadableLb(
-            getNoRackLimitLb(plannedVar.noRackLift, sessionGym, assumptions),
-            plannedLoadMode,
-            plannedInc
-          )
-        : planLimitLb;
-
-      const variationIdentity =
-        resolvedVar.activeVariationId === 'custom'
-          ? `custom:${resolvedVar.name.trim().toLowerCase().replace(/\s+/g, ' ')}`
-          : resolvedVar.activeVariationId;
-      const limitIdentity = planLimitLb !== null ? `no-rack:${planLimitLb}` : 'none';
-      const comparableTrackKey = `${ex.id}|${variationIdentity}|${loadMode}|${limitIdentity}`;
-      const previousComparable = isSessionSwap
-        ? null
-        : (lastComparableByTrack.get(comparableTrackKey) ?? null);
 
       // Compute incoming base top load along the matching variation track
       const freshStart: CarriedLoad = {
@@ -445,10 +439,56 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             : freshStart;
       }
 
+      const activeEquipmentCap = resolveEquipmentCap({
+        gym: sessionGym,
+        loadMode,
+        equipment: resolvedVar.equipment,
+        name: resolvedVar.name,
+        noRackLift: resolvedVar.noRackLift,
+        incrementLb: inc,
+        limits: assumptions,
+        referenceLb: isSessionSwap
+          ? (sessionSwap?.topLoadLb ?? null)
+          : (incoming.limitedLb ?? incoming.normalLb),
+      });
+      // A single-session swap carries the planned lift's weight, not its own
+      const baseEquipmentCap = isSessionSwap
+        ? resolveEquipmentCap({
+            gym: sessionGym,
+            loadMode: plannedLoadMode,
+            equipment: plannedVar.equipment,
+            name: plannedVar.name,
+            noRackLift: plannedVar.noRackLift,
+            incrementLb: plannedInc,
+            limits: assumptions,
+            referenceLb: incoming.limitedLb ?? incoming.normalLb,
+          })
+        : activeEquipmentCap;
+      const isNoRackLimited = baseEquipmentCap.kind === 'no-rack';
+      const noRackTrackLimit = activeEquipmentCap.kind === 'no-rack' ? activeEquipmentCap.limitLb : null;
+
+      const variationIdentity =
+        resolvedVar.activeVariationId === 'custom'
+          ? `custom:${resolvedVar.name.trim().toLowerCase().replace(/\s+/g, ' ')}`
+          : resolvedVar.activeVariationId;
+      const comparableTrackKey = `${ex.id}|${variationIdentity}|${loadMode}|${activeEquipmentCap.trackToken}`;
+      const previousComparable = isSessionSwap
+        ? null
+        : (lastComparableByTrack.get(comparableTrackKey) ?? null);
+
+      const isRegularWeek = kind === 'training' && (phase === 'Introduce' || phase === 'Build');
+      const carriedRepTarget = isSessionSwap
+        ? ex.targetFinalReps
+        : (carriedRepTargetByTrack.get(comparableTrackKey) ?? ex.targetFinalReps);
+      const effectiveTargetFinalReps =
+        isRegularWeek && !isSessionSwap
+          ? carriedRepTarget
+          : (reps[planSets - 1] ?? ex.targetFinalReps);
+
       const baseTopLb: number | null =
-        baseLimitLb === null
+        !isNoRackLimited && baseEquipmentCap.limitLb === null
           ? incoming.normalLb
-          : holdToLimit(incoming.limitedLb ?? incoming.normalLb, baseLimitLb);
+          : clampToEquipmentCap(incoming.limitedLb ?? incoming.normalLb, baseEquipmentCap);
 
       // Plan top lb (explicit single-session swap topLoadLb applies directly even on Deload)
       let planTopLb: number | null = null;
@@ -475,7 +515,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           planTopLb = baseTopLb;
         }
       }
-      planTopLb = holdToLimit(planTopLb, planLimitLb);
+      planTopLb = clampToEquipmentCap(planTopLb, activeEquipmentCap);
 
       // Neither single-session swaps nor no-rack lifts count toward Big 3 e1RM / milestones
       const effectiveTracksE1rm =
@@ -505,7 +545,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         // An added set starts from the last planned one: as entered, or as planned until then
         const lastPlanned = epSets[planSets - 1];
         const planReps = isPlanned
-          ? (reps[s - 1] ?? null)
+          ? isRegularWeek && !isSessionSwap && s === planSets
+            ? effectiveTargetFinalReps
+            : (reps[s - 1] ?? null)
           : isAdded
             ? (lastPlanned.actualReps ?? lastPlanned.planReps)
             : null;
@@ -516,7 +558,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
         let planLb: number | null = null;
         if (isAdded && !isBodyweight) {
-          planLb = holdToLimit(lastPlanned.actualLb ?? lastPlanned.planLb, planLimitLb);
+          planLb = clampToEquipmentCap(
+            lastPlanned.actualLb ?? lastPlanned.planLb,
+            activeEquipmentCap.kind === 'no-rack' ? activeEquipmentCap : { kind: 'none', limitLb: null, reason: null, trackToken: 'none' }
+          );
         } else if (
           isPlanned &&
           !isBodyweight &&
@@ -525,10 +570,23 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           inc > 0 &&
           denomRatio > 0
         ) {
-          planLb = holdToLimit(
-            roundToIncrement((planTopLb * ratio) / denomRatio, inc),
-            planLimitLb
-          );
+          const rounded = roundToIncrement((planTopLb * ratio) / denomRatio, inc);
+          planLb =
+            activeEquipmentCap.kind === 'apt-db'
+              ? clampToEquipmentCap(
+                  rounded,
+                  resolveEquipmentCap({
+                    gym: sessionGym,
+                    loadMode,
+                    equipment: resolvedVar.equipment,
+                    name: resolvedVar.name,
+                    noRackLift: resolvedVar.noRackLift,
+                    incrementLb: inc,
+                    limits: assumptions,
+                    referenceLb: rounded,
+                  })
+                )
+              : clampToEquipmentCap(rounded, activeEquipmentCap);
         }
 
         const slKey = setLogKey(week, ex.id, s);
@@ -679,7 +737,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const missedTarget =
         finalReps !== null &&
         finalRpe !== null &&
-        (finalReps < ex.targetFinalReps || (finalRpe >= 10 && finalRpeSource !== 'estimated'));
+        (finalReps < effectiveTargetFinalReps || (finalRpe >= 10 && finalRpeSource !== 'estimated'));
 
       const meetsMaintenance =
         effectiveTracksE1rm &&
@@ -689,85 +747,170 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         finalLb >= goalWeightLb &&
         finalReps >= assumptions.strengthMaintenanceMinReps;
 
+      const finalEquipmentCap =
+        !isSessionSwap && !isBodyweight
+          ? resolveEquipmentCap({
+              gym: sessionGym,
+              loadMode,
+              equipment: resolvedVar.equipment,
+              name: resolvedVar.name,
+              noRackLift: resolvedVar.noRackLift,
+              incrementLb: inc,
+              limits: assumptions,
+              referenceLb: finalLb ?? planTopLb,
+            })
+          : activeEquipmentCap;
+
       let needsRpeConfirmation = false;
       let action: ProgressionAction = '';
+      let nextBaseLb: number | null = isBodyweight ? null : baseTopLb;
+      let nextTargetFinalReps = effectiveTargetFinalReps;
+      let decisionReason = '';
+      const ceiling = assumptions.progressionRpeCeiling;
+
       if (isSessionSwap) {
         action = 'Session swap';
+        nextBaseLb = baseTopLb;
+        decisionReason = 'One-day swap — planned progression target stays unchanged.';
       } else if (phase === 'Warm-up') {
         action = 'Warm-up';
+        nextBaseLb = baseTopLb;
+        decisionReason = 'Warm-up week — working load and rep target stay unchanged.';
       } else if (phase === 'Deload' || phase === 'Reassess') {
         action = 'Deload';
+        nextBaseLb = baseTopLb;
+        decisionReason = `${phase} week — working load and rep target stay unchanged.`;
       } else if (completedPlannedSets === 0) {
         action = '';
+        nextBaseLb = baseTopLb;
       } else if (completedPlannedSets < planSets) {
         action = 'Log all sets';
+        nextBaseLb = baseTopLb;
+        decisionReason = `Log remaining planned sets (${completedPlannedSets}/${planSets} done) for final recommendation.`;
       } else if (missedTarget) {
-        action = isBodyweight ? 'Reduce reps' : 'Reduce';
+        if (isBodyweight || !inc || inc <= 0) {
+          if (effectiveTargetFinalReps > 1) {
+            action = 'Reduce reps';
+            nextTargetFinalReps = effectiveTargetFinalReps - 1;
+            decisionReason =
+              finalReps! < effectiveTargetFinalReps
+                ? `Missed ${effectiveTargetFinalReps}-rep target (${finalReps} reps) — lowering target to ${nextTargetFinalReps} reps.`
+                : `Hit confirmed RPE ${finalRpe} — lowering target to ${nextTargetFinalReps} reps.`;
+          } else {
+            action = 'Repeat';
+            nextTargetFinalReps = 1;
+            decisionReason = 'At minimum 1-rep target — repeat 1 rep cleanly.';
+          }
+        } else {
+          const stepDown =
+            finalLb !== null
+              ? stepDownLoadable(
+                  finalLb,
+                  inc,
+                  assumptions.reduceLoadFraction,
+                  finalEquipmentCap,
+                  roundToIncrement
+                )
+              : null;
+          if (stepDown !== null) {
+            action = 'Reduce';
+            nextBaseLb = stepDown.loadLb;
+            nextTargetFinalReps = effectiveTargetFinalReps;
+            const pct = Math.round(assumptions.reduceLoadFraction * 100);
+            if (stepDown.roundedToSame) {
+              decisionReason = `${pct}% rounded to ${fmtLoadCompact(finalLb)} lb — stepping down to loadable ${fmtLoadCompact(stepDown.loadLb)} lb.`;
+            } else if (
+              finalEquipmentCap.kind === 'apt-db' &&
+              finalLb === 75 &&
+              stepDown.loadLb === 50
+            ) {
+              decisionReason = `55–70 lb DBs unavailable — stepping down to ${fmtLoadCompact(stepDown.loadLb)} lb.`;
+            } else {
+              decisionReason =
+                finalReps! < effectiveTargetFinalReps
+                  ? `Missed ${effectiveTargetFinalReps}-rep target (${finalReps} reps) — reducing to ${fmtLoadCompact(stepDown.loadLb)} lb.`
+                  : `Hit confirmed RPE ${finalRpe} — reducing to ${fmtLoadCompact(stepDown.loadLb)} lb.`;
+            }
+          } else if (effectiveTargetFinalReps > 1) {
+            action = 'Reduce reps';
+            nextBaseLb = finalLb;
+            nextTargetFinalReps = effectiveTargetFinalReps - 1;
+            decisionReason = `At minimum ${fmtLoadCompact(inc)} lb load — reducing target to ${nextTargetFinalReps} reps.`;
+          } else {
+            action = 'Repeat';
+            nextBaseLb = finalLb;
+            nextTargetFinalReps = 1;
+            decisionReason = `At minimum ${fmtLoadCompact(inc)} lb load and 1-rep floor — repeat ${fmtLoadCompact(finalLb)} lb × 1.`;
+          }
+        }
       } else if (meetsMaintenance) {
         action = 'Maintain';
+        nextBaseLb = goalWeightLb;
+        nextTargetFinalReps = effectiveTargetFinalReps;
         maintenanceReachedByEx.add(ex.id);
+        decisionReason = `Maintaining goal (${fmtLoadCompact(goalWeightLb)} lb × ${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps).`;
       } else if (
         finalReps !== null &&
         finalRpe !== null &&
-        finalReps >= ex.targetFinalReps + 1 &&
-        finalRpe <= assumptions.progressionRpeCeiling
+        finalReps >= effectiveTargetFinalReps + 1 &&
+        finalRpe <= ceiling
       ) {
         if (finalRpeSource === 'estimated') {
           action = 'Repeat';
           needsRpeConfirmation = true;
+          nextBaseLb = isBodyweight ? null : finalLb;
+          decisionReason = `Hit ${finalReps} reps, but final RPE ${finalRpe} is estimated — confirm RPE ≤ ${ceiling} to progress.`;
+        } else if (isBodyweight) {
+          action = 'Build reps';
+          nextTargetFinalReps = effectiveTargetFinalReps + 1;
+          decisionReason = `Hit ${finalReps} reps @ RPE ${finalRpe} — building target to BW × ${nextTargetFinalReps}.`;
         } else {
-          const reachedLimit = planLimitLb !== null && finalLb !== null && finalLb >= planLimitLb;
-          action = isBodyweight || reachedLimit ? 'Build reps' : 'Increase';
+          const goalCap = effectiveTracksE1rm ? goalWeightLb : null;
+          const raised =
+            finalLb !== null && inc && inc > 0
+              ? stepUpLoadable(finalLb, inc, finalEquipmentCap, goalCap)
+              : null;
+          if (raised !== null) {
+            action = 'Increase';
+            nextBaseLb = raised;
+            decisionReason = `Hit ${finalReps} reps @ RPE ${finalRpe} (≤ ${ceiling}) — earning ${fmtLoadCompact(raised)} lb.`;
+          } else {
+            action = 'Build reps';
+            nextBaseLb = clampToEquipmentCap(finalLb, finalEquipmentCap);
+            nextTargetFinalReps = effectiveTargetFinalReps + 1;
+            const capLabel = finalEquipmentCap.reason ?? 'equipment limit';
+            decisionReason = `At ${capLabel} — building to ${nextTargetFinalReps} reps at ${fmtLoadCompact(nextBaseLb)} lb.`;
+          }
         }
       } else {
         action = 'Repeat';
+        nextBaseLb = isBodyweight ? null : finalLb;
         if (
           finalRpeSource === 'estimated' &&
           finalReps !== null &&
           finalRpe !== null &&
-          (finalReps >= ex.targetFinalReps + 1 || finalRpe >= 10)
+          (finalReps >= effectiveTargetFinalReps + 1 || finalRpe >= 10)
         ) {
           needsRpeConfirmation = true;
-        }
-      }
-
-      let nextBaseLb: number | null = null;
-      if (isSessionSwap) {
-        // Carry incoming base weight forward untouched across single-session swap
-        nextBaseLb = baseTopLb;
-      } else if (!isBodyweight) {
-        if (
-          action === 'Warm-up' ||
-          action === 'Deload' ||
-          action === 'Log all sets' ||
-          action === ''
-        ) {
-          nextBaseLb = baseTopLb;
-        } else if (action === 'Maintain' && goalWeightLb !== null) {
-          nextBaseLb = goalWeightLb;
-        } else if (action === 'Reduce' && finalLb !== null && inc && inc > 0) {
-          nextBaseLb = Math.max(
-            inc,
-            roundToIncrement(finalLb * (1 - assumptions.reduceLoadFraction), inc)
-          );
-        } else if (action === 'Increase' && finalLb !== null && inc && inc > 0) {
-          nextBaseLb =
-            effectiveTracksE1rm && goalWeightLb !== null
-              ? Math.min(goalWeightLb, finalLb + inc)
-              : finalLb + inc;
-        } else if ((action === 'Repeat' || action === 'Build reps') && finalLb !== null) {
-          nextBaseLb = finalLb;
+          decisionReason =
+            finalRpe >= 10
+              ? `Final RPE ${finalRpe} is estimated — confirm effort to apply RPE-10 check.`
+              : `Hit ${finalReps} reps, but final RPE ${finalRpe} is estimated — confirm RPE ≤ ${ceiling} to progress.`;
+        } else if (finalReps !== null && finalReps >= effectiveTargetFinalReps + 1 && finalRpe !== null && finalRpe > ceiling) {
+          decisionReason = `Hit ${finalReps} reps, but RPE ${finalRpe} exceeds ceiling ${ceiling} — repeating.`;
         } else {
-          nextBaseLb = baseTopLb;
+          decisionReason = `Met ${effectiveTargetFinalReps}-rep target; need ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling} to progress.`;
         }
       }
 
-      nextBaseLb = holdToLimit(nextBaseLb, baseLimitLb);
+      if (!isSessionSwap && !isBodyweight && baseEquipmentCap.kind !== 'apt-db') {
+        nextBaseLb = clampToEquipmentCap(nextBaseLb, baseEquipmentCap);
+      }
 
       plannedTrackKeyByWeekEx.set(epKey, plannedTrackKey);
       if (isSessionSwap) {
         carriedByWeekEx.set(epKey, incoming);
-      } else if (baseLimitLb === null) {
+      } else if (!isNoRackLimited) {
         carriedByWeekEx.set(epKey, {
           normalLb: nextBaseLb,
           limitedLb: completedPlannedSets === 0 ? incoming.limitedLb : null,
@@ -789,6 +932,34 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             maintenanceReachedByEx.has(ex.id) ||
             (baseTopLb !== null && baseTopLb >= goalWeightLb))
       );
+
+      const plannedTargetLabel =
+        phase === 'Warm-up'
+          ? `${formatTargetLabel(loadMode, planTopLb, effectiveTargetFinalReps)} @ RPE 5–6`
+          : formatTargetLabel(loadMode, planTopLb, effectiveTargetFinalReps);
+
+      let increaseThresholdLabel: string | null = null;
+      if (!isSessionSwap && isRegularWeek) {
+        if (inMaintenanceMode && goalWeightLb !== null) {
+          increaseThresholdLabel = `Maintenance goal (${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps @ ${fmtLoadCompact(goalWeightLb)} lb)`;
+        } else if (isBodyweight) {
+          increaseThresholdLabel = `Earn BW × ${effectiveTargetFinalReps + 1}: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
+        } else if (planTopLb !== null && inc && inc > 0) {
+          const previewUp = stepUpLoadable(
+            planTopLb,
+            inc,
+            activeEquipmentCap,
+            effectiveTracksE1rm ? goalWeightLb : null
+          );
+          if (previewUp !== null) {
+            increaseThresholdLabel = `Earn ${fmtLoadCompact(previewUp)} lb: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
+          } else {
+            increaseThresholdLabel = `At ${activeEquipmentCap.reason ?? 'equipment limit'} — earn ${effectiveTargetFinalReps + 1} reps: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
+          }
+        } else {
+          increaseThresholdLabel = `Earn +${fmtLoadCompact(inc)} lb: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
+        }
+      }
 
       const isAvailableAtGym = isVariationAvailableAtGym(resolvedVar.gymFit, sessionGym);
       const dbRackWarning = getApartmentDbRackWarning(
@@ -823,9 +994,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         isAvailableAtGym,
         dbRackWarning,
         noRackNote:
-          planLimitLb === null
+          noRackTrackLimit === null
             ? null
-            : getNoRackNote(planTopLb !== null && planTopLb >= planLimitLb && !missedTarget),
+            : getNoRackNote(planTopLb !== null && planTopLb >= noRackTrackLimit && !missedTarget),
         noRackWarning: getNoRackWarning(
           noRackLimitLb,
           loadMode,
@@ -859,7 +1030,12 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         bestE1rmLb,
         action,
         nextBaseLb,
-        targetFinalReps: ex.targetFinalReps,
+        targetFinalReps: effectiveTargetFinalReps,
+        nextTargetFinalReps,
+        plannedTargetLabel,
+        increaseThresholdLabel,
+        nextRegularTarget: null,
+        decisionReason,
         incrementLb: inc,
         setRangeLabel: `${firstGlobalSet}–${lastGlobalSet}`,
         notes: state.exerciseNotes[epKey] ?? '',
@@ -869,8 +1045,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       epByWeekEx.set(epKey, computedEp);
 
       const isComparableRegularSession =
-        kind === 'training' &&
-        (phase === 'Introduce' || phase === 'Build') &&
+        isRegularWeek &&
         !isSessionSwap &&
         calendarDay !== null &&
         planSets > 0 &&
@@ -879,6 +1054,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         finalRpe !== null &&
         finalRpeSource !== null;
       if (isComparableRegularSession) {
+        carriedRepTargetByTrack.set(comparableTrackKey, nextTargetFinalReps);
         const snapshots: ComparableSetSnapshot[] = plannedSetLogs.map((ps, idx) => ({
           setNumber: ps.setNumber,
           isFinalPlannedSet: idx === planSets - 1,
@@ -907,6 +1083,72 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         });
       }
     }
+  }
+
+  // Pass 2: Populate nextRegularTarget separately from any intervening lighter weeks
+  for (const ep of exercisePlans) {
+    const curIdx = timeline.findIndex((w) => w.id === ep.week);
+    if (curIdx === -1) continue;
+
+    const interveningLightWeeks: string[] = [];
+    let firstInterveningEp: ComputedExercisePlan | undefined;
+    let nextRegularWeek: (typeof timeline)[number] | null = null;
+
+    for (let i = curIdx + 1; i < timeline.length; i++) {
+      const candidate = timeline[i];
+      if (candidate.phase === 'Introduce' || candidate.phase === 'Build') {
+        nextRegularWeek = candidate;
+        break;
+      }
+      const shortPhase =
+        candidate.kind === 'return'
+          ? 'Return Warm-up'
+          : candidate.phase;
+      interveningLightWeeks.push(`${weekLabel(candidate.id)} ${shortPhase}`);
+      if (!firstInterveningEp && candidate.kind !== 'vacation') {
+        firstInterveningEp = epByWeekEx.get(exercisePlanKey(candidate.id, ep.exerciseId));
+      }
+    }
+
+    const nextRegularEp = nextRegularWeek
+      ? epByWeekEx.get(exercisePlanKey(nextRegularWeek.id, ep.exerciseId))
+      : undefined;
+    const matchedNextWeek =
+      nextRegularWeek &&
+      nextRegularEp &&
+      !ep.isSessionSwap &&
+      nextRegularEp.comparableTrackKey === ep.comparableTrackKey
+        ? nextRegularWeek
+        : null;
+
+    let interveningPrescriptionLabel: string | null = null;
+    if (firstInterveningEp) {
+      const wkTag =
+        describeWeek(firstInterveningEp.week).kind === 'return'
+          ? `${weekLabel(firstInterveningEp.week)} Return`
+          : `${weekLabel(firstInterveningEp.week)} ${firstInterveningEp.phase}`;
+      const rx = formatTargetLabel(
+        firstInterveningEp.loadMode,
+        firstInterveningEp.planTopLb,
+        firstInterveningEp.targetFinalReps
+      );
+      interveningPrescriptionLabel = `${wkTag}: ${rx}`;
+    }
+
+    const nextSummary: NextTargetSummary = {
+      week: matchedNextWeek ? matchedNextWeek.id : null,
+      weekLabel: matchedNextWeek ? weekLabel(matchedNextWeek.id) : null,
+      loadLb: ep.loadMode === 'Bodyweight' ? null : ep.nextBaseLb,
+      reps: ep.nextTargetFinalReps,
+      label: formatTargetLabel(
+        ep.loadMode,
+        ep.loadMode === 'Bodyweight' ? null : ep.nextBaseLb,
+        ep.nextTargetFinalReps
+      ),
+      interveningLightWeeks,
+      interveningPrescriptionLabel,
+    };
+    ep.nextRegularTarget = nextSummary;
   }
 
   // 3. Garmin Daily (one row per calendar day: offsets -7..83, plus 14 days per vacation)

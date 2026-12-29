@@ -846,6 +846,26 @@ export function TodayView({
                             <span>{ep.noRackWarning}</span>
                           </div>
                         )}
+                        {ep.nextRegularTarget &&
+                          ep.action &&
+                          ep.action !== 'Log all sets' &&
+                          !(ep.isSessionSwap && ep.noRackNote !== null) && (
+                            <div className="mt-1 space-y-0.5 text-[11px] leading-snug">
+                              <div className="font-tabular text-cyan-200">
+                                Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
+                                <strong>{ep.nextRegularTarget.label}</strong>
+                                {ep.nextRegularTarget.interveningPrescriptionLabel && (
+                                  <span className="text-amber-200/90">
+                                    {' '}
+                                    · Before then: {ep.nextRegularTarget.interveningPrescriptionLabel}
+                                  </span>
+                                )}
+                              </div>
+                              {ep.decisionReason && (
+                                <p className="text-slate-300/90">{ep.decisionReason}</p>
+                              )}
+                            </div>
+                          )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -909,8 +929,8 @@ export function TodayView({
                       <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white/5 text-slate-400">
                         {ep.loadMode}
                       </span>
-                      <span className="font-tabular text-[10px] text-slate-400">
-                        Target final: {ep.phase === 'Warm-up' ? `${ep.sets[1]?.planReps ?? 8} reps @ RPE 5–6` : `${ep.targetFinalReps} reps`}
+                      <span className="font-tabular text-[10px] text-cyan-200 font-semibold">
+                        Target: {ep.plannedTargetLabel}
                       </span>
                       {ep.isSessionSwap ? (
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-violet-500/18 text-violet-200 border border-violet-400/35">
@@ -939,6 +959,12 @@ export function TodayView({
                     <h4 className="font-display font-bold text-white text-base leading-snug break-words">
                       {ep.exerciseName}
                     </h4>
+                    {ep.increaseThresholdLabel && (
+                      <div className="mt-1 text-[11px] text-slate-300 leading-snug">
+                        <span className="text-slate-400">Progress:</span>{' '}
+                        <span className="font-tabular">{ep.increaseThresholdLabel}</span>
+                      </div>
+                    )}
                     <div className="mt-1 text-[11px] font-tabular leading-snug">
                       {ep.previousComparable ? (
                         <span className="text-slate-300">
@@ -998,12 +1024,12 @@ export function TodayView({
                       </span>
                     )}
                     {/* On a one-day no-rack swap, "next" is the planned lift's weight, not this one's */}
-                    {!isBw && ep.nextBaseLb !== null && ep.action && ep.action !== 'Log all sets' &&
+                    {ep.nextRegularTarget && ep.action && ep.action !== 'Log all sets' &&
                       !(ep.isSessionSwap && ep.noRackNote !== null) && (
                       <span className="text-slate-400">
-                        Next:{' '}
+                        Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
                         <strong className="text-cyan-300">
-                          {fmtNum(ep.nextBaseLb, 1)} lb
+                          {ep.nextRegularTarget.label}
                         </strong>
                       </span>
                     )}
@@ -1048,6 +1074,20 @@ export function TodayView({
                     </button>
                   </div>
                 </div>
+
+                {ep.decisionReason && ep.action && (
+                  <div className="text-[11px] leading-snug text-slate-300 space-y-0.5">
+                    <p>{ep.decisionReason}</p>
+                    {ep.nextRegularTarget?.interveningPrescriptionLabel &&
+                      ep.action !== 'Log all sets' &&
+                      !(ep.isSessionSwap && ep.noRackNote !== null) && (
+                        <p className="font-tabular text-amber-200/90">
+                          Before {ep.nextRegularTarget.weekLabel ?? 'next regular session'}:{' '}
+                          {ep.nextRegularTarget.interveningPrescriptionLabel}
+                        </p>
+                      )}
+                  </div>
+                )}
 
                 {renderRestTimer(ep)}
 
