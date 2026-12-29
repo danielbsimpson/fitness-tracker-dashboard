@@ -165,7 +165,7 @@ describe('Single-session swap & progression isolation (Slice 2)', () => {
     for (const s of [1, 2, 3, 4]) {
       state.setLogs[setLogKey(1, 'leg-press', s)] = {
         actualLb: 360,
-        actualReps: s === 4 ? 7 : 8,
+        actualReps: s === 1 ? 10 : s === 4 ? 7 : 8,
         rpe: 7,
         notes: '',
       };

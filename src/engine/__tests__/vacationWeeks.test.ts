@@ -122,8 +122,8 @@ describe('Vacation weeks', () => {
     // Week 3 bench: all four sets done, one rep over target at RPE 8, so Week 5 goes up
     state.setLogs = {
       'w3-bench-press-s1': set(135, 8, 7),
-      'w3-bench-press-s2': set(150, 6, 7),
-      'w3-bench-press-s3': set(165, 5, 7),
+      'w3-bench-press-s2': set(150, 8, 7),
+      'w3-bench-press-s3': set(165, 6, 7),
       'w3-bench-press-s4': set(185, 6, 8),
     };
     const bench = (s: TrainingState, key: string) =>

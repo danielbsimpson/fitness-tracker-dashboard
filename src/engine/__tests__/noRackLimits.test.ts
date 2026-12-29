@@ -35,7 +35,7 @@ function swapIn(
   });
 }
 
-/** Logs every planned set of one workout at the same weight, reps and RPE. */
+/** Logs every planned set of one workout, matching planned reps on earlier sets unless the test logs a final-set miss. */
 function logSets(
   state: TrainingState,
   week: number,
@@ -44,9 +44,12 @@ function logSets(
   actualReps: number,
   rpe: number,
 ): TrainingState {
+  const ep = plan(state, week, slotId);
   const setLogs = { ...state.setLogs };
-  for (let s = 1; s <= plan(state, week, slotId).planSets; s++) {
-    setLogs[setLogKey(week, slotId, s)] = { actualLb, actualReps, rpe, notes: '' };
+  for (let s = 1; s <= ep.planSets; s++) {
+    const planned = ep.sets[s - 1]?.planReps ?? actualReps;
+    const reps = s === ep.planSets ? actualReps : Math.max(actualReps, planned);
+    setLogs[setLogKey(week, slotId, s)] = { actualLb, actualReps: reps, rpe, notes: '' };
   }
   return { ...state, setLogs };
 }
