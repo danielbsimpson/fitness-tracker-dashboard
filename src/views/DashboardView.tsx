@@ -78,7 +78,7 @@ export function DashboardView({
       {phase ? (
         <PhasePanel
           phase={phase}
-          activePhaseNumber={activeMacroPhase}
+          assumptions={assumptions}
           onSetActive={() => onUpdateAssumptions({ activeMacroPhase: phase.phaseNumber })}
         />
       ) : (

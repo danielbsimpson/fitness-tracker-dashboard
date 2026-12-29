@@ -5,7 +5,7 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     phaseNumber: 1,
     name: 'Foundation & Strength Drive',
     subtitle: 'Build aerobic base & drive toward 2/3-plate standards',
-    focusSummary: 'RHR 67→60 bpm with weekly VO2 intervals. Build toward 225 / 315 / 315 lb.',
+    focusSummary: 'Weekly VO2 intervals on an easy aerobic base. Build all three big lifts toward goal.',
     weeksRange: 'Weeks 0–12',
     rhrStartBpm: 67,
     rhrTargetBpm: 60,
@@ -40,7 +40,7 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     phaseNumber: 2,
     name: 'Aerobic Engine & Threshold Expansion',
     subtitle: 'Deepen stroke volume & add lactate-threshold tempo work',
-    focusSummary: 'RHR 60→56 bpm with added threshold work. Hold any lift that reached its goal.',
+    focusSummary: 'Longer Zone 2 plus threshold work. Hold any lift that reached its goal.',
     weeksRange: 'Weeks 13–24',
     rhrStartBpm: 60,
     rhrTargetBpm: 56,
@@ -76,7 +76,7 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     phaseNumber: 3,
     name: 'VO2 Max Peak & Polarized 80/20',
     subtitle: 'High-volume polarized aerobic conditioning with peak interval efficiency',
-    focusSummary: 'RHR 56→52 bpm on an 80/20 cardio split. All three big lifts in maintenance.',
+    focusSummary: 'High-volume 80/20 cardio split. All three big lifts in maintenance.',
     weeksRange: 'Weeks 25–36',
     rhrStartBpm: 56,
     rhrTargetBpm: 52,
@@ -110,7 +110,7 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     phaseNumber: 4,
     name: 'Athletic Longevity & Elite Efficiency',
     subtitle: 'Sustainable high-output hybrid lifestyle year-round',
-    focusSummary: 'RHR ≤50 bpm in 4-week mini-blocks. Keep 2/3-plate lifts for 5–8 reps year-round.',
+    focusSummary: 'Cardio in 4-week mini-blocks. Hold the big lifts at 5–8 reps year-round.',
     weeksRange: 'Weeks 37–48+',
     rhrStartBpm: 52,
     rhrTargetBpm: 50,
@@ -142,6 +142,20 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     ],
   },
 ];
+
+export function getMacroPhase(phaseNumber: MacroPhaseBlueprint['phaseNumber']): MacroPhaseBlueprint {
+  return MACRO_PHASES.find((p) => p.phaseNumber === phaseNumber) ?? MACRO_PHASES[0];
+}
+
+/** Phase 1 runs between the user's own baseline and aspiration; later phases are fixed. */
+export function getPhaseRhrRange(
+  phase: MacroPhaseBlueprint,
+  { baselineRhr, rhrAspiration }: GlobalAssumptions
+): { startBpm: number; targetBpm: number } {
+  return phase.phaseNumber === 1
+    ? { startBpm: baselineRhr, targetBpm: rhrAspiration }
+    : { startBpm: phase.rhrStartBpm, targetBpm: phase.rhrTargetBpm };
+}
 
 export interface MacroTrajectoryPoint {
   label: string;

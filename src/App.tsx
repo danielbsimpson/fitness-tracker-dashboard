@@ -31,6 +31,7 @@ import {
 } from './engine/swaps';
 import { exportWorkbookToXlsx } from './engine/excelExport';
 import {
+  canTakeBreakDay,
   describeWeek,
   getBreakSlots,
   markBreakDay,
@@ -528,10 +529,7 @@ export default function App() {
     >
       {activeTab === 'today' && (
         <div className="mb-5">
-          <ActivePhaseBanner
-            activePhaseNumber={state.assumptions.activeMacroPhase}
-            week={selectedWeek}
-          />
+          <ActivePhaseBanner assumptions={state.assumptions} week={selectedWeek} />
         </div>
       )}
 
@@ -554,7 +552,11 @@ export default function App() {
           onSelectWeekDay={handleSelectWeekDay}
           onJumpToToday={handleJumpToToday}
           breakSlots={getBreakSlots(state.assumptions, selectedWeek)}
-          onMarkBreakDay={handleMarkBreakDay}
+          onMarkBreakDay={
+            canTakeBreakDay(state, selectedWeek, selectedDay)
+              ? () => handleMarkBreakDay(selectedWeek, selectedDay)
+              : undefined
+          }
           onRemoveBreakDay={handleRemoveBreakDay}
           onTakeVacation={
             canTakeVacation(state.assumptions, selectedWeek)
@@ -687,7 +689,10 @@ export default function App() {
         onToggleSound={() =>
           setPrefs((p) => ({ ...p, timerSoundEnabled: !p.timerSoundEnabled }))
         }
-        onLogProtocolToSession={handleLogProtocolToSession}
+        // A vacation week has no workout to log to
+        onLogProtocolToSession={
+          selectedWeekInfo.kind === 'vacation' ? undefined : handleLogProtocolToSession
+        }
       />
     </NavShell>
   );

@@ -1,12 +1,15 @@
 import { Circle, Dumbbell, Target } from 'lucide-react';
-import type { MacroPhaseBlueprint } from '../engine/types';
+import { getPhaseRhrRange } from '../data/longTermRoadmap';
+import type { GlobalAssumptions, MacroPhaseBlueprint } from '../engine/types';
 
 /** Building blocks of a macro phase, shared by its own dashboard tab and the Roadmap cards. */
 
-export function rhrTargetLabel(phase: MacroPhaseBlueprint): string {
-  return phase.phaseNumber === 4
-    ? `≤${phase.rhrTargetBpm}`
-    : `${phase.rhrStartBpm}→${phase.rhrTargetBpm}`;
+export function rhrTargetLabel(
+  phase: MacroPhaseBlueprint,
+  assumptions: GlobalAssumptions
+): string {
+  const { startBpm, targetBpm } = getPhaseRhrRange(phase, assumptions);
+  return phase.phaseNumber === 4 ? `≤${targetBpm}` : `${startBpm}→${targetBpm}`;
 }
 
 export function CardioSplitBar({ phase }: { phase: MacroPhaseBlueprint }) {

@@ -49,7 +49,8 @@ interface TodayViewProps {
   onJumpToToday: () => void;
   /** Calendar slots (0 = Monday) taken as breaks in the selected week. */
   breakSlots: number[];
-  onMarkBreakDay: (week: number, workoutDay: DayOfWeek) => void;
+  /** Given only while this workout and the ones after it can still move. */
+  onMarkBreakDay?: () => void;
   onRemoveBreakDay: (week: number, breakDay: CalendarDay) => void;
   /** Given only when the selected week can still be turned into a vacation. */
   onTakeVacation?: () => void;
@@ -209,9 +210,20 @@ export function TodayView({
     }
   };
 
+  const startRestAfterSet = (ep: ComputedExercisePlan, lastRpe: number | null) => {
+    if (!autoStartRest) return;
+    const restSec = resolveRestSeconds(exerciseConfigs[ep.exerciseId]?.restSecOverride, {
+      category: ep.category,
+      phase: ep.phase,
+      lastRpe,
+    });
+    restControls.start(restSec, `${ep.exerciseName} rest`, ep.key);
+  };
+
   const handleQuickLogSet = (
     ep: ComputedExercisePlan,
-    sl: ComputedExercisePlan['sets'][number]
+    sl: ComputedExercisePlan['sets'][number],
+    rpe: number | null = sl.rpe
   ) => {
     if (sl.isLogged) {
       // Unlog by clearing RPE so user can toggle back cleanly
@@ -221,7 +233,7 @@ export function TodayView({
     const nextLb =
       ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb);
     const nextReps = sl.actualReps ?? sl.planReps;
-    const nextRpe = sl.rpe ?? (ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7);
+    const nextRpe = rpe ?? (ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7);
     onUpdateSet(sl.key, {
       actualLb: nextLb,
       actualReps: nextReps,
@@ -232,18 +244,11 @@ export function TodayView({
       (ep.loadMode === 'Bodyweight' || nextLb !== null) &&
       nextReps !== null;
     if (willBeComplete) {
-      // The tapped check button unmounts with its row, so no blur will release the card
+      // The tapped button unmounts with its row, so no blur will release the card
       setFocusedEpKey(null);
       scheduleAutoCollapse(ep.key);
     }
-    if (autoStartRest) {
-      const restSec = resolveRestSeconds(exerciseConfigs[ep.exerciseId]?.restSecOverride, {
-        category: ep.category,
-        phase: ep.phase,
-        lastRpe: nextRpe,
-      });
-      restControls.start(restSec, `${ep.exerciseName} rest`, ep.key);
-    }
+    startRestAfterSet(ep, nextRpe);
   };
 
   const renderRestTimer = (ep: ComputedExercisePlan) => {
@@ -384,10 +389,10 @@ export function TodayView({
               <option value="Skipped">Skipped</option>
             </select>
 
-            {!isDropped && (
+            {onMarkBreakDay && (
               <button
                 type="button"
-                onClick={() => onMarkBreakDay(week, day)}
+                onClick={onMarkBreakDay}
                 title={
                   lostToNextBreak
                     ? `Take ${activeSession.calendarDay} off. The week is full, so "${lostToNextBreak.trainingFocus}" is dropped.`
@@ -401,7 +406,12 @@ export function TodayView({
             )}
           </div>
         </div>
-        {!isDropped && lostToNextBreak && (
+        {!onMarkBreakDay && !isDropped && activeSession.status !== 'Done' && (
+          <p className="mt-3 text-[11px] text-slate-400 relative">
+            Break Day is off because a later workout this week is already done.
+          </p>
+        )}
+        {onMarkBreakDay && lostToNextBreak && (
           <p className="mt-3 text-[11px] text-amber-200/90 relative">
             The weekend is full: another break day drops “{lostToNextBreak.trainingFocus}”.
           </p>
@@ -945,7 +955,8 @@ export function TodayView({
                     exerciseName={ep.exerciseName}
                     set={sl}
                     onUpdate={(patch) => onUpdateSet(sl.key, patch)}
-                    onToggleLogged={() => handleQuickLogSet(ep, sl)}
+                    onToggleLogged={(rpe) => handleQuickLogSet(ep, sl, rpe)}
+                    onTypedSetLogged={() => startRestAfterSet(ep, sl.rpe)}
                   />
                 ))}
               </div>

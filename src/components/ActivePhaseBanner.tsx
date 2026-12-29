@@ -1,16 +1,17 @@
 import { HeartPulse } from 'lucide-react';
-import { MACRO_PHASES } from '../data/longTermRoadmap';
+import { getMacroPhase } from '../data/longTermRoadmap';
 import { describeWeek, weekName } from '../engine/schedule';
-import type { MacroPhaseBlueprint } from '../engine/types';
+import type { GlobalAssumptions } from '../engine/types';
+import { rhrTargetLabel } from './PhaseSections';
 
 interface ActivePhaseBannerProps {
-  activePhaseNumber: MacroPhaseBlueprint['phaseNumber'];
+  assumptions: GlobalAssumptions;
   week: number;
 }
 
 /** Says which macro phase the user is training in, at the top of Today. */
-export function ActivePhaseBanner({ activePhaseNumber, week }: ActivePhaseBannerProps) {
-  const phase = MACRO_PHASES.find((p) => p.phaseNumber === activePhaseNumber) ?? MACRO_PHASES[0];
+export function ActivePhaseBanner({ assumptions, week }: ActivePhaseBannerProps) {
+  const phase = getMacroPhase(assumptions.activeMacroPhase);
   const { kind, phase: subPhase } = describeWeek(week);
   // Vacation, return and warm-up weeks already say what they are in their name
   const weekText =
@@ -29,7 +30,7 @@ export function ActivePhaseBanner({ activePhaseNumber, week }: ActivePhaseBanner
       </div>
       <p className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-300 leading-snug">
         <HeartPulse className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-px" />
-        {phase.focusSummary}
+        RHR {rhrTargetLabel(phase, assumptions)} bpm. {phase.focusSummary}
       </p>
     </section>
   );

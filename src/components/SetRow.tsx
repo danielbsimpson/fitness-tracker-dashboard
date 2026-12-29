@@ -22,16 +22,38 @@ interface SetRowProps {
   exerciseName: string;
   set: ComputedSetLog;
   onUpdate: (patch: Partial<SetLogInput>) => void;
-  /** Logs the set from its plan values, or un-logs it when already logged. */
-  onToggleLogged: () => void;
+  /** Logs the set, filling gaps from the plan, or un-logs it when already logged. */
+  onToggleLogged: (rpe?: number) => void;
+  /** The user finished typing a new set in and left the row. */
+  onTypedSetLogged: () => void;
 }
 
-export function SetRow({ exerciseName, set, onUpdate, onToggleLogged }: SetRowProps) {
+export function SetRow({
+  exerciseName,
+  set,
+  onUpdate,
+  onToggleLogged,
+  onTypedSetLogged,
+}: SetRowProps) {
   // A logged row folds unless the user is working in it
   const [isEditing, setIsEditing] = useState(false);
   const rowRef = useRef<HTMLDivElement | null>(null);
   const settleTimer = useRef<number | null>(null);
+  // False once the set has been logged and folded, so later corrections are not "new"
+  const isNewSet = useRef(true);
+  const latest = useRef({ isLogged: set.isLogged, onTypedSetLogged });
 
+  const isFolded = set.isLogged && !isEditing;
+  useEffect(() => {
+    latest.current = { isLogged: set.isLogged, onTypedSetLogged };
+    if (isFolded) isNewSet.current = false;
+  });
+
+  const announceTypedSet = () => {
+    if (!latest.current.isLogged || !isNewSet.current) return;
+    isNewSet.current = false;
+    latest.current.onTypedSetLogged();
+  };
   const cancelSettle = () => {
     if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
     settleTimer.current = null;
@@ -40,16 +62,26 @@ export function SetRow({ exerciseName, set, onUpdate, onToggleLogged }: SetRowPr
     cancelSettle();
     settleTimer.current = window.setTimeout(() => {
       settleTimer.current = null;
-      if (!rowRef.current?.contains(document.activeElement)) setIsEditing(false);
+      if (rowRef.current?.contains(document.activeElement)) return;
+      announceTypedSet();
+      setIsEditing(false);
     }, SETTLE_MS);
   };
-  useEffect(() => cancelSettle, []);
+  useEffect(
+    () => () => {
+      // Leaving the last set can fold the whole card before the row settles
+      if (settleTimer.current !== null) announceTypedSet();
+      cancelSettle();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   const isBw = set.loadMode === 'Bodyweight';
   const inactive = !set.planActive;
   const label = `${exerciseName} set ${set.setNumber}`;
 
-  if (set.isLogged && !isEditing) {
+  if (isFolded) {
     return (
       <button
         type="button"
@@ -77,11 +109,19 @@ export function SetRow({ exerciseName, set, onUpdate, onToggleLogged }: SetRowPr
     onUpdate(patch);
   };
 
-  const handleToggle = () => {
+  const handleToggle = (rpe?: number) => {
     cancelSettle();
-    onToggleLogged();
+    isNewSet.current = set.isLogged;
+    onToggleLogged(rpe);
     // Logging folds the row; un-logging leaves it open because it is no longer complete
     setIsEditing(false);
+  };
+
+  const handleRpeChip = (rpe: number) => {
+    const completesSet =
+      !set.isLogged && (isBw || set.actualLb !== null) && set.actualReps !== null;
+    if (completesSet) handleToggle(rpe);
+    else onUpdate({ rpe });
   };
 
   return (
@@ -150,7 +190,7 @@ export function SetRow({ exerciseName, set, onUpdate, onToggleLogged }: SetRowPr
         <button
           type="button"
           disabled={inactive}
-          onClick={handleToggle}
+          onClick={() => handleToggle()}
           title={set.isLogged ? 'Unmark set' : 'Log set'}
           className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all cursor-pointer ${
             inactive
@@ -172,11 +212,7 @@ export function SetRow({ exerciseName, set, onUpdate, onToggleLogged }: SetRowPr
               <button
                 key={r}
                 type="button"
-                onClick={() => {
-                  onUpdate({ rpe: r });
-                  // Folds if this tap completed the set; corrections stay open until done
-                  if (!set.isLogged) setIsEditing(false);
-                }}
+                onClick={() => handleRpeChip(r)}
                 className={`px-2 py-0.5 rounded-md font-tabular text-[11px] font-semibold cursor-pointer border transition-colors ${
                   set.rpe === r
                     ? r === 10

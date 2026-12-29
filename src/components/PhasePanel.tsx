@@ -1,5 +1,5 @@
 import { CheckCircle2, Zap } from 'lucide-react';
-import type { MacroPhaseBlueprint } from '../engine/types';
+import type { GlobalAssumptions, MacroPhaseBlueprint } from '../engine/types';
 import {
   CardioProtocol,
   CardioSplitBar,
@@ -10,15 +10,16 @@ import {
 
 interface PhasePanelProps {
   phase: MacroPhaseBlueprint;
-  activePhaseNumber: MacroPhaseBlueprint['phaseNumber'];
+  assumptions: GlobalAssumptions;
   onSetActive: () => void;
 }
 
 /** Everything that defines one macro phase, on its own dashboard tab. */
-export function PhasePanel({ phase, activePhaseNumber, onSetActive }: PhasePanelProps) {
+export function PhasePanel({ phase, assumptions, onSetActive }: PhasePanelProps) {
+  const activePhaseNumber = assumptions.activeMacroPhase;
   const isActive = phase.phaseNumber === activePhaseNumber;
   const targets = [
-    { label: 'Resting HR', value: rhrTargetLabel(phase), unit: 'bpm', cls: 'text-cyan-300' },
+    { label: 'Resting HR', value: rhrTargetLabel(phase, assumptions), unit: 'bpm', cls: 'text-cyan-300' },
     { label: 'VO2 max', value: phase.vo2DeltaLabel, unit: 'vs baseline', cls: 'text-lime-300' },
     {
       label: 'Treadmill HR',

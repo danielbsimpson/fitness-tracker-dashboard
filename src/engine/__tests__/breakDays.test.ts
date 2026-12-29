@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultTrainingState } from '../../data/templateData';
 import { computeWorkbook, detectTodayWeekAndDay } from '../calculations';
-import { markBreakDay, removeBreakDay } from '../schedule';
+import { canTakeBreakDay, markBreakDay, removeBreakDay } from '../schedule';
 import { validateAndNormalizeState } from '../storage';
 import type { TrainingState } from '../types';
 
@@ -36,6 +36,23 @@ describe('Break days', () => {
       'Thursday -> Saturday 2027-01-23',
       'Friday -> Sunday 2027-01-24',
     ]);
+  });
+
+  it('never moves a workout that is already done', () => {
+    const state = createDefaultTrainingState();
+    state.sessionLogs['w3-Tuesday'] = {
+      actualMin: null,
+      actualMode: '',
+      avgHr: null,
+      hardMin: null,
+      status: 'Done',
+      notes: '',
+    };
+
+    expect(canTakeBreakDay(state, 3, 'Monday')).toBe(false);
+    expect(canTakeBreakDay(state, 3, 'Tuesday')).toBe(false);
+    expect(canTakeBreakDay(state, 3, 'Wednesday')).toBe(true);
+    expect(markBreakDay(state, 3, 'Monday')).toEqual(state);
   });
 
   it('drops workouts pushed past Sunday without touching the next week', () => {

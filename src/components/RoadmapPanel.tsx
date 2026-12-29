@@ -240,7 +240,7 @@ export function RoadmapPanel({
                 <div className="p-2.5 rounded-xl bg-[#090D16] border border-white/8">
                   <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">RHR</div>
                   <div className="text-xs sm:text-sm font-bold text-cyan-300 mt-0.5">
-                    {rhrTargetLabel(phase)}
+                    {rhrTargetLabel(phase, assumptions)}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#090D16] border border-white/8">

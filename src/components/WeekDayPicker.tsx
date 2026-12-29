@@ -43,6 +43,7 @@ export function WeekDayPicker({
   const isVacation = describeWeek(week).kind === 'vacation';
   const weekSessions = computed.sessions.filter((s) => s.week === week);
   const dropped = weekSessions.filter((s) => s.calendarDay === null);
+  const doneCount = weekSessions.filter((s) => s.status === 'Done').length;
 
   // Only the days in use: Mon–Fri normally, stretching into the weekend as breaks are added
   const calendar = CALENDAR_DAYS.slice(
@@ -211,10 +212,15 @@ export function WeekDayPicker({
           type="button"
           onClick={onTakeVacation}
           title={`Turn ${weekName(week)} into a vacation: it and every later week move back two weeks`}
-          className="inline-flex items-center gap-1.5 min-h-[32px] text-[11px] font-semibold text-orange-200/90 hover:text-orange-100 cursor-pointer"
+          className="inline-flex flex-wrap items-center gap-x-1.5 min-h-[32px] text-left text-[11px] font-semibold text-orange-200/90 hover:text-orange-100 cursor-pointer"
         >
           <Palmtree className="w-3.5 h-3.5" />
           Take {weekLabel(week)} as a vacation week
+          {doneCount > 0 && (
+            <span className="font-normal text-slate-400">
+              ({doneCount} done {doneCount === 1 ? 'workout moves' : 'workouts move'} with it)
+            </span>
+          )}
         </button>
       )}
     </div>

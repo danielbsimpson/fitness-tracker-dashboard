@@ -22,7 +22,7 @@ Open **More → Data & Backup** to:
 
 ## Moving the Plan Around
 
-- **Break Day** (Today): pushes that workout and the rest of the week back a day. Saturday and Sunday absorb the first two; after that the last workout is dropped and counts as missed.
+- **Break Day** (Today): pushes that workout and the rest of the week back a day. Saturday and Sunday absorb the first two; after that the last workout is dropped and counts as missed. It is unavailable once that workout or a later one that week is done.
 - **Vacation week** (Today, under the week picker): adds a week off plus a warm-up return week before the selected week, and moves every later date back two weeks.
 
 Both can be undone from Today.

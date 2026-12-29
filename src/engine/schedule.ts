@@ -1,4 +1,4 @@
-import { SESSION_TEMPLATES, WEEKS_ORDER, getWeekPhase } from '../data/templateData';
+import { DAYS_ORDER, SESSION_TEMPLATES, WEEKS_ORDER, getWeekPhase } from '../data/templateData';
 import type {
   CalendarDay,
   DayOfWeek,
@@ -75,16 +75,23 @@ export function markVacationWeek(state: TrainingState, trainingWeek: number): Tr
   const { vacationWeeks } = state.assumptions;
   const isTrainingWeek = (WEEKS_ORDER as readonly number[]).includes(trainingWeek);
   if (!isTrainingWeek || vacationWeeks.includes(trainingWeek)) return state;
+  // Its break days belonged to the dates that are now the vacation
+  const breakDays = { ...state.assumptions.breakDays };
+  delete breakDays[weekKey(trainingWeek)];
   return {
     ...state,
     assumptions: {
       ...state.assumptions,
+      breakDays,
       vacationWeeks: [...vacationWeeks, trainingWeek].sort((a, b) => a - b),
     },
   };
 }
 
-/** Undoes a vacation, restoring the dates. Anything logged in the return week is kept. */
+/**
+ * Undoes a vacation, restoring the dates. Anything logged in the return week is
+ * kept; break days the training week had before the vacation are not brought back.
+ */
 export function removeVacationWeek(state: TrainingState, trainingWeek: number): TrainingState {
   const { vacationWeeks, breakDays } = state.assumptions;
   if (!vacationWeeks.includes(trainingWeek)) return state;
@@ -148,15 +155,36 @@ export function getWorkoutSlots(breakSlots: number[]): Array<number | null> {
   return [0, 1, 2, 3, 4].map((order) => open[order] ?? null);
 }
 
+/**
+ * A break moves its workout and every later one that week, so it is only possible
+ * while none of those is done: a finished workout keeps the date it was done on.
+ */
+export function canTakeBreakDay(
+  state: TrainingState,
+  week: number,
+  workoutDay: DayOfWeek
+): boolean {
+  const slots = getWorkoutSlots(getBreakSlots(state.assumptions, week));
+  const from = DAYS_ORDER.indexOf(workoutDay);
+  if (slots[from] === null) return false;
+  return !DAYS_ORDER.some(
+    (day, i) =>
+      i >= from &&
+      slots[i] !== null &&
+      state.sessionLogs[`${weekKey(week)}-${day}`]?.status === 'Done'
+  );
+}
+
 /** Turns the day a workout is currently planned on into a break day. */
 export function markBreakDay(
   state: TrainingState,
   week: number,
   workoutDay: DayOfWeek
 ): TrainingState {
+  if (!canTakeBreakDay(state, week, workoutDay)) return state;
   const current = getBreakSlots(state.assumptions, week);
-  const slot = getWorkoutSlots(current)[CALENDAR_DAYS.indexOf(workoutDay)];
-  if (slot === null || slot === undefined) return state;
+  const slot = getWorkoutSlots(current)[DAYS_ORDER.indexOf(workoutDay)];
+  if (slot === null) return state;
   return withBreakSlots(state, week, [...current, slot]);
 }
 

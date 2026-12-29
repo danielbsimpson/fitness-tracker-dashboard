@@ -55,6 +55,26 @@ describe('Vacation weeks', () => {
     ]);
   });
 
+  it('resumes the missed week on its normal days, without the break days it had before', () => {
+    let state = createDefaultTrainingState();
+    for (let i = 0; i < 3; i++) state = markBreakDay(state, 5, 'Monday');
+    state = markBreakDay(state, 6, 'Monday');
+    state = markVacationWeek(state, 5);
+
+    const datesOf = (week: number) =>
+      computeWorkbook(state)
+        .sessions.filter((s) => s.week === week)
+        .map((s) => s.dateIso);
+    expect(datesOf(5)).toEqual([
+      '2027-02-15',
+      '2027-02-16',
+      '2027-02-17',
+      '2027-02-18',
+      '2027-02-19',
+    ]);
+    expect(datesOf(6)[0]).toBe('2027-02-23');
+  });
+
   it('restores the original dates when the vacation is removed', () => {
     const before = createDefaultTrainingState();
     const after = removeVacationWeek(markVacationWeek(before, 5), 5);
