@@ -239,11 +239,7 @@ export function TodayView({
     sl: ComputedExercisePlan['sets'][number],
     rpe: number | null = sl.rpe
   ) => {
-    if (sl.isLogged) {
-      // Unlog by clearing RPE so user can toggle back cleanly
-      onUpdateSet(sl.key, { rpe: null });
-      return;
-    }
+    if (sl.isLogged) return;
     const nextLb =
       ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb);
     const nextReps = sl.actualReps ?? sl.planReps;
@@ -253,16 +249,27 @@ export function TodayView({
       actualReps: nextReps,
       rpe: nextRpe,
     });
-    const willBeComplete =
-      ep.completedSets + 1 >= ep.totalSets &&
-      (ep.loadMode === 'Bodyweight' || nextLb !== null) &&
-      nextReps !== null;
-    if (willBeComplete) {
+    const willBeLogged =
+      (ep.loadMode === 'Bodyweight' || nextLb !== null) && nextReps !== null;
+    if (!willBeLogged) return;
+    if (ep.completedSets + 1 >= ep.totalSets) {
       // The tapped button unmounts with its row, so no blur will release the card
       setFocusedEpKey(null);
       scheduleAutoCollapse(ep.key);
     }
     startRestAfterSet(ep, nextRpe);
+  };
+
+  const handleTypedSetLogged = (
+    ep: ComputedExercisePlan,
+    rpe: number | null,
+    collapseCard = false
+  ) => {
+    startRestAfterSet(ep, rpe);
+    if (collapseCard && isExerciseComplete(ep)) {
+      setFocusedEpKey(null);
+      scheduleAutoCollapse(ep.key);
+    }
   };
 
   const handleAddSet = (ep: ComputedExercisePlan) => {
@@ -1006,8 +1013,8 @@ export function TodayView({
                     exerciseName={ep.exerciseName}
                     set={sl}
                     onUpdate={(patch) => onUpdateSet(sl.key, patch)}
-                    onToggleLogged={(rpe) => handleQuickLogSet(ep, sl, rpe)}
-                    onTypedSetLogged={() => startRestAfterSet(ep, sl.rpe)}
+                    onLogSet={(rpe) => handleQuickLogSet(ep, sl, rpe)}
+                    onTypedSetLogged={(collapseCard) => handleTypedSetLogged(ep, sl.rpe, collapseCard)}
                     onRemove={
                       sl.isAdded ? () => handleRemoveAddedSet(ep, sl.setNumber) : undefined
                     }

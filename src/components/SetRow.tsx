@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, ChevronUp, Pencil, Trash2 } from 'lucide-react';
+import { Check, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComputedSetLog, SetLogInput } from '../engine/types';
 import { fmtNum, parseNullableNumber } from './ui';
@@ -22,10 +22,10 @@ interface SetRowProps {
   exerciseName: string;
   set: ComputedSetLog;
   onUpdate: (patch: Partial<SetLogInput>) => void;
-  /** Logs the set, filling gaps from the plan, or un-logs it when already logged. */
-  onToggleLogged: (rpe?: number) => void;
-  /** The user finished typing a new set in and left the row. */
-  onTypedSetLogged: () => void;
+  /** Logs an incomplete set, filling gaps from the plan. */
+  onLogSet: (rpe?: number) => void;
+  /** The user finished typing a new set in and left or confirmed the row. */
+  onTypedSetLogged: (collapseCard?: boolean) => void;
   /** Takes the set away. Only sets the user added can be removed. */
   onRemove?: () => void;
 }
@@ -34,7 +34,7 @@ export function SetRow({
   exerciseName,
   set,
   onUpdate,
-  onToggleLogged,
+  onLogSet,
   onTypedSetLogged,
   onRemove,
 }: SetRowProps) {
@@ -53,10 +53,10 @@ export function SetRow({
     if (isFolded) isNewSet.current = false;
   });
 
-  const announceTypedSet = () => {
+  const announceTypedSet = (collapseCard = false) => {
     if (!latest.current.isLogged || !isNewSet.current) return;
     isNewSet.current = false;
-    latest.current.onTypedSetLogged();
+    latest.current.onTypedSetLogged(collapseCard);
   };
   const cancelSettle = () => {
     if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
@@ -113,11 +113,18 @@ export function SetRow({
     onUpdate(patch);
   };
 
-  const handleToggle = (rpe?: number) => {
+  const handleComplete = (rpe?: number) => {
     cancelSettle();
-    isNewSet.current = set.isLogged;
-    onToggleLogged(rpe);
-    // Logging folds the row; un-logging leaves it open because it is no longer complete
+    if (set.isLogged) {
+      // Values are already saved via onUpdate; confirm and fold without clearing RPE
+      announceTypedSet(true);
+    } else {
+      const willBeLogged =
+        (isBw || set.actualLb !== null || set.planLb !== null) &&
+        (set.actualReps !== null || set.planReps !== null);
+      if (willBeLogged) isNewSet.current = false;
+      onLogSet(rpe);
+    }
     setIsEditing(false);
     setConfirmingRemove(false);
   };
@@ -125,7 +132,7 @@ export function SetRow({
   const handleRpeChip = (rpe: number) => {
     const completesSet =
       !set.isLogged && (isBw || set.actualLb !== null) && set.actualReps !== null;
-    if (completesSet) handleToggle(rpe);
+    if (completesSet) handleComplete(rpe);
     else onUpdate({ rpe });
   };
 
@@ -191,8 +198,9 @@ export function SetRow({
 
         <button
           type="button"
-          onClick={() => handleToggle()}
-          title={set.isLogged ? 'Unmark set' : 'Log set'}
+          onClick={() => handleComplete()}
+          aria-label={set.isLogged ? `Complete ${label}` : `Log ${label}`}
+          title={set.isLogged ? 'Done — collapse set' : 'Log set'}
           className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all cursor-pointer ${
             set.isLogged
               ? 'bg-lime-400 text-slate-950 border-lime-300 shadow-[0_0_16px_rgba(163,230,53,0.3)]'
@@ -259,25 +267,10 @@ export function SetRow({
               </button>
             )}
           </div>
-          {set.isLogged && (
-            <button
-              type="button"
-              onClick={() => {
-                cancelSettle();
-                announceTypedSet();
-                setIsEditing(false);
-              }}
-              aria-label={`Collapse ${label}`}
-              className="h-7 px-2 inline-flex items-center gap-1 rounded-md text-[11px] font-semibold text-lime-300 hover:bg-white/5 cursor-pointer"
-            >
-              {set.tracksE1rm && set.e1rmLb !== null && (
-                <span className="font-tabular text-[10px] text-lime-300/90 hidden sm:inline">
-                  e1RM {fmtNum(set.e1rmLb, 1)}
-                </span>
-              )}
-              Done
-              <ChevronUp className="w-3.5 h-3.5" />
-            </button>
+          {set.isLogged && set.tracksE1rm && set.e1rmLb !== null && (
+            <span className="font-tabular text-[10px] text-lime-300/90 hidden sm:inline">
+              e1RM {fmtNum(set.e1rmLb, 1)}
+            </span>
           )}
         </div>
       )}
