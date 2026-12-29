@@ -144,6 +144,8 @@ export interface VariationPreset {
   id: string;
   label: string;
   description: string;
+  /** Set when the preset only changes this gym's days; otherwise it resets every unmapped slot. */
+  gym?: GymLocation;
   mapping: Record<string, string>;
 }
 

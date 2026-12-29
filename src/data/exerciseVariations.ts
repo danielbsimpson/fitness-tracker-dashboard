@@ -1732,6 +1732,18 @@ export const VARIATION_PRESETS: VariationPreset[] = [
     },
   },
   {
+    id: 'apartment-barbell',
+    label: 'Apartment Barbell',
+    description: 'Light barbell lifts for Monday and Thursday that suit a barbell without a rack. Office days stay as they are.',
+    gym: 'Apartment',
+    mapping: {
+      'smith-squat': 'barbell-front-squat-mon',
+      'db-rdl': 'barbell-rdl-mon',
+      'smith-bench': 'barbell-floor-press-thu',
+      'single-arm-db-row': 'barbell-row-thu',
+    },
+  },
+  {
     id: 'busy-gym',
     label: 'Dumbbell & Minimal Equipment',
     description: 'Skip crowded racks, benches, and cable stacks with fast dumbbell and mat substitutions.',

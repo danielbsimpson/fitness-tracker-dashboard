@@ -402,6 +402,7 @@ export function applyVariationPresetSafely(
 
   let next = state;
   for (const slot of EXERCISE_TEMPLATES) {
+    if (preset.gym && slot.gym !== preset.gym) continue;
     const cur = next.exerciseConfigs[slot.id];
     if (!cur) continue;
 
