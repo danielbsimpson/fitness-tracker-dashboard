@@ -1,6 +1,12 @@
-import { Flame, HeartPulse, Play } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Flame, HeartPulse, Play, Upload, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { detectTodayWeekAndDay } from '../engine/calculations';
+import type {
+  GarminImportPreview,
+  GarminImportResult,
+  GarminImportSummary,
+  GarminMergeMode,
+} from '../engine/garminImport';
 import { weekLabel, weekName } from '../engine/schedule';
 import type {
   ComputedWorkbook,
@@ -21,19 +27,66 @@ interface TrackViewProps {
   computed: ComputedWorkbook;
   assumptions: GlobalAssumptions;
   onUpdateGarmin: (dayIndex: number, patch: Partial<GarminDailyInput>) => void;
+  onPreviewGarminCsv: (csvText: string, mode: GarminMergeMode) => GarminImportPreview;
+  onImportGarminCsv: (csvText: string, mode: GarminMergeMode) => GarminImportResult;
   onUpdateTreadmill: (week: number, patch: Partial<TreadmillTestInput>) => void;
   onLaunchTreadmillTimer: () => void;
+}
+
+function formatImportCounts(summary: GarminImportSummary): string {
+  const skipped = [
+    summary.skippedOutOfRange > 0 ? `${summary.skippedOutOfRange} out of range` : null,
+    summary.skippedInvalidDate > 0 ? `${summary.skippedInvalidDate} invalid date` : null,
+    summary.skippedMalformed > 0 ? `${summary.skippedMalformed} malformed` : null,
+  ].filter(Boolean);
+  const base =
+    summary.daysUpdated === 0
+      ? 'No new values to import (already up to date)'
+      : `Updated ${summary.daysUpdated} day${summary.daysUpdated === 1 ? '' : 's'} (${summary.fieldsUpdated} value${summary.fieldsUpdated === 1 ? '' : 's'})`;
+  return skipped.length > 0 ? `${base} · ${skipped.join(', ')} skipped` : base;
 }
 
 export function TrackView({
   computed,
   assumptions,
   onUpdateGarmin,
+  onPreviewGarminCsv,
+  onImportGarminCsv,
   onUpdateTreadmill,
   onLaunchTreadmillTimer,
 }: TrackViewProps) {
   const [subTab, setSubTab] = useState<TrackSubTab>('garmin');
   const [weekFilter, setWeekFilter] = useState<string>('all');
+  const [csvDraft, setCsvDraft] = useState<{ fileName: string; csvText: string } | null>(null);
+  const [mergeMode, setMergeMode] = useState<GarminMergeMode>('fill-empty');
+  const [importFeedback, setImportFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const csvPreview = csvDraft ? onPreviewGarminCsv(csvDraft.csvText, mergeMode) : null;
+
+  const handleCsvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImportFeedback(null);
+      setMergeMode('fill-empty');
+      setCsvDraft({ fileName: file.name, csvText: String(reader.result ?? '') });
+      if (fileRef.current) fileRef.current.value = '';
+    };
+    reader.onerror = () => {
+      setImportFeedback({ ok: false, text: 'Could not read the selected CSV file.' });
+      if (fileRef.current) fileRef.current.value = '';
+    };
+    reader.readAsText(file);
+  };
+
+  const handleConfirmCsvImport = () => {
+    if (!csvDraft || !csvPreview || csvPreview.error) return;
+    const result = onImportGarminCsv(csvDraft.csvText, mergeMode);
+    setImportFeedback({ ok: true, text: formatImportCounts(result.summary) });
+    setCsvDraft(null);
+  };
 
   const todayInfo = detectTodayWeekAndDay(assumptions);
   const todayGarmin =
@@ -183,24 +236,206 @@ export function TrackView({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <select
-              aria-label="Filter Garmin week"
-              value={weekFilter}
-              onChange={(e) => setWeekFilter(e.target.value)}
-              className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
-            >
-              <option value="all">All {computed.garminDays.length} days (W0–W12)</option>
-              {computed.timeline.map(({ id }) => (
-                <option key={id} value={String(id)}>
-                  {weekName(id)}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter Garmin week"
+                value={weekFilter}
+                onChange={(e) => setWeekFilter(e.target.value)}
+                className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
+              >
+                <option value="all">All {computed.garminDays.length} days (W0–W12)</option>
+                {computed.timeline.map(({ id }) => (
+                  <option key={id} value={String(id)}>
+                    {weekName(id)}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/35 text-xs font-semibold cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Import CSV
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleCsvFileChange}
+                className="hidden"
+              />
+            </div>
             <span className="text-[11px] text-slate-400">
               Rolling averages use available observations in trailing 7d / 28d windows
             </span>
           </div>
+
+          {importFeedback && (
+            <div
+              role="status"
+              className={`rounded-xl px-3.5 py-2.5 border flex items-start justify-between gap-2 text-xs ${
+                importFeedback.ok
+                  ? 'bg-lime-500/10 border-lime-400/35 text-lime-100'
+                  : 'bg-rose-500/10 border-rose-400/35 text-rose-100'
+              }`}
+            >
+              <span>{importFeedback.text}</span>
+              <button
+                type="button"
+                onClick={() => setImportFeedback(null)}
+                aria-label="Dismiss import message"
+                className="text-slate-300 hover:text-white cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {csvDraft && csvPreview && (
+            <div className="glass-card rounded-2xl p-4 border border-cyan-400/35 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-display font-bold text-white text-sm">
+                    Intervals.icu Wellness CSV Preview
+                  </h3>
+                  <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                    {csvDraft.fileName}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCsvDraft(null)}
+                  aria-label="Cancel CSV import"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {csvPreview.error ? (
+                <div role="alert" className="rounded-xl p-3 bg-rose-500/10 border border-rose-400/35 text-xs text-rose-200">
+                  {csvPreview.error}
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMergeMode('fill-empty')}
+                      aria-pressed={mergeMode === 'fill-empty'}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                        mergeMode === 'fill-empty'
+                          ? 'bg-cyan-400/20 text-cyan-100 border-cyan-400/45'
+                          : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200'
+                      }`}
+                    >
+                      Fill blanks only (safe default)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMergeMode('overwrite-biometrics')}
+                      aria-pressed={mergeMode === 'overwrite-biometrics'}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                        mergeMode === 'overwrite-biometrics'
+                          ? 'bg-amber-400/20 text-amber-100 border-amber-400/45'
+                          : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200'
+                      }`}
+                    >
+                      Overwrite Garmin metrics
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-tabular text-xs">
+                    <div className="rounded-xl bg-[#090D16] border border-white/8 p-2">
+                      <div className="text-[10px] font-sans uppercase text-slate-400">Matched days</div>
+                      <div className="font-bold text-white mt-0.5">{csvPreview.summary.daysMatched}</div>
+                    </div>
+                    <div className="rounded-xl bg-[#090D16] border border-white/8 p-2">
+                      <div className="text-[10px] font-sans uppercase text-slate-400">Days to update</div>
+                      <div className="font-bold text-cyan-300 mt-0.5">{csvPreview.summary.daysUpdated}</div>
+                    </div>
+                    <div className="rounded-xl bg-[#090D16] border border-white/8 p-2">
+                      <div className="text-[10px] font-sans uppercase text-slate-400">Values to update</div>
+                      <div className="font-bold text-lime-300 mt-0.5">{csvPreview.summary.fieldsUpdated}</div>
+                    </div>
+                    <div className="rounded-xl bg-[#090D16] border border-white/8 p-2">
+                      <div className="text-[10px] font-sans uppercase text-slate-400">Skipped rows</div>
+                      <div className="font-bold text-amber-200 mt-0.5">
+                        {csvPreview.summary.skippedOutOfRange +
+                          csvPreview.summary.skippedInvalidDate +
+                          csvPreview.summary.skippedMalformed}
+                      </div>
+                    </div>
+                  </div>
+
+                  {(csvPreview.summary.skippedOutOfRange > 0 ||
+                    csvPreview.summary.skippedInvalidDate > 0 ||
+                    csvPreview.summary.skippedMalformed > 0) && (
+                    <p className="text-[11px] text-amber-200/90">
+                      Skipped: {csvPreview.summary.skippedOutOfRange} outside active timeline ·{' '}
+                      {csvPreview.summary.skippedInvalidDate} invalid date ·{' '}
+                      {csvPreview.summary.skippedMalformed} malformed.
+                    </p>
+                  )}
+
+                  {csvPreview.dayChanges.length > 0 ? (
+                    <div className="max-h-52 overflow-y-auto rounded-xl bg-[#090D16] border border-white/8 divide-y divide-white/5">
+                      {csvPreview.dayChanges.map((day) => (
+                        <div key={day.dayIndex} className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
+                          <span className="font-tabular font-semibold text-slate-200 shrink-0">
+                            {day.dateLabel} ({day.dateIso})
+                          </span>
+                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-tabular text-slate-300">
+                            {day.changes.map((c) => (
+                              <span key={c.field}>
+                                <span className="text-slate-400">{c.label}:</span>{' '}
+                                {c.before !== null ? c.before : '—'} →{' '}
+                                <strong className="text-cyan-200">{c.after}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-300">
+                      All matched dates are already up to date with these settings.
+                    </p>
+                  )}
+
+                  <p className="text-[11px] text-slate-400">
+                    Manual fatigue ratings, notes, workouts, set logs, and treadmill tests are never changed.
+                  </p>
+                </>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCsvDraft(null)}
+                  className="h-10 px-4 rounded-xl bg-white/8 hover:bg-white/12 text-slate-200 text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(csvPreview.error) || csvPreview.summary.daysUpdated === 0}
+                  onClick={handleConfirmCsvImport}
+                  className={`inline-flex items-center gap-1.5 h-10 px-4 rounded-xl text-xs font-bold ${
+                    Boolean(csvPreview.error) || csvPreview.summary.daysUpdated === 0
+                      ? 'bg-white/10 text-slate-500 cursor-not-allowed'
+                      : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 cursor-pointer'
+                  }`}
+                >
+                  <Check className="w-4 h-4" />
+                  Apply Import
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 84-day Garmin Table */}
           <div className="glass-card rounded-2xl overflow-hidden">

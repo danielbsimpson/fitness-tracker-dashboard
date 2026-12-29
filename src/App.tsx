@@ -33,6 +33,13 @@ import {
 } from './engine/swaps';
 import { exportWorkbookToXlsx } from './engine/excelExport';
 import {
+  mergeGarminDaily,
+  parseIntervalsWellnessCsv,
+  previewIntervalsWellnessCsv,
+  type GarminImportResult,
+  type GarminMergeMode,
+} from './engine/garminImport';
+import {
   canTakeBreakDay,
   describeWeek,
   getBreakSlots,
@@ -403,6 +410,23 @@ export default function App() {
     []
   );
 
+  const handlePreviewGarminCsv = useCallback(
+    (csvText: string, mode: GarminMergeMode) => previewIntervalsWellnessCsv(state, csvText, mode),
+    [state]
+  );
+
+  const handleImportGarminCsv = useCallback(
+    (csvText: string, mode: GarminMergeMode): GarminImportResult => {
+      const parsed = parseIntervalsWellnessCsv(csvText);
+      const result = mergeGarminDaily(state, parsed, { mode });
+      if (!parsed.error && result.summary.daysUpdated > 0) {
+        setState((prev) => mergeGarminDaily(prev, parsed, { mode }).nextState);
+      }
+      return result;
+    },
+    [state]
+  );
+
   const handleUpdateTreadmill = useCallback(
     (week: number, patch: Partial<TreadmillTestInput>) => {
       setState((prev) => {
@@ -621,6 +645,8 @@ export default function App() {
           computed={computed}
           assumptions={state.assumptions}
           onUpdateGarmin={handleUpdateGarmin}
+          onPreviewGarminCsv={handlePreviewGarminCsv}
+          onImportGarminCsv={handleImportGarminCsv}
           onUpdateTreadmill={handleUpdateTreadmill}
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
         />
