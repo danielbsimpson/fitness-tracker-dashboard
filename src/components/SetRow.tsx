@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, ChevronUp, Pencil } from 'lucide-react';
+import { Check, CheckCircle2, ChevronUp, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComputedSetLog, SetLogInput } from '../engine/types';
 import { fmtNum, parseNullableNumber } from './ui';
@@ -26,6 +26,8 @@ interface SetRowProps {
   onToggleLogged: (rpe?: number) => void;
   /** The user finished typing a new set in and left the row. */
   onTypedSetLogged: () => void;
+  /** Takes the set away. Only sets the user added can be removed. */
+  onRemove?: () => void;
 }
 
 export function SetRow({
@@ -34,16 +36,18 @@ export function SetRow({
   onUpdate,
   onToggleLogged,
   onTypedSetLogged,
+  onRemove,
 }: SetRowProps) {
   // A logged row folds unless the user is working in it
   const [isEditing, setIsEditing] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const rowRef = useRef<HTMLDivElement | null>(null);
   const settleTimer = useRef<number | null>(null);
   // False once the set has been logged and folded, so later corrections are not "new"
   const isNewSet = useRef(true);
   const latest = useRef({ isLogged: set.isLogged, onTypedSetLogged });
 
-  const isFolded = set.isLogged && !isEditing;
+  const isFolded = set.isLogged && !isEditing && !confirmingRemove;
   useEffect(() => {
     latest.current = { isLogged: set.isLogged, onTypedSetLogged };
     if (isFolded) isNewSet.current = false;
@@ -78,7 +82,7 @@ export function SetRow({
   );
 
   const isBw = set.loadMode === 'Bodyweight';
-  const inactive = !set.planActive;
+  const hasNumbers = set.actualLb !== null || set.actualReps !== null || set.rpe !== null;
   const label = `${exerciseName} set ${set.setNumber}`;
 
   if (isFolded) {
@@ -115,6 +119,7 @@ export function SetRow({
     onToggleLogged(rpe);
     // Logging folds the row; un-logging leaves it open because it is no longer complete
     setIsEditing(false);
+    setConfirmingRemove(false);
   };
 
   const handleRpeChip = (rpe: number) => {
@@ -136,7 +141,7 @@ export function SetRow({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) settleSoon();
       }}
       className={`p-3 sm:px-4 space-y-2 transition-colors ${
-        inactive ? 'opacity-45 bg-black/20' : set.isLogged ? 'bg-lime-500/[0.05]' : ''
+        set.isLogged ? 'bg-lime-500/[0.05]' : ''
       }`}
     >
       <div className="flex items-center gap-2 sm:gap-3">
@@ -145,7 +150,7 @@ export function SetRow({
             Set {set.setNumber}
           </div>
           <div className="font-tabular text-[11px] text-slate-300 leading-tight">
-            {inactive ? 'Off' : isBw ? `×${set.planReps}` : `${fmtLb(set.planLb)}×${set.planReps}`}
+            {isBw ? `×${set.planReps}` : `${fmtLb(set.planLb)}×${set.planReps}`}
           </div>
         </div>
 
@@ -154,7 +159,6 @@ export function SetRow({
             <input
               type="number"
               inputMode="decimal"
-              disabled={inactive}
               aria-label={`${label} weight`}
               placeholder={set.planLb !== null ? fmtLb(set.planLb) : 'lb'}
               value={set.actualLb ?? ''}
@@ -165,7 +169,6 @@ export function SetRow({
           <input
             type="number"
             inputMode="numeric"
-            disabled={inactive}
             aria-label={`${label} reps`}
             placeholder={set.planReps !== null ? `${set.planReps} reps` : 'reps'}
             value={set.actualReps ?? ''}
@@ -178,7 +181,6 @@ export function SetRow({
             step="0.5"
             min="1"
             max="10"
-            disabled={inactive}
             aria-label={`${label} RPE`}
             placeholder="RPE"
             value={set.rpe ?? ''}
@@ -189,22 +191,39 @@ export function SetRow({
 
         <button
           type="button"
-          disabled={inactive}
           onClick={() => handleToggle()}
           title={set.isLogged ? 'Unmark set' : 'Log set'}
           className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all cursor-pointer ${
-            inactive
-              ? 'bg-white/[0.02] border-white/5 text-slate-600 cursor-not-allowed'
-              : set.isLogged
-                ? 'bg-lime-400 text-slate-950 border-lime-300 shadow-[0_0_16px_rgba(163,230,53,0.3)]'
-                : 'bg-white/5 hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-200 border-white/10'
+            set.isLogged
+              ? 'bg-lime-400 text-slate-950 border-lime-300 shadow-[0_0_16px_rgba(163,230,53,0.3)]'
+              : 'bg-white/5 hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-200 border-white/10'
           }`}
         >
           <Check className="w-5 h-5" />
         </button>
       </div>
 
-      {!inactive && (
+      {confirmingRemove && onRemove ? (
+        <div className="flex items-center justify-between pl-13 gap-2">
+          <span className="text-[11px] text-slate-200">Remove set {set.setNumber}?</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setConfirmingRemove(false)}
+              className="h-9 px-3 rounded-lg bg-white/8 text-[11px] font-semibold text-slate-200 cursor-pointer"
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              onClick={onRemove}
+              className="h-9 px-3 rounded-lg bg-rose-500 text-[11px] font-bold text-white cursor-pointer"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
         <div className="flex items-center justify-between pl-13 gap-1">
           <div className="flex items-center gap-1">
             <span className="text-[10px] text-slate-500 mr-1">RPE:</span>
@@ -224,12 +243,24 @@ export function SetRow({
                 {r}
               </button>
             ))}
+            {onRemove && (
+              <button
+                type="button"
+                onClick={hasNumbers ? () => setConfirmingRemove(true) : onRemove}
+                aria-label={`Remove ${label}`}
+                title="Remove set"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 hover:bg-white/5 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
-          {set.isLogged ? (
+          {set.isLogged && (
             <button
               type="button"
               onClick={() => {
                 cancelSettle();
+                announceTypedSet();
                 setIsEditing(false);
               }}
               aria-label={`Collapse ${label}`}
@@ -243,7 +274,7 @@ export function SetRow({
               Done
               <ChevronUp className="w-3.5 h-3.5" />
             </button>
-          ) : null}
+          )}
         </div>
       )}
     </div>

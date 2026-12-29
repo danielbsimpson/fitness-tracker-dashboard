@@ -880,7 +880,7 @@ export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
   {
     step: '4. Log your sets',
     detail:
-      'Set Log: enter actual load, reps, and RPE for active sets. For bodyweight enter reps and RPE only. For unilateral use load per hand/side and reps per side.',
+      'Set Log: enter actual load, reps, and RPE for active sets. For bodyweight enter reps and RPE only. For unilateral use load per hand/side and reps per side. Feeling good? Tap Add set on Today for a bonus set: it counts toward volume and best lifts, but not toward your next weight.',
   },
   {
     step: '5. Progress & Maintain',

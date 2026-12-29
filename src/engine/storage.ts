@@ -139,6 +139,12 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
         normalized.exerciseSwaps = swaps;
       }
     }
+    if (item.addedSets && typeof item.addedSets === 'object') {
+      const addedSets = Object.entries(item.addedSets as Record<string, unknown>).filter(
+        (entry): entry is [string, number] => Number.isInteger(entry[1]) && Number(entry[1]) > 0
+      );
+      if (addedSets.length > 0) normalized.addedSets = Object.fromEntries(addedSets);
+    }
     out[key] = normalized;
   }
   return out;

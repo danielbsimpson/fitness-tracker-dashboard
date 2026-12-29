@@ -13,7 +13,9 @@ import {
   EXERCISE_TEMPLATES,
   createDefaultTrainingState,
 } from './data/templateData';
+import { addSet, removeAddedSet } from './engine/addedSets';
 import {
+  MAX_SETS_PER_EXERCISE,
   buildIntervalProtocolForWeek,
   buildTreadmillTestProtocol,
   canTakeVacation,
@@ -292,7 +294,7 @@ export default function App() {
         (ep) => ep.week === week && ep.exerciseId === slot.id
       );
       let hasEnteredSetWeights = false;
-      for (let s = 1; s <= slot.defaultRatios.length; s++) {
+      for (let s = 1; s <= MAX_SETS_PER_EXERCISE; s++) {
         const raw = state.setLogs[setLogKey(week, slot.id, s)];
         if (raw && raw.actualLb !== null) {
           hasEnteredSetWeights = true;
@@ -357,6 +359,14 @@ export default function App() {
     },
     []
   );
+
+  const handleAddSet = useCallback((week: number, slotId: string) => {
+    setState((prev) => addSet(prev, week, slotId));
+  }, []);
+
+  const handleRemoveAddedSet = useCallback((week: number, slotId: string, setNumber: number) => {
+    setState((prev) => removeAddedSet(prev, week, slotId, setNumber));
+  }, []);
 
   const handleUpdateExerciseNote = useCallback((epKey: string, note: string) => {
     setState((prev) => ({
@@ -566,6 +576,8 @@ export default function App() {
           onRemoveVacation={handleRemoveVacation}
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
+          onAddSet={handleAddSet}
+          onRemoveAddedSet={handleRemoveAddedSet}
           onUpdateExerciseNote={handleUpdateExerciseNote}
           onLaunchIntervalTimer={handleLaunchIntervalTimer}
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}

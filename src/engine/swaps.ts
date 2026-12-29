@@ -4,7 +4,12 @@ import {
   resolveVariationSelection,
 } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES } from '../data/templateData';
-import { computeWorkbook, sessionKey, setLogKey } from './calculations';
+import {
+  MAX_SETS_PER_EXERCISE,
+  computeWorkbook,
+  sessionKey,
+  setLogKey,
+} from './calculations';
 import {
   getApartmentDbRackWarning,
   isVariationAvailableAtGym,
@@ -50,7 +55,7 @@ function normalizeName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-function emptySessionLog(): SessionLogInput {
+export function emptySessionLog(): SessionLogInput {
   return {
     actualMin: null,
     actualMode: '',
@@ -64,10 +69,9 @@ function emptySessionLog(): SessionLogInput {
 function hasAnySetInputForWeek(
   state: TrainingState,
   week: number,
-  slotId: string,
-  numSlots: number
+  slotId: string
 ): boolean {
-  for (let s = 1; s <= numSlots; s++) {
+  for (let s = 1; s <= MAX_SETS_PER_EXERCISE; s++) {
     const raw = state.setLogs[setLogKey(week, slotId, s)];
     if (!raw) continue;
     if (
@@ -107,12 +111,11 @@ function buildSelection(params: ApplySwapParams): ExerciseSwapSelection {
 function clearEnteredSetLoadsForSession(
   setLogs: TrainingState['setLogs'],
   week: number,
-  slotId: string,
-  numSlots: number
+  slotId: string
 ): TrainingState['setLogs'] {
   let changed = false;
   const next = { ...setLogs };
-  for (let s = 1; s <= numSlots; s++) {
+  for (let s = 1; s <= MAX_SETS_PER_EXERCISE; s++) {
     const key = setLogKey(week, slotId, s);
     const cur = next[key];
     if (cur && cur.actualLb !== null) {
@@ -169,7 +172,8 @@ export function findLastLoggedTopLoadForVariation(
 
     let maxLb: number | null = null;
     for (const s of ep.sets) {
-      if (!s.planActive) continue;
+      // A bonus set can be far heavier or lighter than the working weight
+      if (!s.planActive || s.isAdded) continue;
       if (s.actualLb !== null && Number.isFinite(s.actualLb) && s.actualLb > 0) {
         if (maxLb === null || s.actualLb > maxLb) {
           maxLb = s.actualLb;
@@ -248,7 +252,6 @@ export function applyExerciseSwap(
   const curConfig = state.exerciseConfigs[params.slotId];
   if (!slot || !curConfig) return state;
 
-  const numSlots = slot.defaultRatios.length;
   const selection = buildSelection(params);
 
   // 1. Single-session swap
@@ -265,7 +268,7 @@ export function applyExerciseSwap(
     };
 
     const nextSetLogs = params.clearEnteredSetLoads
-      ? clearEnteredSetLoadsForSession(state.setLogs, week, slot.id, numSlots)
+      ? clearEnteredSetLoadsForSession(state.setLogs, week, slot.id)
       : state.setLogs;
 
     return {
@@ -302,7 +305,7 @@ export function applyExerciseSwap(
       const existing = nextSessionLogs[sk];
       if (!existing?.exerciseSwaps?.[slot.id]) continue;
       const curSwap = existing.exerciseSwaps[slot.id];
-      const isLogged = hasAnySetInputForWeek(state, w, slot.id, numSlots);
+      const isLogged = hasAnySetInputForWeek(state, w, slot.id);
       // Clear conflicting session swap on the target week or any unlogged future week
       if (curSwap.kind === 'session' && (w === fromWeek || !isLogged)) {
         nextSessionLogs[sk] = removeSessionSwap(existing, slot.id);
@@ -310,7 +313,7 @@ export function applyExerciseSwap(
     }
 
     const nextSetLogs = params.clearEnteredSetLoads
-      ? clearEnteredSetLoadsForSession(state.setLogs, fromWeek, slot.id, numSlots)
+      ? clearEnteredSetLoadsForSession(state.setLogs, fromWeek, slot.id)
       : state.setLogs;
 
     return {
@@ -334,7 +337,7 @@ export function applyExerciseSwap(
   for (const { id: w } of getTimeline(state.assumptions)) {
     const sk = sessionKey(w, slot.day);
     const existing = nextSessionLogs[sk];
-    const hasLogged = hasAnySetInputForWeek(state, w, slot.id, numSlots);
+    const hasLogged = hasAnySetInputForWeek(state, w, slot.id);
     const existingSwap = existing?.exerciseSwaps?.[slot.id];
 
     if (hasLogged) {

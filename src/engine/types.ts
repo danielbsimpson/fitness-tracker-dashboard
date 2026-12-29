@@ -206,6 +206,8 @@ export interface SessionLogInput {
   notes: string;
   gymOverride?: GymLocation;
   exerciseSwaps?: Record<string, SessionExerciseSwap>;
+  /** Sets added on top of the plan for this workout, by exercise slot. */
+  addedSets?: Record<string, number>;
 }
 
 export interface SetLogInput {
@@ -311,8 +313,11 @@ export interface ComputedSetLog {
   calendarDay: CalendarDay | null;
   dateIso: string;
   shortDate: string;
-  setNumber: number; // 1..4
+  setNumber: number; // 1..8
+  /** In use this week: planned, or added by the user. */
   planActive: boolean;
+  /** Added by the user on top of the plan. */
+  isAdded: boolean;
   planLb: number | null;
   planReps: number | null;
   actualLb: number | null;
@@ -327,7 +332,7 @@ export interface ComputedSetLog {
   /** Set when the entered weight is over the no-rack limit. */
   noRackWarning: string | null;
   notes: string;
-  setIndexGlobal: number; // 1..1164
+  setIndexGlobal: number;
 }
 
 export interface ComputedExercisePlan {
@@ -363,16 +368,21 @@ export interface ComputedExercisePlan {
   loadMode: LoadMode;
   tracksE1rm: boolean;
   planSets: number;
+  /** Planned sets plus the ones the user added. */
+  totalSets: number;
   baseTopLb: number | null;
   /** The weights this week started from, before any limit or week-type adjustment. */
   carriedLoad: CarriedLoad;
   planTopLb: number | null;
+  /** Logged sets, planned and added. */
   completedSets: number;
   finalLb: number | null;
   finalReps: number | null;
   finalRpe: number | null;
   volumeLbReps: number | null;
   finalE1rmLb: number | null;
+  /** The best estimated max from the final planned set and any added sets. */
+  bestE1rmLb: number | null;
   action: ProgressionAction;
   nextBaseLb: number | null;
   targetFinalReps: number;

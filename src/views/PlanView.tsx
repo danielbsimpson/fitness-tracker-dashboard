@@ -424,7 +424,12 @@ export function PlanView({
                       )}
                     </td>
                     <td className="px-3 py-2 text-slate-400">{ep.loadMode}</td>
-                    <td className="px-3 py-2 font-tabular text-slate-300">{ep.planSets}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">
+                      {ep.planSets}
+                      {ep.totalSets > ep.planSets && (
+                        <span className="text-cyan-300"> +{ep.totalSets - ep.planSets}</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2 font-tabular text-slate-300">{fmtNum(ep.baseTopLb, 1)}</td>
                     <td className="px-3 py-2 font-tabular text-cyan-200">{fmtNum(ep.planTopLb, 1)}</td>
                     <td className="px-3 py-2 font-tabular text-slate-200">{ep.completedSets}</td>
@@ -432,7 +437,7 @@ export function PlanView({
                     <td className="px-3 py-2 font-tabular text-slate-200">{ep.finalReps ?? '—'}</td>
                     <td className="px-3 py-2 font-tabular text-slate-200">{ep.finalRpe ?? '—'}</td>
                     <td className="px-3 py-2 font-tabular text-slate-300">{ep.volumeLbReps !== null ? Math.round(ep.volumeLbReps).toLocaleString() : '—'}</td>
-                    <td className="px-3 py-2 font-tabular text-lime-300">{ep.tracksE1rm ? fmtNum(ep.finalE1rmLb, 1) : ''}</td>
+                    <td className="px-3 py-2 font-tabular text-lime-300">{ep.tracksE1rm ? fmtNum(ep.bestE1rmLb, 1) : ''}</td>
                     <td className="px-3 py-2"><ActionBadge action={ep.action} incrementLb={ep.incrementLb} /></td>
                     <td className="px-3 py-2 font-tabular text-cyan-300">{fmtNum(ep.nextBaseLb, 1)}</td>
                     <td className="px-3 py-2">
@@ -491,7 +496,7 @@ export function PlanView({
                     <td className="px-3 py-2 text-slate-400">{sl.calendarDay?.slice(0, 3) ?? 'Dropped'}</td>
                     <td className="px-3 py-2 font-medium text-white">{sl.exerciseName}</td>
                     <td className="px-3 py-2 font-tabular text-slate-400">{sl.setNumber}</td>
-                    <td className="px-3 py-2">{sl.planActive ? 'Yes' : 'No'}</td>
+                    <td className="px-3 py-2">{sl.isAdded ? 'Added' : sl.planActive ? 'Yes' : 'No'}</td>
                     <td className="px-3 py-2 font-tabular text-cyan-200">{fmtNum(sl.planLb, 1)}</td>
                     <td className="px-3 py-2 font-tabular text-slate-300">{sl.planReps ?? '—'}</td>
                     <td className="px-3 py-2">

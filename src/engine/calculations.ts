@@ -192,6 +192,14 @@ function getPlanSetsAndReps(
   return { planSets: ex.setsBuild, reps: ex.repsBuild };
 }
 
+function maxOrNull(vals: Array<number | null>): number | null {
+  const valid = vals.filter((v): v is number => v !== null && Number.isFinite(v));
+  return valid.length === 0 ? null : Math.max(...valid);
+}
+
+/** The most sets, planned and added, an exercise can have in one workout. */
+export const MAX_SETS_PER_EXERCISE = 8;
+
 /** Keeps a weight at or under a limit; a null limit means none applies. */
 function holdToLimit(lb: number | null, limitLb: number | null): number | null {
   return lb === null || limitLb === null ? lb : Math.min(lb, limitLb);
@@ -448,7 +456,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const effectiveTracksE1rm =
         !isSessionSwap && !resolvedVar.noRackLift && ex.tracksE1rm && loadMode === 'Total';
 
-      const numSlots = ex.defaultRatios.length; // 3 or 4 rows per exercise in Set Log
+      const addedSets = state.sessionLogs[sk]?.addedSets?.[ex.id] ?? 0;
+      const totalSets = Math.min(MAX_SETS_PER_EXERCISE, planSets + addedSets);
+      // 3 or 4 rows per exercise in Set Log, or more once sets are added
+      const numSlots = Math.max(ex.defaultRatios.length, totalSets);
       const firstGlobalSet = globalSetCounter + 1;
       const epSets: ComputedSetLog[] = [];
       let completedSets = 0;
@@ -460,16 +471,31 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
       for (let s = 1; s <= numSlots; s++) {
         globalSetCounter++;
-        const planActive = s <= planSets;
-        const planReps = planActive ? (reps[s - 1] ?? null) : null;
+        const isPlanned = s <= planSets;
+        const planActive = s <= totalSets;
+        const isAdded = planActive && !isPlanned;
+        // An added set starts from the last planned one: as lifted, or as planned until then
+        const lastPlanned = epSets[planSets - 1];
+        const planReps = isPlanned
+          ? (reps[s - 1] ?? null)
+          : isAdded
+            ? lastPlanned.isLogged
+              ? lastPlanned.actualReps
+              : lastPlanned.planReps
+            : null;
         const ratio =
           phase === 'Warm-up'
             ? (warmupRatios[s - 1] ?? 1)
             : (ratios[s - 1] ?? 1);
 
         let planLb: number | null = null;
-        if (
-          planActive &&
+        if (isAdded) {
+          planLb = holdToLimit(
+            lastPlanned.isLogged ? lastPlanned.actualLb : lastPlanned.planLb,
+            planLimitLb
+          );
+        } else if (
+          isPlanned &&
           !isBodyweight &&
           planTopLb !== null &&
           inc &&
@@ -540,6 +566,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           shortDate,
           setNumber: s,
           planActive,
+          isAdded,
           planLb,
           planReps,
           actualLb,
@@ -560,7 +587,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       }
 
       const lastGlobalSet = globalSetCounter;
-      const finalActiveSet = epSets[planSets - 1];
+      // Added sets never decide the next weight, so progression only reads the planned ones
+      const plannedSets = epSets.slice(0, planSets);
+      const completedPlannedSets = plannedSets.filter((s) => s.isLogged).length;
+      const finalActiveSet = plannedSets[planSets - 1];
       const finalLb =
         finalActiveSet && finalActiveSet.isLogged ? finalActiveSet.actualLb : null;
       const finalReps =
@@ -573,6 +603,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         effectiveTracksE1rm && finalActiveSet && finalActiveSet.isLogged
           ? finalActiveSet.e1rmLb
           : null;
+      const bestE1rmLb = maxOrNull([
+        finalE1rmLb,
+        ...epSets.filter((s) => s.isAdded).map((s) => s.e1rmLb),
+      ]);
 
       const missedTarget =
         finalReps !== null &&
@@ -586,9 +620,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         action = 'Warm-up';
       } else if (phase === 'Deload' || phase === 'Reassess') {
         action = 'Deload';
-      } else if (completedSets === 0) {
+      } else if (completedPlannedSets === 0) {
         action = '';
-      } else if (completedSets < planSets) {
+      } else if (completedPlannedSets < planSets) {
         action = 'Log all sets';
       } else if (missedTarget) {
         action = isBodyweight ? 'Reduce reps' : 'Reduce';
@@ -653,7 +687,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       } else if (baseLimitLb === null) {
         carriedByWeekEx.set(epKey, {
           normalLb: nextBaseLb,
-          limitedLb: completedSets === 0 ? incoming.limitedLb : null,
+          limitedLb: completedPlannedSets === 0 ? incoming.limitedLb : null,
         });
       } else {
         const raisesNormal =
@@ -680,7 +714,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         resolvedVar.equipment,
         resolvedVar.name,
         planTopLb,
-        epSets
+        plannedSets
       );
 
       const computedEp: ComputedExercisePlan = {
@@ -724,6 +758,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         loadMode,
         tracksE1rm: effectiveTracksE1rm,
         planSets,
+        totalSets,
         baseTopLb,
         carriedLoad: incoming,
         planTopLb,
@@ -733,6 +768,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         finalRpe,
         volumeLbReps: completedSets === 0 ? null : volumeSum,
         finalE1rmLb,
+        bestE1rmLb,
         action,
         nextBaseLb,
         targetFinalReps: ex.targetFinalReps,
@@ -869,16 +905,16 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     const actualMin =
       actualMins.length === 0 ? null : actualMins.reduce((a, b) => a + b, 0);
 
-    const plannedSets = wEps.reduce((acc, ep) => acc + ep.planSets, 0);
+    const plannedSets = wEps.reduce((acc, ep) => acc + ep.totalSets, 0);
     const loggedSets = wEps.reduce((acc, ep) => acc + ep.completedSets, 0);
     const volumeLbReps =
       loggedSets === 0
         ? null
         : wEps.reduce((acc, ep) => acc + (ep.volumeLbReps ?? 0), 0);
 
-    const benchE1rm = epByWeekEx.get(exercisePlanKey(week, 'bench-press'))?.finalE1rmLb ?? null;
-    const squatE1rm = epByWeekEx.get(exercisePlanKey(week, 'back-squat'))?.finalE1rmLb ?? null;
-    const deadliftE1rm = epByWeekEx.get(exercisePlanKey(week, 'deadlift'))?.finalE1rmLb ?? null;
+    const benchE1rm = epByWeekEx.get(exercisePlanKey(week, 'bench-press'))?.bestE1rmLb ?? null;
+    const squatE1rm = epByWeekEx.get(exercisePlanKey(week, 'back-squat'))?.bestE1rmLb ?? null;
+    const deadliftE1rm = epByWeekEx.get(exercisePlanKey(week, 'deadlift'))?.bestE1rmLb ?? null;
 
     const rhrVals = wGarmin.map((d) => d.rhr);
     const rhrMean = meanOfNonNull(rhrVals);
@@ -936,11 +972,6 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       (1 + assumptions.deadliftBaselineReps / 30),
     1
   );
-
-  const maxOrNull = (vals: Array<number | null>): number | null => {
-    const valid = vals.filter((v): v is number => v !== null && Number.isFinite(v));
-    return valid.length === 0 ? null : Math.max(...valid);
-  };
 
   const benchBest = maxOrNull(weeklyMetrics.map((w) => w.benchE1rm));
   const squatBest = maxOrNull(weeklyMetrics.map((w) => w.squatE1rm));
