@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Trophy,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
@@ -43,6 +44,7 @@ import type {
 } from '../engine/types';
 import type { RestTimerState } from '../hooks/useTimers';
 import { InlineRestTimer, type RestTimerControls } from '../components/InlineRestTimer';
+import { SessionRecapModal } from '../components/SessionRecapModal';
 import { SetRow } from '../components/SetRow';
 import { WeekDayPicker } from '../components/WeekDayPicker';
 import {
@@ -162,6 +164,7 @@ export function TodayView({
   const [editingOverrideKey, setEditingOverrideKey] = useState<string | null>(null);
   const [overrideLoadInput, setOverrideLoadInput] = useState('');
   const [overrideRepsInput, setOverrideRepsInput] = useState('');
+  const [recapOpen, setRecapOpen] = useState(false);
   const [pendingScrollSetKey, setPendingScrollSetKey] = useState<string | null>(null);
   // Counts removals, so the rows that move up a place start fresh
   const [removedSets, setRemovedSets] = useState(0);
@@ -323,6 +326,7 @@ export function TodayView({
   useEffect(() => {
     setCardioManualOpen(null);
     setCardioFocused(false);
+    setRecapOpen(false);
   }, [activeSession.key]);
 
   useEffect(() => {
@@ -404,9 +408,13 @@ export function TodayView({
         : 'from-lime-500/20 via-emerald-500/10 to-transparent border-lime-400/30 text-lime-200';
 
   const handleStatusToggle = (next: SessionStatus) => {
+    const markingDone = next === 'Done' && activeSession.status !== 'Done';
     onUpdateSession(sessionKey(week, day), {
       status: activeSession.status === next ? '' : next,
     });
+    if (markingDone) {
+      setRecapOpen(true);
+    }
   };
 
   const handleFillExercisePlanned = (ep: ComputedExercisePlan) => {
@@ -655,6 +663,17 @@ export function TodayView({
               <CheckCircle2 className="w-4 h-4" />
               {activeSession.status === 'Done' ? 'Completed' : 'Mark Done'}
             </button>
+
+            {activeSession.status === 'Done' && (
+              <button
+                type="button"
+                onClick={() => setRecapOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-violet-500/15 hover:bg-violet-500/25 text-violet-100 border border-violet-400/35 cursor-pointer min-h-[44px]"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                View Recap
+              </button>
+            )}
 
             <select
               aria-label="Session status"
@@ -1007,6 +1026,15 @@ export function TodayView({
                       <div className="min-w-0">
                         <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
                           <span>{ep.exerciseName}</span>
+                          {ep.records.map((r) => (
+                            <span
+                              key={r.kind}
+                              className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/35"
+                            >
+                              <Trophy className="w-2.5 h-2.5" />
+                              {r.kind === 'e1rm' ? 'e1RM PR' : `${r.kind} PR`}
+                            </span>
+                          ))}
                           {ep.isTargetOverridden && (
                             <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35">
                               Custom target
@@ -1243,6 +1271,19 @@ export function TodayView({
                     <h4 className="font-display font-bold text-white text-base leading-snug break-words">
                       {ep.exerciseName}
                     </h4>
+                    {ep.records.length > 0 && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {ep.records.map((r) => (
+                          <span
+                            key={r.kind}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-100 border border-violet-400/35 text-[10px] font-bold font-tabular"
+                          >
+                            <Trophy className="w-3 h-3" />
+                            {r.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {ep.increaseThresholdLabel && (
                       <div className="mt-1 text-[11px] text-slate-300 leading-snug">
                         <span className="text-slate-400">Progress:</span>{' '}
@@ -1546,6 +1587,25 @@ export function TodayView({
           );
         })}
       </div>
+
+      <SessionRecapModal
+        open={recapOpen}
+        session={activeSession}
+        onClose={() => setRecapOpen(false)}
+        onResumeIncomplete={
+          activeSession.recap.incompleteExercises.length > 0
+            ? () => {
+                const firstInc = activeSession.recap.incompleteExercises[0];
+                const ep = dayExercises.find((e) => e.exerciseId === firstInc.exerciseId);
+                if (!ep) return;
+                setManualExpanded((prev) => ({ ...prev, [ep.key]: true }));
+                if (ep.liveFeedback.nextSetKey) {
+                  setPendingScrollSetKey(ep.liveFeedback.nextSetKey);
+                }
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

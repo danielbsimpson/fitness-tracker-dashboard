@@ -288,6 +288,49 @@ export interface ComputedHrZones {
   recoveryHigh: number;
 }
 
+export type PersonalRecordKind = 'weight' | 'reps' | 'volume' | 'e1rm';
+
+export interface PersonalRecord {
+  kind: PersonalRecordKind;
+  exerciseId: string;
+  exerciseName: string;
+  setNumber: number | null;
+  label: string;
+  value: number;
+  previousValue: number;
+  unit: string;
+  loadLb: number | null;
+  reps: number | null;
+  isAddedSet: boolean;
+}
+
+export interface SessionRecapExerciseSummary {
+  exerciseId: string;
+  exerciseName: string;
+  completedSets: number;
+  plannedSets: number;
+  totalSets: number;
+  volumeLbReps: number | null;
+  deltaSummary: string | null;
+  isIncomplete: boolean;
+  nextTargetLabel: string | null;
+  nextTargetWeekLabel: string | null;
+  isTargetOverridden: boolean;
+  interveningPrescriptionLabel: string | null;
+  records: PersonalRecord[];
+}
+
+export interface ComputedSessionRecap {
+  completedSets: number;
+  plannedSets: number;
+  totalSets: number;
+  totalVolumeLbReps: number;
+  records: PersonalRecord[];
+  improvements: SessionRecapExerciseSummary[];
+  incompleteExercises: SessionRecapExerciseSummary[];
+  nextTargets: SessionRecapExerciseSummary[];
+}
+
 export interface ComputedSession {
   key: string;
   week: number;
@@ -314,6 +357,7 @@ export interface ComputedSession {
   hardMin: number | null;
   status: SessionStatus;
   notes: string;
+  recap: ComputedSessionRecap;
 }
 
 export interface ComparableSetSnapshot {
@@ -475,6 +519,7 @@ export interface ComputedExercisePlan {
   comparableTrackKey: string;
   previousComparable: PreviousComparableExercise | null;
   liveFeedback: ExerciseLiveFeedback;
+  records: PersonalRecord[];
   volumeLbReps: number | null;
   finalE1rmLb: number | null;
   /** The best estimated max from the final planned set and any added sets. */

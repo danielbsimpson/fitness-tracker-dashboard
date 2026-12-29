@@ -42,6 +42,7 @@ import type {
   ComputedGarminDay,
   ComputedHrZones,
   ComputedSession,
+  ComputedSessionRecap,
   ComputedSetLog,
   ComputedTreadmillTest,
   ComputedWeeklyMetric,
@@ -54,11 +55,13 @@ import type {
   IntervalStep,
   LoadMode,
   NextTargetSummary,
+  PersonalRecord,
   Phase,
   PreviousComparableExercise,
   ProgressionAction,
   ResumeSetTarget,
   RpeSource,
+  SessionRecapExerciseSummary,
   SetComparisonDelta,
   SetStatus,
   SetValidationErrors,
@@ -450,6 +453,16 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       hardMin: input?.hardMin ?? null,
       status: input?.status ?? '',
       notes: input?.notes ?? '',
+      recap: {
+        completedSets: 0,
+        plannedSets: 0,
+        totalSets: 0,
+        totalVolumeLbReps: 0,
+        records: [],
+        improvements: [],
+        incompleteExercises: [],
+        nextTargets: [],
+      },
     };
     sessionByWeekDay.set(key, row);
     return row;
@@ -462,6 +475,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const plannedTrackKeyByWeekEx = new Map<string, string>();
   const lastComparableByTrack = new Map<string, PreviousComparableExercise>();
   const carriedRepTargetByTrack = new Map<string, number>();
+  const weightBaselineByTrack = new Map<string, number>();
+  const volumeBaselineByTrack = new Map<string, number>();
+  const e1rmBaselineByTrack = new Map<string, number>();
+  const repsBaselineByTrackLoad = new Map<string, number>();
   const epByWeekEx = new Map<string, ComputedExercisePlan>();
   const maintenanceReachedByEx = new Set<string>();
   let globalSetCounter = 0;
@@ -1147,6 +1164,176 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         latestDeltaLabel,
       };
 
+      const records: PersonalRecord[] = [];
+      if (calendarDay !== null) {
+        const recordTrackKey = `${ex.id}|${variationIdentity}|${loadMode}`;
+        const eligibleSets = epSets.filter(
+          (s) =>
+            s.isLogged &&
+            !s.hasValidationError &&
+            s.actualReps !== null &&
+            s.actualReps > 0 &&
+            (isBodyweight || (s.actualLb !== null && s.actualLb > 0))
+        );
+
+        if (eligibleSets.length > 0) {
+          // 1. Heaviest successful load (weighted only)
+          if (!isBodyweight) {
+            let bestWtSet: ComputedSetLog | null = null;
+            for (const s of eligibleSets) {
+              if (s.actualLb === null) continue;
+              if (
+                !bestWtSet ||
+                s.actualLb > bestWtSet.actualLb! ||
+                (s.actualLb === bestWtSet.actualLb && (s.actualReps ?? 0) > (bestWtSet.actualReps ?? 0))
+              ) {
+                bestWtSet = s;
+              }
+            }
+            if (bestWtSet && bestWtSet.actualLb !== null) {
+              const prevWt = weightBaselineByTrack.get(recordTrackKey);
+              if (prevWt !== undefined && bestWtSet.actualLb > prevWt) {
+                records.push({
+                  kind: 'weight',
+                  exerciseId: ex.id,
+                  exerciseName: resolvedVar.name,
+                  setNumber: bestWtSet.setNumber,
+                  label: `PR Weight: ${fmtLoadCompact(bestWtSet.actualLb)} lb`,
+                  value: bestWtSet.actualLb,
+                  previousValue: prevWt,
+                  unit: 'lb',
+                  loadLb: bestWtSet.actualLb,
+                  reps: bestWtSet.actualReps,
+                  isAddedSet: bestWtSet.isAdded,
+                });
+              }
+              if (prevWt === undefined || bestWtSet.actualLb > prevWt) {
+                weightBaselineByTrack.set(recordTrackKey, bestWtSet.actualLb);
+              }
+            }
+          }
+
+          // 2. Most reps at equal load (or BW), deduplicated to heaviest load
+          const bestRepsByLoad = new Map<
+            string,
+            { loadLb: number | null; reps: number; setNumber: number; isAdded: boolean }
+          >();
+          for (const s of eligibleSets) {
+            const loadToken = isBodyweight ? 'BW' : String(s.actualLb);
+            const cur = bestRepsByLoad.get(loadToken);
+            if (!cur || (s.actualReps ?? 0) > cur.reps) {
+              bestRepsByLoad.set(loadToken, {
+                loadLb: isBodyweight ? null : s.actualLb,
+                reps: s.actualReps!,
+                setNumber: s.setNumber,
+                isAdded: s.isAdded,
+              });
+            }
+          }
+          let bestRepPr: {
+            loadLb: number | null;
+            reps: number;
+            prevReps: number;
+            setNumber: number;
+            isAdded: boolean;
+          } | null = null;
+          for (const [loadToken, cand] of bestRepsByLoad.entries()) {
+            const repKey = `${recordTrackKey}|${loadToken}`;
+            const prevReps = repsBaselineByTrackLoad.get(repKey);
+            if (prevReps !== undefined && cand.reps > prevReps) {
+              if (
+                !bestRepPr ||
+                (cand.loadLb ?? 0) > (bestRepPr.loadLb ?? 0) ||
+                ((cand.loadLb ?? 0) === (bestRepPr.loadLb ?? 0) && cand.reps > bestRepPr.reps)
+              ) {
+                bestRepPr = { ...cand, prevReps };
+              }
+            }
+            if (prevReps === undefined || cand.reps > prevReps) {
+              repsBaselineByTrackLoad.set(repKey, cand.reps);
+            }
+          }
+          if (bestRepPr) {
+            const loadDesc =
+              bestRepPr.loadLb !== null ? ` @ ${fmtLoadCompact(bestRepPr.loadLb)} lb` : ' (BW)';
+            records.push({
+              kind: 'reps',
+              exerciseId: ex.id,
+              exerciseName: resolvedVar.name,
+              setNumber: bestRepPr.setNumber,
+              label: `PR Reps: ${bestRepPr.reps}${loadDesc}`,
+              value: bestRepPr.reps,
+              previousValue: bestRepPr.prevReps,
+              unit: 'reps',
+              loadLb: bestRepPr.loadLb,
+              reps: bestRepPr.reps,
+              isAddedSet: bestRepPr.isAdded,
+            });
+          }
+
+          // 3. Exercise-session volume (weighted only, includes added sets)
+          if (!isBodyweight) {
+            const eligibleVolume = eligibleSets.reduce(
+              (acc, s) => acc + (s.volumeLbReps ?? 0),
+              0
+            );
+            if (eligibleVolume > 0) {
+              const prevVol = volumeBaselineByTrack.get(recordTrackKey);
+              if (prevVol !== undefined && eligibleVolume > prevVol) {
+                records.push({
+                  kind: 'volume',
+                  exerciseId: ex.id,
+                  exerciseName: resolvedVar.name,
+                  setNumber: null,
+                  label: `PR Volume: ${Math.round(eligibleVolume).toLocaleString()} lb`,
+                  value: eligibleVolume,
+                  previousValue: prevVol,
+                  unit: 'lb-reps',
+                  loadLb: null,
+                  reps: null,
+                  isAddedSet: eligibleSets.some((s) => s.isAdded),
+                });
+              }
+              if (prevVol === undefined || eligibleVolume > prevVol) {
+                volumeBaselineByTrack.set(recordTrackKey, eligibleVolume);
+              }
+            }
+          }
+
+          // 4. Eligible Big 3 e1RM (excludes swaps, no-rack, non-Big-3)
+          if (effectiveTracksE1rm) {
+            let bestE1rmSet: ComputedSetLog | null = null;
+            for (const s of eligibleSets) {
+              if (s.e1rmLb === null) continue;
+              if (!bestE1rmSet || s.e1rmLb > bestE1rmSet.e1rmLb!) {
+                bestE1rmSet = s;
+              }
+            }
+            if (bestE1rmSet && bestE1rmSet.e1rmLb !== null) {
+              const prevE1rm = e1rmBaselineByTrack.get(recordTrackKey);
+              if (prevE1rm !== undefined && bestE1rmSet.e1rmLb > prevE1rm + 1e-9) {
+                records.push({
+                  kind: 'e1rm',
+                  exerciseId: ex.id,
+                  exerciseName: resolvedVar.name,
+                  setNumber: bestE1rmSet.setNumber,
+                  label: `PR e1RM: ${excelRound(bestE1rmSet.e1rmLb, 1)} lb`,
+                  value: bestE1rmSet.e1rmLb,
+                  previousValue: prevE1rm,
+                  unit: 'lb',
+                  loadLb: bestE1rmSet.actualLb,
+                  reps: bestE1rmSet.actualReps,
+                  isAddedSet: bestE1rmSet.isAdded,
+                });
+              }
+              if (prevE1rm === undefined || bestE1rmSet.e1rmLb > prevE1rm) {
+                e1rmBaselineByTrack.set(recordTrackKey, bestE1rmSet.e1rmLb);
+              }
+            }
+          }
+        }
+      }
+
       const computedEp: ComputedExercisePlan = {
         key: epKey,
         week,
@@ -1203,6 +1390,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         comparableTrackKey,
         previousComparable,
         liveFeedback,
+        records,
         volumeLbReps: completedSets === 0 ? null : volumeSum,
         finalE1rmLb,
         bestE1rmLb,
@@ -1341,6 +1529,77 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       interveningPrescriptionLabel,
     };
     ep.nextRegularTarget = nextSummary;
+  }
+
+  // Build session recaps after Pass 2 so nextRegularTarget and overrides are finalized
+  for (const session of sessions) {
+    const sEps = exercisePlans.filter(
+      (ep) => ep.week === session.week && ep.day === session.day
+    );
+    const completedSets = sEps.reduce((acc, ep) => acc + ep.completedSets, 0);
+    const plannedSets = sEps.reduce((acc, ep) => acc + ep.planSets, 0);
+    const totalSets = sEps.reduce((acc, ep) => acc + ep.totalSets, 0);
+    const totalVolumeLbReps = sEps.reduce((acc, ep) => acc + (ep.volumeLbReps ?? 0), 0);
+
+    const seenRecordKeys = new Set<string>();
+    const dedupedRecords: PersonalRecord[] = [];
+    for (const ep of sEps) {
+      for (const r of ep.records) {
+        const key = `${r.exerciseId}:${r.kind}`;
+        if (!seenRecordKeys.has(key)) {
+          seenRecordKeys.add(key);
+          dedupedRecords.push(r);
+        }
+      }
+    }
+
+    const toSummary = (ep: ComputedExercisePlan): SessionRecapExerciseSummary => {
+      const next = ep.nextRegularTarget;
+      const delta = ep.liveFeedback.latestDeltaLabel;
+      return {
+        exerciseId: ep.exerciseId,
+        exerciseName: ep.exerciseName,
+        completedSets: ep.completedSets,
+        plannedSets: ep.planSets,
+        totalSets: ep.totalSets,
+        volumeLbReps: ep.volumeLbReps,
+        deltaSummary: delta && delta !== 'Matched last' ? delta : null,
+        isIncomplete: ep.completedSets < ep.totalSets,
+        nextTargetLabel: next?.label ?? null,
+        nextTargetWeekLabel: next?.weekLabel ?? null,
+        isTargetOverridden: Boolean(next?.isOverridden),
+        interveningPrescriptionLabel: next?.interveningPrescriptionLabel ?? null,
+        records: ep.records,
+      };
+    };
+
+    const summaries = sEps.map(toSummary);
+    const improvements = summaries.filter((s) => {
+      if (s.records.length > 0) return true;
+      const ep = sEps.find((e) => e.exerciseId === s.exerciseId);
+      if (!ep) return false;
+      return ep.sets.some(
+        (sl) =>
+          sl.comparisonDelta !== null &&
+          ((sl.comparisonDelta.loadDeltaLb ?? 0) > 0 ||
+            sl.comparisonDelta.repsDelta > 0 ||
+            (sl.comparisonDelta.rpeDelta ?? 0) < 0)
+      );
+    });
+    const incompleteExercises = summaries.filter((s) => s.isIncomplete);
+    const nextTargets = summaries.filter((s) => s.nextTargetLabel !== null);
+
+    const recap: ComputedSessionRecap = {
+      completedSets,
+      plannedSets,
+      totalSets,
+      totalVolumeLbReps,
+      records: dedupedRecords,
+      improvements,
+      incompleteExercises,
+      nextTargets,
+    };
+    session.recap = recap;
   }
 
   // 3. Garmin Daily (one row per calendar day: offsets -7..83, plus 14 days per vacation)
