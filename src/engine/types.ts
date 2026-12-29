@@ -52,7 +52,13 @@ export interface CarriedLoad {
 export interface ScheduledVariationChange extends ExerciseSwapSelection {
   fromWeek: number; // 0..12
 }
-export type SetStatus = '' | 'Logged' | 'Incomplete' | 'Optional / off';
+export type RpeSource = 'confirmed' | 'estimated' | 'legacy';
+export interface SetValidationErrors {
+  actualLb: string | null;
+  actualReps: string | null;
+  rpe: string | null;
+}
+export type SetStatus = '' | 'Logged' | 'Incomplete' | 'Invalid' | 'Optional / off';
 export type SessionStatus = '' | 'In progress' | 'Done' | 'Skipped';
 export type HrZoneType = 'interval' | 'conversational' | 'recovery';
 
@@ -214,6 +220,7 @@ export interface SetLogInput {
   actualLb: number | null;
   actualReps: number | null;
   rpe: number | null;
+  rpeSource?: Exclude<RpeSource, 'legacy'>;
   notes: string;
 }
 
@@ -323,6 +330,10 @@ export interface ComputedSetLog {
   actualLb: number | null;
   actualReps: number | null;
   rpe: number | null;
+  rpeSource: RpeSource | null;
+  isRpeEstimated: boolean;
+  validationErrors: SetValidationErrors;
+  hasValidationError: boolean;
   isLogged: boolean;
   volumeLbReps: number | null;
   e1rmLb: number | null;
@@ -380,6 +391,8 @@ export interface ComputedExercisePlan {
   finalLb: number | null;
   finalReps: number | null;
   finalRpe: number | null;
+  finalRpeSource: RpeSource | null;
+  needsRpeConfirmation: boolean;
   volumeLbReps: number | null;
   finalE1rmLb: number | null;
   /** The best estimated max from the final planned set and any added sets. */

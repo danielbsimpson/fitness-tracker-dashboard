@@ -209,17 +209,25 @@ export function TodayView({
 
   const handleFillExercisePlanned = (ep: ComputedExercisePlan) => {
     let anyLoggedNow = false;
+    let skippedInvalid = false;
     for (const sl of ep.sets) {
       if (!sl.planActive) continue;
       if (sl.isLogged) continue;
+      if (sl.hasValidationError) {
+        skippedInvalid = true;
+        continue;
+      }
       anyLoggedNow = true;
+      const defaultRpe = ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7;
+      const hasRpe = sl.rpe !== null;
       onUpdateSet(sl.key, {
         actualLb: ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb),
         actualReps: sl.actualReps ?? sl.planReps,
-        rpe: sl.rpe ?? (ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7),
+        rpe: hasRpe ? sl.rpe : defaultRpe,
+        rpeSource: hasRpe ? (sl.isRpeEstimated ? 'estimated' : 'confirmed') : 'estimated',
       });
     }
-    if (anyLoggedNow) {
+    if (anyLoggedNow && !skippedInvalid) {
       scheduleAutoCollapse(ep.key);
     }
   };
@@ -239,18 +247,31 @@ export function TodayView({
     sl: ComputedExercisePlan['sets'][number],
     rpe: number | null = sl.rpe
   ) => {
-    if (sl.isLogged) return;
+    if (sl.isLogged || sl.hasValidationError) return;
+    const chipSelected = rpe !== null && rpe !== sl.rpe;
     const nextLb =
       ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb);
     const nextReps = sl.actualReps ?? sl.planReps;
-    const nextRpe = rpe ?? (ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7);
+    const defaultRpe = ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7;
+    const nextRpe = rpe ?? defaultRpe;
+    const nextRpeSource = chipSelected
+      ? 'confirmed'
+      : sl.rpe !== null
+        ? sl.isRpeEstimated
+          ? 'estimated'
+          : 'confirmed'
+        : 'estimated';
     onUpdateSet(sl.key, {
       actualLb: nextLb,
       actualReps: nextReps,
       rpe: nextRpe,
+      rpeSource: nextRpeSource,
     });
     const willBeLogged =
-      (ep.loadMode === 'Bodyweight' || nextLb !== null) && nextReps !== null;
+      (ep.loadMode === 'Bodyweight' || (nextLb !== null && nextLb > 0)) &&
+      nextReps !== null &&
+      Number.isInteger(nextReps) &&
+      nextReps >= 0;
     if (!willBeLogged) return;
     if (ep.completedSets + 1 >= ep.totalSets) {
       // The tapped button unmounts with its row, so no blur will release the card
@@ -258,6 +279,11 @@ export function TodayView({
       scheduleAutoCollapse(ep.key);
     }
     startRestAfterSet(ep, nextRpe);
+  };
+
+  const handleConfirmSetRpe = (sl: ComputedExercisePlan['sets'][number]) => {
+    if (sl.rpe === null) return;
+    onUpdateSet(sl.key, { rpeSource: 'confirmed' });
   };
 
   const handleTypedSetLogged = (
@@ -794,6 +820,20 @@ export function TodayView({
                     </button>
                   )}
                 </div>
+                {ep.needsRpeConfirmation && ep.sets[ep.planSets - 1] && (
+                  <div className="mx-3 mb-3 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
+                    <span>
+                      Final RPE {ep.finalRpe} is estimated — holding target until confirmed.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmSetRpe(ep.sets[ep.planSets - 1])}
+                      className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-bold border border-amber-400/40 cursor-pointer"
+                    >
+                      Confirm RPE {ep.finalRpe}
+                    </button>
+                  </div>
+                )}
                 {rest.ownerKey === ep.key && (
                   <div className="px-3 pb-3">{renderRestTimer(ep)}</div>
                 )}
@@ -971,6 +1011,21 @@ export function TodayView({
                   </div>
                 )}
 
+                {ep.needsRpeConfirmation && ep.sets[ep.planSets - 1] && (
+                  <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
+                    <span>
+                      Final RPE {ep.finalRpe} is estimated — holding target until confirmed.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmSetRpe(ep.sets[ep.planSets - 1])}
+                      className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-bold border border-amber-400/40 cursor-pointer"
+                    >
+                      Confirm RPE {ep.finalRpe}
+                    </button>
+                  </div>
+                )}
+
                 {ep.noRackNote && (
                   <div className="mt-1 px-3 py-2 rounded-xl bg-cyan-500/8 border border-cyan-400/25 flex items-start gap-1.5 text-[11px] text-cyan-100">
                     <ShieldAlert className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-px" />
@@ -1015,6 +1070,7 @@ export function TodayView({
                     onUpdate={(patch) => onUpdateSet(sl.key, patch)}
                     onLogSet={(rpe) => handleQuickLogSet(ep, sl, rpe)}
                     onTypedSetLogged={(collapseCard) => handleTypedSetLogged(ep, sl.rpe, collapseCard)}
+                    onConfirmRpe={() => handleConfirmSetRpe(sl)}
                     onRemove={
                       sl.isAdded ? () => handleRemoveAddedSet(ep, sl.setNumber) : undefined
                     }

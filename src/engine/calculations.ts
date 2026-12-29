@@ -45,7 +45,9 @@ import type {
   IntervalStep,
   Phase,
   ProgressionAction,
+  RpeSource,
   SetStatus,
+  SetValidationErrors,
   TrainingState,
 } from './types';
 
@@ -513,27 +515,63 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         const rpe = rawSet?.rpe ?? null;
         const notes = rawSet?.notes ?? '';
 
-        const hasBothRepsRpe =
+        const validationErrors: SetValidationErrors = {
+          actualLb: null,
+          actualReps: null,
+          rpe: null,
+        };
+        if (planActive) {
+          if (!isBodyweight && actualLb !== null) {
+            if (!Number.isFinite(actualLb) || actualLb <= 0) {
+              validationErrors.actualLb = 'Enter a weight above 0 lb';
+            }
+          }
+          if (actualReps !== null) {
+            if (!Number.isFinite(actualReps) || actualReps < 0) {
+              validationErrors.actualReps = 'Reps must be 0 or more';
+            } else if (!Number.isInteger(actualReps)) {
+              validationErrors.actualReps = 'Enter whole reps';
+            }
+          }
+          if (rpe !== null) {
+            if (!Number.isFinite(rpe) || rpe < 1 || rpe > 10) {
+              validationErrors.rpe = 'RPE must be 1–10';
+            }
+          }
+        }
+        const hasValidationError = Boolean(
+          validationErrors.actualLb || validationErrors.actualReps || validationErrors.rpe
+        );
+
+        const isValidLb =
+          isBodyweight || (actualLb !== null && Number.isFinite(actualLb) && actualLb > 0);
+        const isValidReps =
           actualReps !== null &&
           Number.isFinite(actualReps) &&
-          rpe !== null &&
-          Number.isFinite(rpe);
-        const hasLoadIfNeeded =
-          isBodyweight || (actualLb !== null && Number.isFinite(actualLb));
-        const isLogged = planActive && hasBothRepsRpe && hasLoadIfNeeded;
+          Number.isInteger(actualReps) &&
+          actualReps >= 0;
+        const isValidRpe = rpe !== null && Number.isFinite(rpe) && rpe >= 1 && rpe <= 10;
+        const rpeSource: RpeSource | null = !isValidRpe
+          ? null
+          : rawSet?.rpeSource === 'confirmed' || rawSet?.rpeSource === 'estimated'
+            ? rawSet.rpeSource
+            : 'legacy';
+        const isRpeEstimated = rpeSource === 'estimated';
+
+        const isLogged = planActive && !hasValidationError && isValidLb && isValidReps && isValidRpe;
 
         const hasAnyInput =
-          (actualLb !== null && Number.isFinite(actualLb)) ||
-          (actualReps !== null && Number.isFinite(actualReps)) ||
-          (rpe !== null && Number.isFinite(rpe));
+          actualLb !== null || actualReps !== null || rpe !== null;
 
         const status: SetStatus = !planActive
           ? 'Optional / off'
-          : isLogged
-            ? 'Logged'
-            : hasAnyInput
-              ? 'Incomplete'
-              : '';
+          : hasValidationError
+            ? 'Invalid'
+            : isLogged
+              ? 'Logged'
+              : hasAnyInput
+                ? 'Incomplete'
+                : '';
 
         const volumeLbReps =
           isLogged && !isBodyweight && actualLb !== null && actualReps !== null
@@ -547,7 +585,11 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         }
 
         const e1rmLb =
-          effectiveTracksE1rm && isLogged && actualLb !== null && actualReps !== null
+          effectiveTracksE1rm &&
+          isLogged &&
+          actualLb !== null &&
+          actualReps !== null &&
+          actualReps > 0
             ? actualLb * (1 + actualReps / 30)
             : null;
 
@@ -570,6 +612,10 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           actualLb,
           actualReps,
           rpe,
+          rpeSource,
+          isRpeEstimated,
+          validationErrors,
+          hasValidationError,
           isLogged,
           volumeLbReps,
           e1rmLb,
@@ -597,6 +643,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           : null;
       const finalRpe =
         finalActiveSet && finalActiveSet.isLogged ? finalActiveSet.rpe : null;
+      const finalRpeSource =
+        finalActiveSet && finalActiveSet.isLogged ? finalActiveSet.rpeSource : null;
       const finalE1rmLb =
         effectiveTracksE1rm && finalActiveSet && finalActiveSet.isLogged
           ? finalActiveSet.e1rmLb
@@ -609,8 +657,17 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const missedTarget =
         finalReps !== null &&
         finalRpe !== null &&
-        (finalReps < ex.targetFinalReps || finalRpe >= 10);
+        (finalReps < ex.targetFinalReps || (finalRpe >= 10 && finalRpeSource !== 'estimated'));
 
+      const meetsMaintenance =
+        effectiveTracksE1rm &&
+        goalWeightLb !== null &&
+        finalLb !== null &&
+        finalReps !== null &&
+        finalLb >= goalWeightLb &&
+        finalReps >= assumptions.strengthMaintenanceMinReps;
+
+      let needsRpeConfirmation = false;
       let action: ProgressionAction = '';
       if (isSessionSwap) {
         action = 'Session swap';
@@ -624,14 +681,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         action = 'Log all sets';
       } else if (missedTarget) {
         action = isBodyweight ? 'Reduce reps' : 'Reduce';
-      } else if (
-        effectiveTracksE1rm &&
-        goalWeightLb !== null &&
-        finalLb !== null &&
-        finalReps !== null &&
-        finalLb >= goalWeightLb &&
-        finalReps >= assumptions.strengthMaintenanceMinReps
-      ) {
+      } else if (meetsMaintenance) {
         action = 'Maintain';
         maintenanceReachedByEx.add(ex.id);
       } else if (
@@ -640,10 +690,22 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         finalReps >= ex.targetFinalReps + 1 &&
         finalRpe <= assumptions.progressionRpeCeiling
       ) {
-        const reachedLimit = planLimitLb !== null && finalLb !== null && finalLb >= planLimitLb;
-        action = isBodyweight || reachedLimit ? 'Build reps' : 'Increase';
+        if (finalRpeSource === 'estimated') {
+          action = 'Repeat';
+          needsRpeConfirmation = true;
+        } else {
+          const reachedLimit = planLimitLb !== null && finalLb !== null && finalLb >= planLimitLb;
+          action = isBodyweight || reachedLimit ? 'Build reps' : 'Increase';
+        }
       } else {
         action = 'Repeat';
+        if (
+          finalRpeSource === 'estimated' &&
+          finalReps !== null &&
+          finalReps >= ex.targetFinalReps + 1
+        ) {
+          needsRpeConfirmation = true;
+        }
       }
 
       let nextBaseLb: number | null = null;
@@ -765,6 +827,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         finalLb,
         finalReps,
         finalRpe,
+        finalRpeSource,
+        needsRpeConfirmation,
         volumeLbReps: completedSets === 0 ? null : volumeSum,
         finalE1rmLb,
         bestE1rmLb,
@@ -1010,7 +1074,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         !sl.tracksE1rm ||
         !sl.isLogged ||
         sl.actualLb === null ||
-        sl.actualReps === null
+        sl.actualReps === null ||
+        sl.actualReps <= 0
       ) {
         continue;
       }

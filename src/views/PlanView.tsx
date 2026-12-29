@@ -194,6 +194,7 @@ export function PlanView({
             <option value="all">All set statuses</option>
             <option value="Logged">Logged</option>
             <option value="Incomplete">Incomplete</option>
+            <option value="Invalid">Invalid</option>
             <option value="Open">Blank active</option>
             <option value="Optional / off">Optional / off</option>
           </select>
@@ -507,14 +508,24 @@ export function PlanView({
                           type="number"
                           inputMode="decimal"
                           disabled={!sl.planActive}
+                          aria-invalid={Boolean(sl.validationErrors.actualLb)}
                           value={sl.actualLb ?? ''}
                           onChange={(e) =>
                             onUpdateSet(sl.key, {
                               actualLb: parseNullableNumber(e.target.value),
                             })
                           }
-                          className="w-16 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                          className={`w-16 h-8 px-2 rounded-lg font-tabular text-xs text-white ${
+                            sl.validationErrors.actualLb
+                              ? 'bg-rose-500/10 border border-rose-400/70'
+                              : 'bg-[#090D16] border border-white/8'
+                          }`}
                         />
+                      )}
+                      {sl.validationErrors.actualLb && (
+                        <p className="mt-1 w-32 whitespace-normal text-[11px] leading-snug text-rose-300">
+                          {sl.validationErrors.actualLb}
+                        </p>
                       )}
                       {sl.noRackWarning && (
                         <p className="mt-1 w-36 whitespace-normal text-[11px] leading-snug text-amber-200">
@@ -527,29 +538,60 @@ export function PlanView({
                         type="number"
                         inputMode="numeric"
                         disabled={!sl.planActive}
+                        aria-invalid={Boolean(sl.validationErrors.actualReps)}
                         value={sl.actualReps ?? ''}
                         onChange={(e) =>
                           onUpdateSet(sl.key, {
                             actualReps: parseNullableNumber(e.target.value),
                           })
                         }
-                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                        className={`w-14 h-8 px-2 rounded-lg font-tabular text-xs text-white ${
+                          sl.validationErrors.actualReps
+                            ? 'bg-rose-500/10 border border-rose-400/70'
+                            : 'bg-[#090D16] border border-white/8'
+                        }`}
                       />
+                      {sl.validationErrors.actualReps && (
+                        <p className="mt-1 w-32 whitespace-normal text-[11px] leading-snug text-rose-300">
+                          {sl.validationErrors.actualReps}
+                        </p>
+                      )}
                     </td>
                     <td className="px-3 py-2">
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.5"
-                        disabled={!sl.planActive}
-                        value={sl.rpe ?? ''}
-                        onChange={(e) =>
-                          onUpdateSet(sl.key, {
-                            rpe: parseNullableNumber(e.target.value),
-                          })
-                        }
-                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
-                      />
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.5"
+                          min="1"
+                          max="10"
+                          disabled={!sl.planActive}
+                          aria-invalid={Boolean(sl.validationErrors.rpe)}
+                          value={sl.rpe ?? ''}
+                          onChange={(e) => {
+                            const val = parseNullableNumber(e.target.value);
+                            onUpdateSet(sl.key, {
+                              rpe: val,
+                              rpeSource: val === null ? undefined : 'confirmed',
+                            });
+                          }}
+                          className={`w-14 h-8 px-2 rounded-lg font-tabular text-xs text-white ${
+                            sl.validationErrors.rpe
+                              ? 'bg-rose-500/10 border border-rose-400/70'
+                              : sl.isRpeEstimated
+                                ? 'bg-amber-500/10 border border-amber-400/50 border-dashed'
+                                : 'bg-[#090D16] border border-white/8'
+                          }`}
+                        />
+                        {sl.isRpeEstimated && (
+                          <span className="text-[10px] font-semibold text-amber-300">est.</span>
+                        )}
+                      </div>
+                      {sl.validationErrors.rpe && (
+                        <p className="mt-1 w-32 whitespace-normal text-[11px] leading-snug text-rose-300">
+                          {sl.validationErrors.rpe}
+                        </p>
+                      )}
                     </td>
                     <td className="px-3 py-2 font-tabular text-slate-300">
                       {sl.volumeLbReps !== null ? Math.round(sl.volumeLbReps).toLocaleString() : '—'}
@@ -562,9 +604,11 @@ export function PlanView({
                         className={`text-[11px] font-semibold ${
                           sl.status === 'Logged'
                             ? 'text-lime-300'
-                            : sl.status === 'Incomplete'
-                              ? 'text-amber-300'
-                              : 'text-slate-500'
+                            : sl.status === 'Invalid'
+                              ? 'text-rose-300'
+                              : sl.status === 'Incomplete'
+                                ? 'text-amber-300'
+                                : 'text-slate-500'
                         }`}
                       >
                         {sl.status || '—'}

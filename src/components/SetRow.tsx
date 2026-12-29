@@ -13,6 +13,8 @@ const SETTLE_MS = 220;
 
 const inputCls =
   'h-11 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-400/60';
+const invalidInputCls =
+  'h-11 px-2.5 rounded-xl bg-rose-500/10 border border-rose-400/70 font-tabular text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-300';
 
 function fmtLb(lb: number | null): string {
   return lb === null ? '—' : fmtNum(lb, lb % 1 === 0 ? 0 : 1);
@@ -26,6 +28,8 @@ interface SetRowProps {
   onLogSet: (rpe?: number) => void;
   /** The user finished typing a new set in and left or confirmed the row. */
   onTypedSetLogged: (collapseCard?: boolean) => void;
+  /** Confirms an estimated RPE value without reopening edit inputs. */
+  onConfirmRpe: () => void;
   /** Takes the set away. Only sets the user added can be removed. */
   onRemove?: () => void;
 }
@@ -36,6 +40,7 @@ export function SetRow({
   onUpdate,
   onLogSet,
   onTypedSetLogged,
+  onConfirmRpe,
   onRemove,
 }: SetRowProps) {
   // A logged row folds unless the user is working in it
@@ -87,22 +92,40 @@ export function SetRow({
 
   if (isFolded) {
     return (
-      <button
-        type="button"
-        onClick={() => setIsEditing(true)}
-        aria-label={`Edit ${label}`}
-        className="w-full min-h-[44px] px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-3 text-left bg-lime-500/[0.05] hover:bg-lime-500/[0.09] cursor-pointer"
-      >
-        <span className="w-11 shrink-0 text-center text-[10px] font-semibold uppercase text-slate-400">
-          Set {set.setNumber}
-        </span>
-        <span className="flex-1 min-w-0 truncate font-tabular text-xs text-slate-200">
-          {isBw ? 'BW' : `${fmtLb(set.actualLb)} lb`} × {set.actualReps}
-          <span className="text-slate-400"> @ RPE {set.rpe}</span>
-        </span>
-        <Pencil className="w-3 h-3 shrink-0 text-slate-500" />
+      <div className="w-full min-h-[44px] px-3 sm:px-4 py-2 flex items-center gap-2 bg-lime-500/[0.05] hover:bg-lime-500/[0.09]">
+        <button
+          type="button"
+          onClick={() => setIsEditing(true)}
+          aria-label={`Edit ${label}`}
+          className="flex-1 min-w-0 flex items-center gap-2 sm:gap-3 text-left cursor-pointer"
+        >
+          <span className="w-11 shrink-0 text-center text-[10px] font-semibold uppercase text-slate-400">
+            Set {set.setNumber}
+          </span>
+          <span className="flex-1 min-w-0 truncate font-tabular text-xs text-slate-200">
+            {isBw ? 'BW' : `${fmtLb(set.actualLb)} lb`} × {set.actualReps}
+            {set.actualReps === 0 && (
+              <span className="ml-1 text-rose-300 font-semibold">(missed)</span>
+            )}
+            <span className={set.isRpeEstimated ? 'text-amber-300' : 'text-slate-400'}>
+              {' '}
+              @ {set.isRpeEstimated ? `Est. RPE ${set.rpe}` : `RPE ${set.rpe}`}
+            </span>
+          </span>
+          <Pencil className="w-3 h-3 shrink-0 text-slate-500" />
+        </button>
+        {set.isRpeEstimated && (
+          <button
+            type="button"
+            onClick={onConfirmRpe}
+            aria-label={`Confirm RPE ${set.rpe} for ${label}`}
+            className="shrink-0 h-8 px-2.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 border border-amber-400/40 text-[11px] font-bold cursor-pointer"
+          >
+            Confirm
+          </button>
+        )}
         <CheckCircle2 className="w-5 h-5 shrink-0 text-lime-400" />
-      </button>
+      </div>
     );
   }
 
@@ -115,6 +138,7 @@ export function SetRow({
 
   const handleComplete = (rpe?: number) => {
     cancelSettle();
+    if (set.hasValidationError) return;
     if (set.isLogged) {
       // Values are already saved via onUpdate; confirm and fold without clearing RPE
       announceTypedSet(true);
@@ -130,11 +154,28 @@ export function SetRow({
   };
 
   const handleRpeChip = (rpe: number) => {
-    const completesSet =
-      !set.isLogged && (isBw || set.actualLb !== null) && set.actualReps !== null;
-    if (completesSet) handleComplete(rpe);
-    else onUpdate({ rpe });
+    const canAutoComplete =
+      !set.isLogged &&
+      !set.validationErrors.actualLb &&
+      !set.validationErrors.actualReps &&
+      (isBw || set.actualLb !== null) &&
+      set.actualReps !== null;
+    if (canAutoComplete) {
+      cancelSettle();
+      isNewSet.current = false;
+      onLogSet(rpe);
+      setIsEditing(false);
+      setConfirmingRemove(false);
+    } else {
+      onUpdate({ rpe, rpeSource: 'confirmed' });
+    }
   };
+
+  const errorMessages = [
+    set.validationErrors.actualLb,
+    set.validationErrors.actualReps,
+    set.validationErrors.rpe,
+  ].filter((msg): msg is string => Boolean(msg));
 
   return (
     <div
@@ -167,20 +208,22 @@ export function SetRow({
               type="number"
               inputMode="decimal"
               aria-label={`${label} weight`}
+              aria-invalid={Boolean(set.validationErrors.actualLb)}
               placeholder={set.planLb !== null ? fmtLb(set.planLb) : 'lb'}
               value={set.actualLb ?? ''}
               onChange={(e) => typeInto({ actualLb: parseNullableNumber(e.target.value) })}
-              className={inputCls}
+              className={set.validationErrors.actualLb ? invalidInputCls : inputCls}
             />
           )}
           <input
             type="number"
             inputMode="numeric"
             aria-label={`${label} reps`}
+            aria-invalid={Boolean(set.validationErrors.actualReps)}
             placeholder={set.planReps !== null ? `${set.planReps} reps` : 'reps'}
             value={set.actualReps ?? ''}
             onChange={(e) => typeInto({ actualReps: parseNullableNumber(e.target.value) })}
-            className={inputCls}
+            className={set.validationErrors.actualReps ? invalidInputCls : inputCls}
           />
           <input
             type="number"
@@ -189,27 +232,48 @@ export function SetRow({
             min="1"
             max="10"
             aria-label={`${label} RPE`}
+            aria-invalid={Boolean(set.validationErrors.rpe)}
             placeholder="RPE"
             value={set.rpe ?? ''}
-            onChange={(e) => typeInto({ rpe: parseNullableNumber(e.target.value) })}
-            className={inputCls}
+            onChange={(e) => {
+              const val = parseNullableNumber(e.target.value);
+              typeInto({ rpe: val, rpeSource: val === null ? undefined : 'confirmed' });
+            }}
+            className={set.validationErrors.rpe ? invalidInputCls : inputCls}
           />
         </div>
 
         <button
           type="button"
           onClick={() => handleComplete()}
+          disabled={set.hasValidationError}
           aria-label={set.isLogged ? `Complete ${label}` : `Log ${label}`}
-          title={set.isLogged ? 'Done — collapse set' : 'Log set'}
-          className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all cursor-pointer ${
-            set.isLogged
-              ? 'bg-lime-400 text-slate-950 border-lime-300 shadow-[0_0_16px_rgba(163,230,53,0.3)]'
-              : 'bg-white/5 hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-200 border-white/10'
+          title={
+            set.hasValidationError
+              ? 'Fix invalid entry before logging'
+              : set.isLogged
+                ? 'Done — collapse set'
+                : 'Log set'
+          }
+          className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all ${
+            set.hasValidationError
+              ? 'bg-rose-500/15 text-rose-300 border-rose-400/45 cursor-not-allowed'
+              : set.isLogged
+                ? 'bg-lime-400 text-slate-950 border-lime-300 shadow-[0_0_16px_rgba(163,230,53,0.3)] cursor-pointer'
+                : 'bg-white/5 hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-200 border-white/10 cursor-pointer'
           }`}
         >
           <Check className="w-5 h-5" />
         </button>
       </div>
+
+      {errorMessages.length > 0 && (
+        <div role="alert" className="pl-13 space-y-0.5 text-[11px] font-medium text-rose-300">
+          {errorMessages.map((msg) => (
+            <p key={msg}>{msg}</p>
+          ))}
+        </div>
+      )}
 
       {confirmingRemove && onRemove ? (
         <div className="flex items-center justify-between pl-13 gap-2">
@@ -236,8 +300,8 @@ export function SetRow({
           </div>
         </div>
       ) : (
-        <div className="flex items-center justify-between pl-13 gap-1">
-          <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-between pl-13 gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <span className="text-[10px] text-slate-500 mr-1">RPE:</span>
             {RPE_CHIPS.map((r) => (
               <button
@@ -246,15 +310,27 @@ export function SetRow({
                 onClick={() => handleRpeChip(r)}
                 className={`px-2 py-0.5 rounded-md font-tabular text-[11px] font-semibold cursor-pointer border transition-colors ${
                   set.rpe === r
-                    ? r === 10
-                      ? 'bg-rose-500/25 text-rose-200 border-rose-400/40'
-                      : 'bg-cyan-400/20 text-cyan-200 border-cyan-400/40'
+                    ? set.isRpeEstimated
+                      ? 'bg-amber-400/20 text-amber-200 border-amber-400/45 border-dashed'
+                      : r === 10
+                        ? 'bg-rose-500/25 text-rose-200 border-rose-400/40'
+                        : 'bg-cyan-400/20 text-cyan-200 border-cyan-400/40'
                     : 'bg-white/[0.03] text-slate-400 border-white/5 hover:bg-white/10'
                 }`}
               >
                 {r}
               </button>
             ))}
+            {set.isRpeEstimated && (
+              <button
+                type="button"
+                onClick={onConfirmRpe}
+                aria-label={`Confirm RPE ${set.rpe} for ${label}`}
+                className="px-2 py-0.5 rounded-md bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 border border-amber-400/45 text-[10px] font-bold cursor-pointer"
+              >
+                Est. · Confirm {set.rpe}
+              </button>
+            )}
             {onRemove && (
               <button
                 type="button"

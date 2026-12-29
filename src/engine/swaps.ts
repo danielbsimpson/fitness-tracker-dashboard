@@ -173,7 +173,7 @@ export function findLastLoggedTopLoadForVariation(
     let maxLb: number | null = null;
     for (const s of ep.sets) {
       // A bonus set can be far heavier or lighter than the working weight
-      if (!s.planActive || s.isAdded) continue;
+      if (!s.planActive || s.isAdded || s.hasValidationError) continue;
       if (s.actualLb !== null && Number.isFinite(s.actualLb) && s.actualLb > 0) {
         if (maxLb === null || s.actualLb > maxLb) {
           maxLb = s.actualLb;

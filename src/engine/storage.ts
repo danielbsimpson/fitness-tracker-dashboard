@@ -14,6 +14,7 @@ import type {
   ScheduledVariationChange,
   SessionExerciseSwap,
   SessionLogInput,
+  SetLogInput,
   TrainingState,
 } from './types';
 
@@ -150,6 +151,38 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
   return out;
 }
 
+function normalizeSetLogs(raw: unknown): TrainingState['setLogs'] {
+  if (!raw || typeof raw !== 'object') return {};
+  const src = raw as Record<string, unknown>;
+  const out: TrainingState['setLogs'] = {};
+  for (const [key, val] of Object.entries(src)) {
+    if (!val || typeof val !== 'object') continue;
+    const item = val as Record<string, unknown>;
+    const rpe =
+      typeof item.rpe === 'number' && Number.isFinite(item.rpe) ? item.rpe : null;
+    const normalized: SetLogInput = {
+      actualLb:
+        typeof item.actualLb === 'number' && Number.isFinite(item.actualLb)
+          ? item.actualLb
+          : null,
+      actualReps:
+        typeof item.actualReps === 'number' && Number.isFinite(item.actualReps)
+          ? item.actualReps
+          : null,
+      rpe,
+      notes: typeof item.notes === 'string' ? item.notes : '',
+    };
+    if (
+      rpe !== null &&
+      (item.rpeSource === 'confirmed' || item.rpeSource === 'estimated')
+    ) {
+      normalized.rpeSource = item.rpeSource;
+    }
+    out[key] = normalized;
+  }
+  return out;
+}
+
 export function validateAndNormalizeState(raw: unknown): TrainingState | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
@@ -223,7 +256,7 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
       : defaults.sessionLogs;
   const setLogs: TrainingState['setLogs'] =
     obj.setLogs && typeof obj.setLogs === 'object'
-      ? (obj.setLogs as TrainingState['setLogs'])
+      ? normalizeSetLogs(obj.setLogs)
       : defaults.setLogs;
 
   // Migrate unambiguous legacy 'chest-supported-row' (old default was Total; new default is Per hand)

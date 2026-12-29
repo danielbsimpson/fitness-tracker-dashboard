@@ -348,11 +348,15 @@ export default function App() {
           rpe: null,
           notes: '',
         };
+        const next: SetLogInput = { ...existing, ...patch };
+        if (next.rpe === null || ('rpeSource' in patch && patch.rpeSource === undefined)) {
+          delete next.rpeSource;
+        }
         return {
           ...prev,
           setLogs: {
             ...prev.setLogs,
-            [key]: { ...existing, ...patch },
+            [key]: next,
           },
         };
       });
