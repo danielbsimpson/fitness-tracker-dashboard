@@ -29,6 +29,7 @@ import {
 import type {
   CalendarDay,
   CarriedLoad,
+  ComparableSetSnapshot,
   ComputedDashboard,
   ComputedExercisePlan,
   ComputedGarminDay,
@@ -44,6 +45,7 @@ import type {
   IntervalProtocol,
   IntervalStep,
   Phase,
+  PreviousComparableExercise,
   ProgressionAction,
   RpeSource,
   SetStatus,
@@ -243,6 +245,16 @@ function getSourceWeekForBase(week: number): number {
   return week - 1;
 }
 
+function matchPreviousPlannedSet(
+  setNumber: number,
+  planSets: number,
+  prevSets: ComparableSetSnapshot[]
+): ComparableSetSnapshot | null {
+  if (setNumber > planSets || prevSets.length === 0) return null;
+  if (setNumber === planSets) return prevSets[prevSets.length - 1];
+  return setNumber <= prevSets.length - 1 ? prevSets[setNumber - 1] : null;
+}
+
 export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const { assumptions } = state;
   const hrZones = computeHrZones(assumptions);
@@ -317,6 +329,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const setLogs: ComputedSetLog[] = [];
   const carriedByWeekEx = new Map<string, CarriedLoad>();
   const plannedTrackKeyByWeekEx = new Map<string, string>();
+  const lastComparableByTrack = new Map<string, PreviousComparableExercise>();
   const epByWeekEx = new Map<string, ComputedExercisePlan>();
   const maintenanceReachedByEx = new Set<string>();
   let globalSetCounter = 0;
@@ -398,6 +411,16 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
             plannedInc
           )
         : planLimitLb;
+
+      const variationIdentity =
+        resolvedVar.activeVariationId === 'custom'
+          ? `custom:${resolvedVar.name.trim().toLowerCase().replace(/\s+/g, ' ')}`
+          : resolvedVar.activeVariationId;
+      const limitIdentity = planLimitLb !== null ? `no-rack:${planLimitLb}` : 'none';
+      const comparableTrackKey = `${ex.id}|${variationIdentity}|${loadMode}|${limitIdentity}`;
+      const previousComparable = isSessionSwap
+        ? null
+        : (lastComparableByTrack.get(comparableTrackKey) ?? null);
 
       // Compute incoming base top load along the matching variation track
       const freshStart: CarriedLoad = {
@@ -614,6 +637,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           rpe,
           rpeSource,
           isRpeEstimated,
+          previousSet: previousComparable
+            ? matchPreviousPlannedSet(s, planSets, previousComparable.sets)
+            : null,
           validationErrors,
           hasValidationError,
           isLogged,
@@ -829,6 +855,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         finalRpe,
         finalRpeSource,
         needsRpeConfirmation,
+        comparableTrackKey,
+        previousComparable,
         volumeLbReps: completedSets === 0 ? null : volumeSum,
         finalE1rmLb,
         bestE1rmLb,
@@ -842,6 +870,45 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       };
       exercisePlans.push(computedEp);
       epByWeekEx.set(epKey, computedEp);
+
+      const isComparableRegularSession =
+        kind === 'training' &&
+        (phase === 'Introduce' || phase === 'Build') &&
+        !isSessionSwap &&
+        calendarDay !== null &&
+        planSets > 0 &&
+        completedPlannedSets === planSets &&
+        finalReps !== null &&
+        finalRpe !== null &&
+        finalRpeSource !== null;
+      if (isComparableRegularSession) {
+        const snapshots: ComparableSetSnapshot[] = plannedSetLogs.map((ps, idx) => ({
+          setNumber: ps.setNumber,
+          isFinalPlannedSet: idx === planSets - 1,
+          actualLb: ps.loadMode === 'Bodyweight' ? null : ps.actualLb,
+          actualReps: ps.actualReps!,
+          rpe: ps.rpe!,
+          rpeSource: ps.rpeSource!,
+        }));
+        lastComparableByTrack.set(comparableTrackKey, {
+          exercisePlanKey: epKey,
+          week,
+          day: ex.day,
+          calendarDay,
+          dateIso,
+          dateLabel: formatDayMonthLabel(dt),
+          shortDate,
+          exerciseName: resolvedVar.name,
+          loadMode,
+          planSets,
+          finalLb: isBodyweight ? null : finalLb,
+          finalReps,
+          finalRpe,
+          finalRpeSource,
+          volumeLbReps: completedSets === 0 ? null : volumeSum,
+          sets: snapshots,
+        });
+      }
     }
   }
 

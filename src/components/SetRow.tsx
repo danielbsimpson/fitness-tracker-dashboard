@@ -20,6 +20,18 @@ function fmtLb(lb: number | null): string {
   return lb === null ? '—' : fmtNum(lb, lb % 1 === 0 ? 0 : 1);
 }
 
+function formatPreviousSet(set: ComputedSetLog): string | null {
+  const prev = set.previousSet;
+  if (!prev) return null;
+  const load = set.loadMode === 'Bodyweight' ? 'BW' : `${fmtLb(prev.actualLb)} lb`;
+  const rpeText = prev.rpeSource === 'estimated' ? `${prev.rpe} est.` : `${prev.rpe}`;
+  const prefix =
+    prev.isFinalPlannedSet && prev.setNumber !== set.setNumber
+      ? `Last final (S${prev.setNumber})`
+      : 'Last';
+  return `${prefix}: ${load} × ${prev.actualReps} @ ${rpeText}`;
+}
+
 interface SetRowProps {
   exerciseName: string;
   set: ComputedSetLog;
@@ -89,6 +101,7 @@ export function SetRow({
   const isBw = set.loadMode === 'Bodyweight';
   const hasNumbers = set.actualLb !== null || set.actualReps !== null || set.rpe !== null;
   const label = `${exerciseName} set ${set.setNumber}`;
+  const prevText = formatPreviousSet(set);
 
   if (isFolded) {
     return (
@@ -102,15 +115,22 @@ export function SetRow({
           <span className="w-11 shrink-0 text-center text-[10px] font-semibold uppercase text-slate-400">
             Set {set.setNumber}
           </span>
-          <span className="flex-1 min-w-0 truncate font-tabular text-xs text-slate-200">
-            {isBw ? 'BW' : `${fmtLb(set.actualLb)} lb`} × {set.actualReps}
-            {set.actualReps === 0 && (
-              <span className="ml-1 text-rose-300 font-semibold">(missed)</span>
-            )}
-            <span className={set.isRpeEstimated ? 'text-amber-300' : 'text-slate-400'}>
-              {' '}
-              @ {set.isRpeEstimated ? `Est. RPE ${set.rpe}` : `RPE ${set.rpe}`}
+          <span className="flex-1 min-w-0">
+            <span className="block truncate font-tabular text-xs text-slate-200">
+              {isBw ? 'BW' : `${fmtLb(set.actualLb)} lb`} × {set.actualReps}
+              {set.actualReps === 0 && (
+                <span className="ml-1 text-rose-300 font-semibold">(missed)</span>
+              )}
+              <span className={set.isRpeEstimated ? 'text-amber-300' : 'text-slate-400'}>
+                {' '}
+                @ {set.isRpeEstimated ? `Est. RPE ${set.rpe}` : `RPE ${set.rpe}`}
+              </span>
             </span>
+            {prevText && (
+              <span className="block truncate font-tabular text-[10px] text-slate-400">
+                {prevText}
+              </span>
+            )}
           </span>
           <Pencil className="w-3 h-3 shrink-0 text-slate-500" />
         </button>
@@ -266,6 +286,12 @@ export function SetRow({
           <Check className="w-5 h-5" />
         </button>
       </div>
+
+      {prevText && (
+        <div className="pl-13 font-tabular text-[11px] text-slate-400 truncate">
+          {prevText}
+        </div>
+      )}
 
       {errorMessages.length > 0 && (
         <div role="alert" className="pl-13 space-y-0.5 text-[11px] font-medium text-rose-300">

@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
 import { MAX_SETS_PER_EXERCISE, sessionKey } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
-import { WEEKEND_BUFFER_DAYS, describeWeek } from '../engine/schedule';
+import { WEEKEND_BUFFER_DAYS, describeWeek, weekLabel } from '../engine/schedule';
 import type {
   CalendarDay,
   ComputedExercisePlan,
@@ -904,9 +904,33 @@ export function TodayView({
                         )
                       )}
                     </div>
-                    <h4 className="font-display font-bold text-white text-base leading-snug">
+                    <h4 className="font-display font-bold text-white text-base leading-snug break-words">
                       {ep.exerciseName}
                     </h4>
+                    <div className="mt-1 text-[11px] font-tabular leading-snug">
+                      {ep.previousComparable ? (
+                        <span className="text-slate-300">
+                          Last ({ep.previousComparable.dateLabel} · {weekLabel(ep.previousComparable.week)}):{' '}
+                          <strong className="text-slate-100">
+                            {isBw
+                              ? `BW × ${ep.previousComparable.finalReps}`
+                              : `${ep.previousComparable.finalLb !== null ? fmtNum(ep.previousComparable.finalLb, ep.previousComparable.finalLb % 1 === 0 ? 0 : 1) : '—'} lb × ${ep.previousComparable.finalReps}`}
+                          </strong>{' '}
+                          @ RPE {ep.previousComparable.finalRpe}
+                          {ep.previousComparable.finalRpeSource === 'estimated' && (
+                            <span className="text-amber-300"> (est.)</span>
+                          )}
+                        </span>
+                      ) : ep.isSessionSwap ? (
+                        <span className="text-violet-200/90">
+                          One-day swap — does not change planned progression history
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">
+                          First session — baseline will be recorded once planned sets are logged
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-col items-end gap-1.5 shrink-0">
