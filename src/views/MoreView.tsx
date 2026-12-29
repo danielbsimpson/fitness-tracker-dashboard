@@ -704,7 +704,7 @@ export function MoreView({
               Sample Data Preview
             </h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Explore all 5 charts, progress rings, and progression badges using 4 weeks of realistic demo logs. Your real data is safely stashed and restored on exit.
+              Explore all 5 charts, progress rings, and progression badges using five weeks (W0–W4) of realistic demo logs. Your real data is safely stashed and restored on exit.
             </p>
             {isDemoMode ? (
               <button

@@ -4,6 +4,7 @@ import {
   TREADMILL_TEST_WEEKS,
 } from '../data/templateData';
 import { resolveVariationSelection } from '../data/exerciseVariations';
+import { MACRO_PHASES } from '../data/longTermRoadmap';
 import { getApartmentDbRackWarning, isVariationAvailableAtGym } from './gymRules';
 import {
   CALENDAR_DAYS,
@@ -131,6 +132,12 @@ export function setLogKey(
   setNumber: number
 ): string {
   return `${weekKey(week)}-${exerciseId}-s${setNumber}`;
+}
+
+/** Phase 1 aims for the editable aspiration; later phases each set their own target. */
+function rhrTargetBpm({ activeMacroPhase, rhrAspiration }: GlobalAssumptions): number {
+  const phase = MACRO_PHASES.find((p) => p.phaseNumber === activeMacroPhase);
+  return !phase || phase.phaseNumber === 1 ? rhrAspiration : phase.rhrTargetBpm;
 }
 
 export function computeHrZones(a: GlobalAssumptions): ComputedHrZones {
@@ -288,7 +295,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     return row;
   });
 
-  // 2. Exercise Plan (377 rows: W0–W12) & Set Log (1,261 rows)
+  // 2. Exercise Plan (377 rows) & Set Log (1,261 rows) for W0–W12, plus any return weeks
   const exercisePlans: ComputedExercisePlan[] = [];
   const setLogs: ComputedSetLog[] = [];
   const nextBaseByWeekEx = new Map<string, number | null>();
@@ -1014,7 +1021,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         unit: 'bpm',
         baseline: assumptions.baselineRhr,
         latest: latestRhr7d,
-        target: assumptions.rhrAspiration,
+        target: rhrTargetBpm(assumptions),
         change:
           latestRhr7d !== null ? latestRhr7d - assumptions.baselineRhr : null,
       },

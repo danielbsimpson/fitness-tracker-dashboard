@@ -16,9 +16,16 @@ Once installed, the app works offline at the gym and saves all workout logs loca
 ## Backup & Transfer
 
 Open **More → Data & Backup** to:
-- **Export Excel (`.xlsx`)**: Download a full 9-sheet workbook matching the original template.
+- **Export Excel (`.xlsx`)**: Download a 10-sheet workbook: the original template's sheets plus the 4-phase roadmap.
 - **Export / Import JSON Backup**: Move or back up your exact logs between phone and laptop.
-- **Preview Sample Data**: Safely inspect all charts with 4 weeks of demo data without overwriting your logs.
+- **Preview Sample Data**: Safely inspect all charts with five weeks (W0–W4) of demo data without overwriting your logs.
+
+## Moving the Plan Around
+
+- **Break Day** (Today): pushes that workout and the rest of the week back a day. Saturday and Sunday absorb the first two; after that the last workout is dropped and counts as missed.
+- **Vacation week** (Today, under the week picker): adds a week off plus a warm-up return week before the selected week, and moves every later date back two weeks.
+
+Both can be undone from Today.
 
 ## Local Development
 

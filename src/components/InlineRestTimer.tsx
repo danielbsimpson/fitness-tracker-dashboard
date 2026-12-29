@@ -1,6 +1,6 @@
 import { Check, Pause, Pencil, Play, RotateCcw, Timer, X } from 'lucide-react';
 import { useState } from 'react';
-import { clampRestSeconds } from '../engine/restTimer';
+import { MAX_REST_SEC, clampRestSeconds } from '../engine/restTimer';
 import { formatMmSs, type RestTimerState } from '../hooks/useTimers';
 import { CountdownFlash } from './CountdownFlash';
 import { parseNullableNumber } from './ui';
@@ -192,7 +192,7 @@ export function InlineRestTimer({
               type="number"
               inputMode="numeric"
               min="0"
-              max="15"
+              max={MAX_REST_SEC / 60}
               aria-label="Custom rest minutes"
               value={minutes}
               onChange={(e) => setMinutes(e.target.value)}

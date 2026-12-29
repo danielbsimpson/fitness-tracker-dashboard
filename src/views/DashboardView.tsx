@@ -89,13 +89,7 @@ export function DashboardView({
         />
       )}
 
-      {phase && isActivePhase && (
-        <TelemetryPanel
-          computed={computed}
-          // Phase 1's goal is the editable setting; later phases each have their own
-          rhrGoal={phase.phaseNumber === 1 ? assumptions.rhrAspiration : phase.rhrTargetBpm}
-        />
-      )}
+      {isActivePhase && <TelemetryPanel computed={computed} />}
     </div>
   );
 }

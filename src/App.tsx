@@ -90,7 +90,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
-  const [pickedWeek, setSelectedWeek] = useState<number>(initialDay.week);
+  const [pickedWeek, setPickedWeek] = useState<number>(initialDay.week);
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(initialDay.day);
 
   const [timerOpen, setTimerOpen] = useState(false);
@@ -268,12 +268,12 @@ export default function App() {
 
   const handleTakeVacation = useCallback((trainingWeek: number) => {
     setState((prev) => markVacationWeek(prev, trainingWeek));
-    setSelectedWeek(vacationWeekId(trainingWeek));
+    setPickedWeek(vacationWeekId(trainingWeek));
   }, []);
 
   const handleRemoveVacation = useCallback((trainingWeek: number) => {
     setState((prev) => removeVacationWeek(prev, trainingWeek));
-    setSelectedWeek(trainingWeek);
+    setPickedWeek(trainingWeek);
   }, []);
 
   const handleApplyPreset = useCallback((presetId: string) => {
@@ -418,7 +418,7 @@ export default function App() {
     stashRealStateForDemo(state);
     setState(createSampleTrainingState());
     setIsDemoMode(true);
-    setSelectedWeek(3);
+    setPickedWeek(3);
     setSelectedDay('Tuesday');
   }, [isDemoMode, state]);
 
@@ -448,12 +448,12 @@ export default function App() {
 
   const handleJumpToToday = useCallback(() => {
     const info = detectTodayWeekAndDay(state.assumptions);
-    setSelectedWeek(info.week);
+    setPickedWeek(info.week);
     setSelectedDay(info.day);
   }, [state.assumptions]);
 
   const handleSelectWeekDay = useCallback((week: number, day: DayOfWeek) => {
-    setSelectedWeek(week);
+    setPickedWeek(week);
     setSelectedDay(day);
   }, []);
 
@@ -497,12 +497,14 @@ export default function App() {
     [handleUpdateSession, selectedWeek, selectedDay, handleTabChange]
   );
 
-  const timerActive = timers.rest.running || timers.intervalState.running;
-  const timerBadgeText = timers.intervalState.running
-    ? formatMmSs(timers.intervalState.remainingSec)
-    : timers.rest.running || timers.rest.remainingSec !== timers.rest.totalSec
-      ? formatMmSs(timers.rest.remainingSec)
+  const runningTimerSec = timers.intervalState.running
+    ? timers.intervalState.remainingSec
+    : timers.rest.running
+      ? timers.rest.remainingSec
       : null;
+  const isRestPaused =
+    !timers.rest.running && timers.rest.remainingSec !== timers.rest.totalSec;
+  const timerBadgeSec = runningTimerSec ?? (isRestPaused ? timers.rest.remainingSec : null);
 
   return (
     <NavShell
@@ -515,15 +517,9 @@ export default function App() {
       onExitDemo={handleExitDemo}
       onOpenTimer={() => setTimerOpen(true)}
       onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
-      timerBadgeText={timerBadgeText}
-      timerActive={timerActive}
-      timerRemainingSec={
-        timers.intervalState.running
-          ? timers.intervalState.remainingSec
-          : timers.rest.running
-            ? timers.rest.remainingSec
-            : null
-      }
+      timerBadgeText={timerBadgeSec !== null ? formatMmSs(timerBadgeSec) : null}
+      timerActive={runningTimerSec !== null}
+      timerRemainingSec={runningTimerSec}
       syncStatus={cloudSync.syncStatus}
       userEmail={cloudSync.user?.email ?? null}
       onOpenAuth={() => setAuthModalOpen(true)}

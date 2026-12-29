@@ -408,7 +408,7 @@ export function PlanView({
                 {filteredExercises.map((ep) => (
                   <tr key={ep.key} className="hover:bg-white/[0.025]">
                     <td className="px-3 py-2 font-tabular font-bold text-slate-300">{weekLabel(ep.week)}</td>
-                    <td className="px-3 py-2 font-tabular text-slate-400">{ep.shortDate || 'Dropped'}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-400">{ep.calendarDay === null ? 'Dropped' : ep.shortDate}</td>
                     <td className="px-3 py-2"><PhaseBadge phase={ep.phase} /></td>
                     <td className="px-3 py-2 font-medium text-white">
                       <span>{ep.exerciseName}</span>

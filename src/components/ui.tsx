@@ -84,6 +84,14 @@ export function ActionBadge({
   );
 }
 
+export const CHART_TOOLTIP_STYLE = {
+  backgroundColor: '#0C1220',
+  border: '1px solid rgba(255,255,255,0.12)',
+  borderRadius: '12px',
+  color: '#F1F5F9',
+  fontSize: '12px',
+};
+
 export function fmtNum(
   val: number | null | undefined,
   digits = 1,

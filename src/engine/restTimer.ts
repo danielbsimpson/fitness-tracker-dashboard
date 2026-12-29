@@ -1,6 +1,6 @@
 import type { ExerciseCategory, Phase } from './types';
 
-export const MIN_REST_SEC = 10;
+const MIN_REST_SEC = 10;
 export const MAX_REST_SEC = 900;
 
 /** RPE at or above this counts as a grinder that earns extra recovery. */

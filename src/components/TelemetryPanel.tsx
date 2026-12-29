@@ -15,15 +15,7 @@ import { Activity, Flame, HeartPulse, ShieldCheck, TrendingUp, Trophy } from 'lu
 import { weekLabel } from '../engine/schedule';
 import type { ComputedWorkbook } from '../engine/types';
 import { ProgressRing } from './ProgressRing';
-import { fmtNum } from './ui';
-
-const TOOLTIP_STYLE = {
-  backgroundColor: '#0C1220',
-  border: '1px solid rgba(255,255,255,0.12)',
-  borderRadius: '12px',
-  color: '#F1F5F9',
-  fontSize: '12px',
-};
+import { CHART_TOOLTIP_STYLE, fmtNum } from './ui';
 
 function EmptyChartNote({ text }: { text: string }) {
   return (
@@ -36,14 +28,13 @@ function EmptyChartNote({ text }: { text: string }) {
 
 interface TelemetryPanelProps {
   computed: ComputedWorkbook;
-  /** Resting HR the active phase is working toward. */
-  rhrGoal: number;
 }
 
 /** Live results from logged training: adherence, strength, recovery and trend charts. */
-export function TelemetryPanel({ computed, rhrGoal }: TelemetryPanelProps) {
+export function TelemetryPanel({ computed }: TelemetryPanelProps) {
   const { dashboard, weeklyMetrics } = computed;
   const { adherence, strengthMilestones, recoveryMilestones } = dashboard;
+  const rhrGoal = recoveryMilestones.find((m) => m.id === 'rhr')?.target ?? undefined;
 
   const hasAnyE1rm = weeklyMetrics.some(
     (w) => w.benchE1rm !== null || w.squatE1rm !== null || w.deadliftE1rm !== null,
@@ -277,7 +268,7 @@ export function TelemetryPanel({ computed, rhrGoal }: TelemetryPanelProps) {
                   <span>Baseline: {m.baseline !== null ? fmtNum(m.baseline, 1) : '—'}</span>
                   <span>
                     Target:{' '}
-                    {m.id === 'rhr' ? rhrGoal : m.target !== null ? fmtNum(m.target, 1) : '—'}
+                    {fmtNum(m.target, 1)}
                   </span>
                 </div>
               </div>
@@ -307,7 +298,7 @@ export function TelemetryPanel({ computed, rhrGoal }: TelemetryPanelProps) {
                   <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
                   <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
                   <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Line
                     type="monotone"
@@ -355,7 +346,7 @@ export function TelemetryPanel({ computed, rhrGoal }: TelemetryPanelProps) {
                 <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
                 <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
                 <YAxis stroke="#64748B" fontSize={11} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
                 <Bar dataKey="Planned" fill="#334155" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Actual" fill="#22D3EE" radius={[4, 4, 0, 0]} />
@@ -379,7 +370,7 @@ export function TelemetryPanel({ computed, rhrGoal }: TelemetryPanelProps) {
                   <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
                   <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
                   <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <ReferenceLine
                     y={rhrGoal}
@@ -426,7 +417,7 @@ export function TelemetryPanel({ computed, rhrGoal }: TelemetryPanelProps) {
                   <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
                   <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
                   <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Line
                     type="monotone"
                     dataKey="VO2 Max"
@@ -461,7 +452,7 @@ export function TelemetryPanel({ computed, rhrGoal }: TelemetryPanelProps) {
                   <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
                   <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
                   <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Line
                     type="monotone"
                     dataKey="Final 5m HR"

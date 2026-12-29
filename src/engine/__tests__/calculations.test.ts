@@ -9,6 +9,7 @@ import {
 } from '../calculations';
 import { getVariationsForSlot } from '../../data/exerciseVariations';
 import { createDefaultTrainingState } from '../../data/templateData';
+import type { TrainingState } from '../types';
 
 describe('Hybrid Training 12-week workbook Excel parity', () => {
   it('matches default blank workbook totals, HR zones, and reported e1RMs', () => {
@@ -372,5 +373,22 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
 
     expect(flyEp.exerciseName).toBe('Converging chest press');
     expect(flyEp.isSwapped).toBe(true);
+  });
+});
+
+describe('resting HR target', () => {
+  const rhrTarget = (patch: Partial<TrainingState['assumptions']>) => {
+    const state = createDefaultTrainingState();
+    state.assumptions = { ...state.assumptions, ...patch };
+    return computeWorkbook(state).dashboard.recoveryMilestones.find((m) => m.id === 'rhr')?.target;
+  };
+
+  it('is the editable aspiration while Phase 1 is active', () => {
+    expect(rhrTarget({ activeMacroPhase: 1, rhrAspiration: 58 })).toBe(58);
+  });
+
+  it('is the active phase target from Phase 2 on', () => {
+    expect(rhrTarget({ activeMacroPhase: 2, rhrAspiration: 58 })).toBe(56);
+    expect(rhrTarget({ activeMacroPhase: 3, rhrAspiration: 58 })).toBe(52);
   });
 });

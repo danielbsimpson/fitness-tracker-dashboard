@@ -72,9 +72,9 @@ export function WeekDayPicker({
 
       {/* Week pills */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        {computed.timeline.map(({ id: w, phase }) => {
+        {computed.timeline.map(({ id: w, kind, phase }) => {
           const active = w === week;
-          const isOff = phase === 'Vacation';
+          const isOff = kind === 'vacation';
           const isWarmup = phase === 'Warm-up';
           const isDeload = phase === 'Deload' || phase === 'Reassess';
           const wDone = computed.weeklyMetrics.find((m) => m.week === w)?.sessionsDone ?? 0;

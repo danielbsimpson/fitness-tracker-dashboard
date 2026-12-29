@@ -322,7 +322,7 @@ export function parseImportedJson(text: string): TrainingState {
   const parsed = JSON.parse(text);
   const validated = validateAndNormalizeState(parsed);
   if (!validated) {
-    throw new Error('Invalid backup file format. Expected a Hybrid 12 JSON backup.');
+    throw new Error('Invalid backup file format. Expected a Dan\'s Fitness JSON backup.');
   }
   return validated;
 }

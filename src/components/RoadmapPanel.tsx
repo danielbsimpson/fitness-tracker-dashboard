@@ -23,21 +23,13 @@ import {
   StrengthStrategy,
   rhrTargetLabel,
 } from './PhaseSections';
-import { fmtNum } from './ui';
+import { CHART_TOOLTIP_STYLE, fmtNum } from './ui';
 
 interface RoadmapPanelProps {
   computed: ComputedWorkbook;
   assumptions: GlobalAssumptions;
   onUpdateAssumptions: (patch: Partial<GlobalAssumptions>) => void;
 }
-
-const TOOLTIP_STYLE = {
-  backgroundColor: '#0C1220',
-  border: '1px solid rgba(255,255,255,0.12)',
-  borderRadius: '12px',
-  color: '#F1F5F9',
-  fontSize: '12px',
-};
 
 export function RoadmapPanel({
   computed,
@@ -142,7 +134,7 @@ export function RoadmapPanel({
                 fontSize={11}
                 domain={['auto', 'auto']}
               />
-              <Tooltip contentStyle={TOOLTIP_STYLE} />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Line
                 yAxisId="rhr"

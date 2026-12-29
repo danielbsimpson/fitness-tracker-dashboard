@@ -7,7 +7,7 @@ import {
 } from './templateData';
 
 /**
- * Generates a realistic 4-week preview dataset so the user can inspect
+ * Generates a realistic Weeks 0–4 preview dataset so the user can inspect
  * all 5 charts, progress rings, rolling averages, and progression badges
  * without affecting their real saved logs.
  */

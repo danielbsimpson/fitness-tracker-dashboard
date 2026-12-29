@@ -813,7 +813,6 @@ export const SESSION_TEMPLATES: SessionTemplate[] = WEEKS_ORDER.map(
         week,
         day,
         dayOffset: meta.dayOffset,
-        dateOffset: (week - 1) * 7 + meta.dayOffset,
         gym: meta.gym,
         trainingFocus: meta.focus,
         phase,
@@ -924,7 +923,7 @@ export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Rest between sets',
-    body: '3–4 min main lifts, 90–120 sec secondary compounds, 45–90 sec isolation. Warm-up sets are not counted. Prioritize main lifts, then cardio; trim accessories if time is tight.',
+    body: '3–4 min main lifts, 90–120 sec secondary compounds, 45–90 sec isolation. Timers default shorter in warm-up and deload weeks. Warm-up sets are not counted. Prioritize main lifts, then cardio; trim accessories if time is tight.',
   },
   {
     title: 'Safety & interpretation',

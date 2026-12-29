@@ -160,7 +160,6 @@ export interface SessionTemplate {
   week: number; // 1..12
   day: DayOfWeek;
   dayOffset: number; // 0..4
-  dateOffset: number; // 0..81
   gym: GymLocation;
   trainingFocus: string;
   phase: Phase;
@@ -217,7 +216,7 @@ export interface TrainingState {
   sessionLogs: Record<string, SessionLogInput>; // key: "w1-Monday"
   setLogs: Record<string, SetLogInput>; // key: "w1-<exerciseId>-s1"
   exerciseNotes: Record<string, string>; // key: "w1-<exerciseId>"
-  garminDaily: Record<number, GarminDailyInput>; // key: 0..83
+  garminDaily: Record<number, GarminDailyInput>; // key: days from the Week 1 Monday, from -7
   treadmillTests: Record<number, TreadmillTestInput>; // key: week (1,2,4,6,8,10,12)
 }
 
@@ -350,7 +349,7 @@ export interface ComputedExercisePlan {
 }
 
 export interface ComputedGarminDay {
-  dayIndex: number; // 0..83
+  dayIndex: number; // days from the Week 1 Monday; -7 is the first day of Week 0
   week: number;
   dateIso: string;
   dateLabel: string; // e.g. "Mon 1/4"
