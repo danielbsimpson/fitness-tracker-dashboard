@@ -362,6 +362,46 @@ export interface ComputedSessionRecap {
   nextTargets: SessionRecapExerciseSummary[];
 }
 
+export interface RecoveryMetricSnapshot {
+  key: 'sleep' | 'hrv' | 'rhr';
+  label: string;
+  unit: string;
+  value: number | null;
+  baseline: number | null;
+  delta: number | null;
+  dateIso: string | null;
+  dateLabel: string | null;
+  daysAgo: number | null;
+  isStale: boolean;
+}
+
+export interface HighFatigueAdjustmentOption {
+  exerciseId: string;
+  exerciseName: string;
+  currentLabel: string;
+  suggestedOverride: NextTargetOverride;
+  suggestedLabel: string;
+  isAlreadyApplied: boolean;
+}
+
+export interface SessionRecoveryContext {
+  dayIndex: number | null;
+  dateIso: string;
+  sleep: RecoveryMetricSnapshot;
+  hrv: RecoveryMetricSnapshot;
+  rhr: RecoveryMetricSnapshot;
+  todayFatigue: number | null;
+  latestFatigue: {
+    value: number;
+    dateIso: string;
+    dateLabel: string;
+    daysAgo: number;
+    isStale: boolean;
+  } | null;
+  isHighFatigue: boolean;
+  suggestedAdjustments: HighFatigueAdjustmentOption[];
+}
+
 export interface ComputedSession {
   key: string;
   week: number;
@@ -389,6 +429,7 @@ export interface ComputedSession {
   status: SessionStatus;
   notes: string;
   recap: ComputedSessionRecap;
+  recovery: SessionRecoveryContext;
 }
 
 export interface ComparableSetSnapshot {

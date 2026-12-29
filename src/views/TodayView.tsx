@@ -36,9 +36,11 @@ import type {
   ComputedWorkbook,
   DayOfWeek,
   ExerciseConfigOverride,
+  GarminDailyInput,
   GlobalAssumptions,
   GymLocation,
   NextTargetOverride,
+  RecoveryMetricSnapshot,
   SessionLogInput,
   SessionStatus,
   SetLogInput,
@@ -72,6 +74,7 @@ interface TodayViewProps {
   onRemoveVacation: (trainingWeek: number) => void;
   onUpdateSession: (key: string, patch: Partial<SessionLogInput>) => void;
   onUpdateSet: (key: string, patch: Partial<SetLogInput>) => void;
+  onUpdateGarmin: (dayIndex: number, patch: Partial<GarminDailyInput>) => void;
   onAddSet: (week: number, slotId: string) => void;
   onRemoveAddedSet: (week: number, slotId: string, setNumber: number) => void;
   onUpdateExerciseNote: (epKey: string, note: string) => void;
@@ -132,6 +135,7 @@ export function TodayView({
   onRemoveVacation,
   onUpdateSession,
   onUpdateSet,
+  onUpdateGarmin,
   onAddSet,
   onRemoveAddedSet,
   onUpdateExerciseNote,
@@ -159,6 +163,7 @@ export function TodayView({
   const [overrideLoadInput, setOverrideLoadInput] = useState('');
   const [overrideRepsInput, setOverrideRepsInput] = useState('');
   const [recapOpen, setRecapOpen] = useState(false);
+  const [dismissedFatigueSessions, setDismissedFatigueSessions] = useState<Record<string, boolean>>({});
   const [pendingScrollSetKey, setPendingScrollSetKey] = useState<string | null>(null);
   // Counts removals, so the rows that move up a place start fresh
   const [removedSets, setRemovedSets] = useState(0);
@@ -828,6 +833,201 @@ export function TodayView({
           </p>
         </div>
       )}
+
+      {/* Offline Recovery Context & High-Fatigue Review */}
+      {!isDropped && activeSession.recovery.dayIndex !== null && (() => {
+        const rec = activeSession.recovery;
+        const formatRecency = (daysAgo: number | null, isStale: boolean) => {
+          if (daysAgo === null) return '';
+          if (daysAgo === 0) return 'Today';
+          if (daysAgo === 1) return 'Yesterday';
+          return isStale ? `${daysAgo}d ago · Stale` : `${daysAgo}d ago`;
+        };
+        const formatDelta = (m: RecoveryMetricSnapshot) => {
+          if (m.delta === null || !Number.isFinite(m.delta)) return null;
+          const rounded = Math.abs(m.delta) < 10 ? m.delta.toFixed(1) : String(Math.round(m.delta));
+          const sign = m.delta > 0 ? '+' : '';
+          return `${sign}${rounded}${m.unit}`;
+        };
+        const metrics: RecoveryMetricSnapshot[] = [rec.sleep, rec.hrv, rec.rhr];
+        const showHighFatiguePrompt =
+          rec.isHighFatigue && !dismissedFatigueSessions[activeSession.key];
+        const unappliedOptions = rec.suggestedAdjustments.filter((o) => !o.isAlreadyApplied);
+
+        return (
+          <div className="glass-card rounded-2xl p-4 border border-white/10 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+                <HeartPulse className="w-4 h-4 text-cyan-300" />
+                <span>Recovery Context</span>
+                <span className="text-[10px] font-medium normal-case tracking-normal text-slate-400">
+                  (offline · Garmin Daily)
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-slate-400 mr-0.5">Fatigue:</span>
+                {[1, 2, 3, 4, 5].map((level) => {
+                  const active = rec.todayFatigue === level;
+                  const isHigh = level >= 4;
+                  return (
+                    <button
+                      key={level}
+                      type="button"
+                      aria-label={`Set today fatigue ${level} out of 5`}
+                      aria-pressed={active}
+                      onClick={() =>
+                        onUpdateGarmin(rec.dayIndex!, { fatigue: active ? null : level })
+                      }
+                      className={`w-8 h-8 rounded-lg font-tabular text-xs font-bold border transition-colors cursor-pointer ${
+                        active
+                          ? isHigh
+                            ? 'bg-amber-400 text-slate-950 border-amber-300'
+                            : 'bg-cyan-400 text-slate-950 border-cyan-300'
+                          : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                      }`}
+                    >
+                      {level}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {metrics.map((m) => {
+                const deltaText = formatDelta(m);
+                return (
+                  <div
+                    key={m.key}
+                    className={`rounded-xl px-2.5 py-2 border text-[11px] min-w-0 ${
+                      m.value === null
+                        ? 'bg-white/[0.02] border-white/6 text-slate-500'
+                        : m.isStale
+                          ? 'bg-amber-500/[0.05] border-amber-400/25 text-slate-200'
+                          : 'bg-white/[0.04] border-white/10 text-slate-100'
+                    }`}
+                  >
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                      {m.label}
+                    </div>
+                    {m.value === null ? (
+                      <div className="mt-0.5 text-[11px] text-slate-500">Unavailable</div>
+                    ) : (
+                      <>
+                        <div className="font-tabular font-bold text-sm leading-tight mt-0.5">
+                          {m.key === 'sleep' ? m.value.toFixed(1) : Math.round(m.value)}
+                          <span className="text-[10px] font-normal text-slate-400 ml-0.5">
+                            {m.unit}
+                          </span>
+                        </div>
+                        <div className="font-tabular text-[10px] text-slate-400 truncate mt-0.5">
+                          {deltaText ? `${deltaText} vs avg` : 'Baseline'}
+                        </div>
+                        <div
+                          className={`text-[10px] truncate ${
+                            m.isStale ? 'text-amber-300' : 'text-slate-500'
+                          }`}
+                        >
+                          {formatRecency(m.daysAgo, m.isStale)}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {rec.todayFatigue === null && rec.latestFatigue && (
+              <p className="text-[10px] text-slate-400">
+                No fatigue logged for today · Last logged: {rec.latestFatigue.value}/5 (
+                {formatRecency(rec.latestFatigue.daysAgo, rec.latestFatigue.isStale)}).
+              </p>
+            )}
+
+            {showHighFatiguePrompt && (
+              <div className="rounded-xl p-3 bg-amber-500/12 border border-amber-400/35 space-y-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 font-bold text-amber-200">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    High fatigue logged today ({rec.todayFatigue}/5)
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {unappliedOptions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          for (const opt of unappliedOptions) {
+                            onSetTargetOverride(week, day, opt.exerciseId, opt.suggestedOverride);
+                          }
+                        }}
+                        className="min-h-[30px] px-2.5 rounded-lg bg-amber-400 text-slate-950 font-bold cursor-pointer"
+                      >
+                        Apply all lighter
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDismissedFatigueSessions((prev) => ({
+                          ...prev,
+                          [activeSession.key]: true,
+                        }))
+                      }
+                      className="min-h-[30px] px-2.5 rounded-lg bg-white/8 hover:bg-white/14 text-slate-200 font-semibold border border-white/10 cursor-pointer"
+                    >
+                      Keep planned
+                    </button>
+                  </div>
+                </div>
+                <p className="text-slate-200 leading-snug">
+                  Prescriptions stay unchanged unless you choose a lighter target below.
+                </p>
+                {rec.suggestedAdjustments.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {rec.suggestedAdjustments.map((opt) => (
+                      <div
+                        key={opt.exerciseId}
+                        className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#090D16]/70 border border-white/8"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold text-white">{opt.exerciseName}</span>
+                          <span className="ml-1.5 font-tabular text-slate-400">
+                            {opt.currentLabel} →{' '}
+                            <strong className="text-amber-200">{opt.suggestedLabel}</strong>
+                          </span>
+                        </div>
+                        {opt.isAlreadyApplied ? (
+                          <button
+                            type="button"
+                            onClick={() => onClearTargetOverride(week, day, opt.exerciseId)}
+                            className="min-h-[28px] px-2 rounded-md bg-lime-500/20 text-lime-200 border border-lime-400/35 text-[10px] font-bold cursor-pointer"
+                          >
+                            Applied · Reset
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSetTargetOverride(week, day, opt.exerciseId, opt.suggestedOverride)
+                            }
+                            className="min-h-[28px] px-2 rounded-md bg-amber-400/25 hover:bg-amber-400/35 text-amber-50 border border-amber-400/45 text-[10px] font-bold cursor-pointer"
+                          >
+                            Apply {opt.suggestedLabel}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-slate-300">
+                    No unstarted regular exercises left to adjust in this session.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Warm-up Week Banner */}
       {isWarmupWeek && (

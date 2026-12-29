@@ -623,6 +623,7 @@ export default function App() {
           onRemoveVacation={handleRemoveVacation}
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
+          onUpdateGarmin={handleUpdateGarmin}
           onAddSet={handleAddSet}
           onRemoveAddedSet={handleRemoveAddedSet}
           onUpdateExerciseNote={handleUpdateExerciseNote}

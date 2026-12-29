@@ -53,6 +53,7 @@ import type {
   ExerciseLiveFeedback,
   ExerciseTemplate,
   GlobalAssumptions,
+  HighFatigueAdjustmentOption,
   IntervalProtocol,
   IntervalStep,
   LoadMode,
@@ -62,10 +63,12 @@ import type {
   Phase,
   PreviousComparableExercise,
   ProgressionAction,
+  RecoveryMetricSnapshot,
   RepeatedDifficultyReview,
   ResumeSetTarget,
   RpeSource,
   SessionRecapExerciseSummary,
+  SessionRecoveryContext,
   SetComparisonDelta,
   SetStatus,
   SetValidationErrors,
@@ -585,6 +588,50 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         improvements: [],
         incompleteExercises: [],
         nextTargets: [],
+      },
+      recovery: {
+        dayIndex: null,
+        dateIso: dt ? formatIsoUtc(dt) : '',
+        sleep: {
+          key: 'sleep',
+          label: 'Sleep',
+          unit: 'h',
+          value: null,
+          baseline: null,
+          delta: null,
+          dateIso: null,
+          dateLabel: null,
+          daysAgo: null,
+          isStale: false,
+        },
+        hrv: {
+          key: 'hrv',
+          label: 'HRV',
+          unit: 'ms',
+          value: null,
+          baseline: null,
+          delta: null,
+          dateIso: null,
+          dateLabel: null,
+          daysAgo: null,
+          isStale: false,
+        },
+        rhr: {
+          key: 'rhr',
+          label: 'RHR',
+          unit: 'bpm',
+          value: null,
+          baseline: assumptions.baselineRhr,
+          delta: null,
+          dateIso: null,
+          dateLabel: null,
+          daysAgo: null,
+          isStale: false,
+        },
+        todayFatigue: null,
+        latestFatigue: null,
+        isHighFatigue: false,
+        suggestedAdjustments: [],
       },
     };
     sessionByWeekDay.set(key, row);
@@ -1896,6 +1943,177 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       vo27dAvg: meanOfNonNull(vo2Window7),
       notes,
     });
+  }
+
+  // Build dated offline recovery context and high-fatigue review options for every session
+  const garminByDateIso = new Map<string, { idx: number; row: ComputedGarminDay }>();
+  garminDays.forEach((row, idx) => {
+    if (row.dateIso) garminByDateIso.set(row.dateIso, { idx, row });
+  });
+
+  const buildMetricSnapshot = (
+    key: 'sleep' | 'hrv' | 'rhr',
+    label: string,
+    unit: string,
+    sessionIdx: number,
+    picker: (d: ComputedGarminDay) => number | null,
+    avgPicker: (d: ComputedGarminDay) => number | null,
+    fallbackBaseline: number | null
+  ): RecoveryMetricSnapshot => {
+    let latestIdx = -1;
+    for (let i = sessionIdx; i >= 0; i--) {
+      if (picker(garminDays[i]) !== null) {
+        latestIdx = i;
+        break;
+      }
+    }
+    if (latestIdx === -1) {
+      return {
+        key,
+        label,
+        unit,
+        value: null,
+        baseline: fallbackBaseline,
+        delta: null,
+        dateIso: null,
+        dateLabel: null,
+        daysAgo: null,
+        isStale: false,
+      };
+    }
+    const latestRow = garminDays[latestIdx];
+    const value = picker(latestRow)!;
+    const daysAgo = garminDays[sessionIdx].dayIndex - latestRow.dayIndex;
+    let nonNullInWindow = 0;
+    const winStart = Math.max(0, latestIdx - 27);
+    for (let i = winStart; i <= latestIdx; i++) {
+      if (picker(garminDays[i]) !== null) nonNullInWindow++;
+    }
+    const rolling = avgPicker(latestRow);
+    const baseline =
+      nonNullInWindow > 1 && rolling !== null
+        ? rolling
+        : fallbackBaseline;
+    const delta = baseline !== null ? value - baseline : null;
+    return {
+      key,
+      label,
+      unit,
+      value,
+      baseline,
+      delta,
+      dateIso: latestRow.dateIso,
+      dateLabel: latestRow.dateLabel,
+      daysAgo,
+      isStale: daysAgo > 2,
+    };
+  };
+
+  for (const session of sessions) {
+    if (!session.dateIso) continue;
+    const hit = garminByDateIso.get(session.dateIso);
+    if (!hit) continue;
+    const { idx: sIdx, row: todayRow } = hit;
+
+    const sleep = buildMetricSnapshot(
+      'sleep',
+      'Sleep',
+      'h',
+      sIdx,
+      (d) => d.sleepH,
+      (d) => d.sleep28dAvg,
+      null
+    );
+    const hrv = buildMetricSnapshot(
+      'hrv',
+      'HRV',
+      'ms',
+      sIdx,
+      (d) => d.hrv,
+      (d) => d.hrv28dAvg,
+      null
+    );
+    const rhr = buildMetricSnapshot(
+      'rhr',
+      'RHR',
+      'bpm',
+      sIdx,
+      (d) => d.rhr,
+      (d) => d.rhr28dAvg,
+      assumptions.baselineRhr
+    );
+
+    const todayFatigue =
+      todayRow.fatigue !== null && Number.isFinite(todayRow.fatigue) ? todayRow.fatigue : null;
+    let latestFatigue: SessionRecoveryContext['latestFatigue'] = null;
+    for (let i = sIdx; i >= 0; i--) {
+      const f = garminDays[i].fatigue;
+      if (f !== null && Number.isFinite(f)) {
+        const daysAgo = todayRow.dayIndex - garminDays[i].dayIndex;
+        latestFatigue = {
+          value: f,
+          dateIso: garminDays[i].dateIso,
+          dateLabel: garminDays[i].dateLabel,
+          daysAgo,
+          isStale: daysAgo > 2,
+        };
+        break;
+      }
+    }
+
+    const isHighFatigue = todayFatigue !== null && todayFatigue >= 4 && todayFatigue <= 5;
+    const suggestedAdjustments: HighFatigueAdjustmentOption[] = [];
+    if (isHighFatigue && (session.phase === 'Introduce' || session.phase === 'Build')) {
+      const sEps = exercisePlans.filter(
+        (ep) => ep.week === session.week && ep.day === session.day
+      );
+      for (const ep of sEps) {
+        if (ep.isSessionSwap || ep.completedSets > 0) continue;
+        const refLoadLb =
+          ep.loadMode === 'Bodyweight' ? null : (ep.calculatedBaseTopLb ?? ep.baseTopLb);
+        const refReps = ep.calculatedTargetFinalReps;
+        const suggestedOverride = computeSuggestedLighterOverride({
+          targetEp: ep,
+          refLoadLb,
+          refReps,
+          assumptions,
+        });
+        if (!suggestedOverride) continue;
+        const isAlreadyApplied = Boolean(
+          ep.isTargetOverridden &&
+            ep.targetOverride &&
+            ep.targetOverride.reps === suggestedOverride.reps &&
+            ((ep.targetOverride.loadLb === null && suggestedOverride.loadLb === null) ||
+              (ep.targetOverride.loadLb !== null &&
+                suggestedOverride.loadLb !== null &&
+                Math.abs(ep.targetOverride.loadLb - suggestedOverride.loadLb) < 1e-6))
+        );
+        suggestedAdjustments.push({
+          exerciseId: ep.exerciseId,
+          exerciseName: ep.exerciseName,
+          currentLabel: formatTargetLabel(ep.loadMode, refLoadLb, refReps),
+          suggestedOverride,
+          suggestedLabel: formatTargetLabel(
+            ep.loadMode,
+            suggestedOverride.loadLb,
+            suggestedOverride.reps
+          ),
+          isAlreadyApplied,
+        });
+      }
+    }
+
+    session.recovery = {
+      dayIndex: todayRow.dayIndex,
+      dateIso: session.dateIso,
+      sleep,
+      hrv,
+      rhr,
+      todayFatigue,
+      latestFatigue,
+      isHighFatigue,
+      suggestedAdjustments,
+    };
   }
 
   // 4. Treadmill Tests (7 scheduled Thursdays)
