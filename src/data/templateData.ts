@@ -18,6 +18,8 @@ export const DAYS_ORDER: DayOfWeek[] = [
   'Friday',
 ];
 
+export const WEEKS_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+
 export const TREADMILL_TEST_WEEKS = [1, 2, 4, 6, 8, 10, 12] as const;
 
 export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
@@ -46,9 +48,18 @@ export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
   benchGoalLb: 225,
   squatGoalLb: 315,
   deadliftGoalLb: 315,
+  activeMacroPhase: 1,
+  warmupLoadFactor: 0.7,
+  strengthMaintenanceMinReps: 5,
+  strengthMaintenanceMaxReps: 8,
+  longTermRhrTarget: 52,
+  longTermVo2Target: 54,
+  breakDays: {},
+  vacationWeeks: [],
 };
 
 export function getWeekPhase(week: number): Phase {
+  if (week === 0) return 'Warm-up';
   if (week <= 2) return 'Introduce';
   if (week === 4 || week === 8) return 'Deload';
   if (week === 12) return 'Reassess';
@@ -89,7 +100,7 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
     loadMode: 'Per hand',
     tracksE1rm: false,
     defaultTopLoadLb: null,
-    defaultIncrementLb: 2.5,
+    defaultIncrementLb: 5.0,
     defaultRatios: [0.8, 0.9, 1.0],
     setsIntro: 3,
     setsBuild: 3,
@@ -110,7 +121,7 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
     loadMode: 'Per hand',
     tracksE1rm: false,
     defaultTopLoadLb: null,
-    defaultIncrementLb: 2.5,
+    defaultIncrementLb: 5.0,
     defaultRatios: [0.8, 0.9, 1.0],
     setsIntro: 2,
     setsBuild: 3,
@@ -337,15 +348,15 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
   {
     id: 'chest-supported-row',
     index: 13,
-    name: 'Chest-supported row',
+    name: 'Chest-supported incline DB row',
     day: 'Wednesday',
     dayOffset: 2,
     gym: 'Office',
     category: 'Compound',
-    loadMode: 'Total',
+    loadMode: 'Per hand',
     tracksE1rm: false,
     defaultTopLoadLb: null,
-    defaultIncrementLb: 5.0,
+    defaultIncrementLb: 2.5,
     defaultRatios: [0.75, 0.85, 0.92, 1.0],
     setsIntro: 4,
     setsBuild: 4,
@@ -379,7 +390,7 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
   {
     id: 'reverse-pec-deck',
     index: 15,
-    name: 'Reverse pec deck',
+    name: 'Cable face pull',
     day: 'Wednesday',
     dayOffset: 2,
     gym: 'Office',
@@ -473,7 +484,7 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
     loadMode: 'Per hand',
     tracksE1rm: false,
     defaultTopLoadLb: null,
-    defaultIncrementLb: 2.5,
+    defaultIncrementLb: 5.0,
     defaultRatios: [0.75, 0.85, 0.92, 1.0],
     setsIntro: 3,
     setsBuild: 4,
@@ -494,7 +505,7 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
     loadMode: 'Per hand',
     tracksE1rm: false,
     defaultTopLoadLb: null,
-    defaultIncrementLb: 2.5,
+    defaultIncrementLb: 5.0,
     defaultRatios: [0.8, 0.9, 1.0],
     setsIntro: 2,
     setsBuild: 3,
@@ -515,7 +526,7 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
     loadMode: 'Per hand',
     tracksE1rm: false,
     defaultTopLoadLb: null,
-    defaultIncrementLb: 2.5,
+    defaultIncrementLb: 5.0,
     defaultRatios: [0.8, 0.9, 1.0],
     setsIntro: 3,
     setsBuild: 3,
@@ -551,7 +562,7 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
   {
     id: 'leg-press',
     index: 23,
-    name: 'Leg press',
+    name: 'Standard leg press',
     day: 'Friday',
     dayOffset: 4,
     gym: 'Office',
@@ -698,6 +709,13 @@ const DAY_META: Record<
 type RawCardio = [string, number, string, HrZoneType];
 
 const RAW_WEEKLY_CARDIO: Record<number, RawCardio[]> = {
+  0: [
+    ['Easy elliptical + 2×1m pickups', 20, 'Warm-up primer', 'conversational'],
+    ['Easy Muay Thai / elliptical', 15, 'Easy recovery', 'recovery'],
+    ['Easy bike / StairMaster', 15, 'Easy recovery', 'recovery'],
+    ['Treadmill pace rehearsal', 20, 'Conversational', 'conversational'],
+    ['Mobility + recovery bike', 10, 'Easy recovery', 'recovery'],
+  ],
   1: [
     ['Elliptical intervals', 30, 'Intervals 4 × 2 min', 'interval'],
     ['Muay Thai + elliptical', 20, 'Conversational', 'conversational'],
@@ -784,10 +802,8 @@ const RAW_WEEKLY_CARDIO: Record<number, RawCardio[]> = {
   ],
 };
 
-export const SESSION_TEMPLATES: SessionTemplate[] = Array.from(
-  { length: 12 },
-  (_, wi) => {
-    const week = wi + 1;
+export const SESSION_TEMPLATES: SessionTemplate[] = WEEKS_ORDER.map(
+  (week) => {
     const phase = getWeekPhase(week);
     return DAYS_ORDER.map((day, di) => {
       const meta = DAY_META[day];
@@ -797,7 +813,6 @@ export const SESSION_TEMPLATES: SessionTemplate[] = Array.from(
         week,
         day,
         dayOffset: meta.dayOffset,
-        dateOffset: wi * 7 + meta.dayOffset,
         gym: meta.gym,
         trainingFocus: meta.focus,
         phase,
@@ -841,9 +856,14 @@ export function createDefaultTrainingState(): TrainingState {
 
 export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
   {
+    step: '0. Optional Warm-up Week (W0)',
+    detail:
+      'Use Week 0 before Week 1 Monday to groove technique with 2 light sets (~70% load, RPE 5–6), rehearse treadmill pace, and calibrate HR zones without altering Week 1 starting weights.',
+  },
+  {
     step: '1. Set your dates',
     detail:
-      'Assumptions: set Week 1 Monday before logging. Default is Jan 4, 2027. Reported values and target plate milestones are editable.',
+      'Assumptions: set Week 1 Monday before logging. Default is Jan 4, 2027 (Week 0 starts 7 days earlier). Reported values, target plate milestones, and maintenance rep range are editable.',
   },
   {
     step: '2. Calibrate loads',
@@ -853,7 +873,7 @@ export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
   {
     step: '3. Review the session',
     detail:
-      'Weekly Plan: filter Week and Day. Monday apartment intervals; Tuesday office push; Wednesday office pull; Thursday apartment easy; Friday office legs. Weekends rest.',
+      'Weekly Plan: filter Week and Day. Monday apartment intervals; Tuesday office push; Wednesday office pull; Thursday apartment easy; Friday office legs. Weekends rest, and absorb up to two Break Days: tap Break Day on Today to push the rest of the week back a day. Away for a week? Take it as a Vacation Week: that week and all later ones move back two weeks, with a light Return Warm-up before you resume.',
   },
   {
     step: '4. Log your sets',
@@ -861,14 +881,14 @@ export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
       'Set Log: enter actual load, reps, and RPE for active sets. For bodyweight enter reps and RPE only. For unilateral use load per hand/side and reps per side.',
   },
   {
-    step: '5. Progress the pyramid',
+    step: '5. Progress & Maintain',
     detail:
-      'Exercise Plan: final scheduled set and completion drive the next build week. Increase if every set is logged, final reps exceed target by one, and final RPE is ≤ ceiling. Reduce if below target or RPE 10. Otherwise repeat.',
+      'Exercise Plan: increase weight if all sets are logged, final reps exceed target by one, and RPE is ≤ ceiling. Main lifts (Bench 225, Squat 315, Deadlift 315) automatically switch to Maintain Mode once hitting target weight for 5–8 clean reps.',
   },
   {
-    step: '6. Manage volume',
+    step: '6. Manage volume & swap variations',
     detail:
-      'Weeks 1–2 trim accessory sets; weeks 4, 8, 12 reduce sets and load, and do not drive future progression. Build weeks preserve four sets on major lifts and 97 total sets/week.',
+      'W0 runs 2 light warm-up sets (58/wk). Weeks 1–2 trim accessory sets (80/wk); build weeks hit 97/wk; weeks 4, 8, 12 deload (61/wk). Tap Swap on any exercise to rotate joint-friendly, free-weight, or machine variations.',
   },
   {
     step: '7. Log cardio',
@@ -903,7 +923,7 @@ export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Rest between sets',
-    body: '3–4 min main lifts, 90–120 sec secondary compounds, 45–90 sec isolation. Warm-up sets are not counted. Prioritize main lifts, then cardio; trim accessories if time is tight.',
+    body: '3–4 min main lifts, 90–120 sec secondary compounds, 45–90 sec isolation. Timers default shorter in warm-up and deload weeks. Warm-up sets are not counted. Prioritize main lifts, then cardio; trim accessories if time is tight.',
   },
   {
     title: 'Safety & interpretation',
@@ -912,6 +932,10 @@ export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
   {
     title: 'Data conventions',
     body: 'Estimated 1RM = final set load × (1 + reps/30), not a tested max. Volume = recorded load × reps; not directly comparable across machines or bilateral conventions. No switching equipment mid-series.',
+  },
+  {
+    title: '4-Phase Long-Term Roadmap',
+    body: 'This 12-week plan is Phase 1 (Foundation & Strength Drive). Phases 2–4 progressively expand Zone 2 volume, lactate threshold, and polarized 80/20 VO2 work to drive RHR toward ≤ 50–52 bpm while maintaining 2/3-plate lifts inside 5–8 reps.',
   },
   {
     title: 'Calendar & notes',

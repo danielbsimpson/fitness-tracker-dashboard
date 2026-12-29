@@ -89,3 +89,25 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Final-10-seconds timer pulse: one run per second (element is re-keyed each second) */
+@keyframes timer-flash {
+  0% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+.timer-flash {
+  background: rgba(251, 191, 36, 0.38);
+  box-shadow: inset 0 0 0 2px rgba(251, 191, 36, 0.95);
+  animation: timer-flash 1s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .timer-flash {
+    animation: none;
+    opacity: 0.45;
+  }
+}

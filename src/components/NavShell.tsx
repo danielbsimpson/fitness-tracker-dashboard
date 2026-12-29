@@ -15,6 +15,7 @@ import {
 import type { ReactNode } from 'react';
 import type { SyncStatus } from '../hooks/useCloudSync';
 import { formatMmSs } from '../hooks/useTimers';
+import { CountdownFlash } from './CountdownFlash';
 
 export type NavTab = 'today' | 'dashboard' | 'plan' | 'track' | 'more';
 
@@ -29,7 +30,8 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Dumbbell }> = [
 interface NavShellProps {
   activeTab: NavTab;
   onTabChange: (tab: NavTab) => void;
-  activeWeek: number;
+  activeMacroPhase: number;
+  activeWeekLabel: string;
   activePhase: string;
   isDemoMode: boolean;
   onExitDemo: () => void;
@@ -37,6 +39,8 @@ interface NavShellProps {
   onExportXlsx: () => void;
   timerBadgeText: string | null;
   timerActive: boolean;
+  /** Seconds left on the running timer shown in the badge, or null when none runs. */
+  timerRemainingSec: number | null;
   syncStatus: SyncStatus;
   userEmail: string | null;
   onOpenAuth: () => void;
@@ -48,7 +52,8 @@ interface NavShellProps {
 export function NavShell({
   activeTab,
   onTabChange,
-  activeWeek,
+  activeMacroPhase,
+  activeWeekLabel,
   activePhase,
   isDemoMode,
   onExitDemo,
@@ -56,6 +61,7 @@ export function NavShell({
   onExportXlsx,
   timerBadgeText,
   timerActive,
+  timerRemainingSec,
   syncStatus,
   userEmail,
   onOpenAuth,
@@ -111,6 +117,11 @@ export function NavShell({
     }
     return <Cloud className="w-3.5 h-3.5" />;
   };
+
+  const timerFlash = timerRemainingSec !== null && (
+    <CountdownFlash running remainingSec={timerRemainingSec} className="rounded-xl" />
+  );
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
@@ -119,15 +130,15 @@ export function NavShell({
           <div className="flex items-center gap-3">
             <img
               src="./icon.svg"
-              alt="Hybrid 12"
+              alt="Dan's Fitness"
               className="w-10 h-10 rounded-xl ring-1 ring-cyan-400/25 shadow-[0_0_20px_rgba(34,211,238,0.18)]"
             />
             <div>
               <h1 className="font-display text-lg font-bold tracking-tight text-white leading-none">
-                HYBRID 12
+                Dan&apos;s Fitness
               </h1>
               <p className="text-[11px] font-medium text-cyan-300/80 mt-1 tracking-wider uppercase">
-                W{activeWeek} · {activePhase}
+                P{activeMacroPhase} · {activeWeekLabel} · {activePhase}
               </p>
             </div>
           </div>
@@ -174,12 +185,13 @@ export function NavShell({
           <button
             type="button"
             onClick={onOpenTimer}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
+            className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
               timerActive
                 ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45 shadow-[0_0_20px_rgba(34,211,238,0.2)]'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
             }`}
           >
+            {timerFlash}
             <span className="flex items-center gap-2.5">
               <Timer className={`w-4 h-4 ${timerActive ? 'text-cyan-300 animate-pulse' : 'text-slate-400'}`} />
               Timers
@@ -256,15 +268,15 @@ export function NavShell({
           <div className="flex items-center gap-2 min-w-0">
             <img
               src="./icon.svg"
-              alt="Hybrid 12"
+              alt="Dan's Fitness"
               className="w-8 h-8 rounded-lg ring-1 ring-cyan-400/25 shrink-0"
             />
             <div className="min-w-0">
               <div className="font-display text-sm font-bold tracking-tight text-white truncate leading-tight">
-                HYBRID 12
+                Dan&apos;s Fitness
               </div>
               <div className="text-[10px] font-semibold text-cyan-300/85 tracking-wider uppercase truncate">
-                W{activeWeek} · {activePhase}
+                P{activeMacroPhase} · {activeWeekLabel} · {activePhase}
               </div>
             </div>
           </div>
@@ -282,12 +294,13 @@ export function NavShell({
             <button
               type="button"
               onClick={onOpenTimer}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer shrink-0 ${
+              className={`relative inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer shrink-0 ${
                 timerActive
                   ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/45 shadow-[0_0_16px_rgba(34,211,238,0.22)]'
                   : 'bg-white/5 text-slate-200 border-white/10'
               }`}
             >
+              {timerFlash}
               <Timer className={`w-3.5 h-3.5 ${timerActive ? 'text-cyan-300 animate-pulse' : ''}`} />
               <span className="font-tabular">
                 {timerBadgeText ?? formatMmSs(90)}

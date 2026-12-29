@@ -1,5 +1,7 @@
-export type Phase = 'Introduce' | 'Build' | 'Deload' | 'Reassess';
+export type Phase = 'Vacation' | 'Warm-up' | 'Introduce' | 'Build' | 'Deload' | 'Reassess';
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+/** A day a workout can land on once break days push it into the weekend. */
+export type CalendarDay = DayOfWeek | 'Saturday' | 'Sunday';
 export type GymLocation = 'Apartment' | 'Office';
 export type LoadMode = 'Total' | 'Per hand' | 'Per side' | 'Bodyweight';
 export type ExerciseCategory =
@@ -10,13 +12,34 @@ export type ExerciseCategory =
   | 'Core';
 export type ProgressionAction =
   | ''
+  | 'Warm-up'
   | 'Deload'
   | 'Log all sets'
   | 'Increase'
+  | 'Maintain'
   | 'Repeat'
   | 'Reduce'
   | 'Build reps'
-  | 'Reduce reps';
+  | 'Reduce reps'
+  | 'Session swap';
+
+export type SwapScope = 'session' | 'remaining' | 'all-unlogged';
+
+export interface ExerciseSwapSelection {
+  variationId?: string;
+  customName?: string;
+  loadMode: LoadMode;
+  incrementLb: number | null;
+  topLoadLb?: number | null;
+}
+
+export interface SessionExerciseSwap extends ExerciseSwapSelection {
+  kind: 'session' | 'history-lock';
+}
+
+export interface ScheduledVariationChange extends ExerciseSwapSelection {
+  fromWeek: number; // 0..12
+}
 export type SetStatus = '' | 'Logged' | 'Incomplete' | 'Optional / off';
 export type SessionStatus = '' | 'In progress' | 'Done' | 'Skipped';
 export type HrZoneType = 'interval' | 'conversational' | 'recovery';
@@ -47,6 +70,16 @@ export interface GlobalAssumptions {
   benchGoalLb: number;
   squatGoalLb: number;
   deadliftGoalLb: number;
+  activeMacroPhase: 1 | 2 | 3 | 4;
+  warmupLoadFactor: number;
+  strengthMaintenanceMinReps: number;
+  strengthMaintenanceMaxReps: number;
+  longTermRhrTarget: number;
+  longTermVo2Target: number;
+  /** Calendar slots (0 = Monday … 6 = Sunday) taken as breaks, by week key ("w3"). */
+  breakDays: Record<string, number[]>;
+  /** Training weeks (0..12) pushed back by a vacation; see schedule.ts for the timeline. */
+  vacationWeeks: number[];
 }
 
 export interface ExerciseTemplate {
@@ -76,13 +109,57 @@ export interface ExerciseConfigOverride {
   topLoadLb: number | null;
   incrementLb: number | null;
   ratios: number[];
+  selectedVariationId?: string;
+  customVariationName?: string;
+  scheduledChanges?: ScheduledVariationChange[];
+  /** Custom between-set rest; absent means the smart default applies. */
+  restSecOverride?: number;
+}
+
+export interface ExerciseVariation {
+  id: string;
+  slotId: string;
+  name: string;
+  loadMode: LoadMode;
+  incrementLb: number | null;
+  equipment: string;
+  gymFit: 'Apartment' | 'Office' | 'Both';
+  cue: string;
+  isDefault?: boolean;
+}
+
+export interface VariationPreset {
+  id: string;
+  label: string;
+  description: string;
+  mapping: Record<string, string>;
+}
+
+export interface MacroPhaseBlueprint {
+  phaseNumber: 1 | 2 | 3 | 4;
+  name: string;
+  subtitle: string;
+  /** One line on the phase's cardio and strength focus, shown next to its RHR range. */
+  focusSummary: string;
+  weeksRange: string;
+  rhrStartBpm: number;
+  rhrTargetBpm: number;
+  vo2DeltaLabel: string;
+  vo2TargetOffset: number;
+  vo2DefaultTarget: number;
+  treadmillTargetDelta: string;
+  weeklyCardioRange: string;
+  cardioSplit: Array<{ label: string; pct: number; color: string }>;
+  cardioProtocol: string[];
+  strengthStrategy: string;
+  maintenanceRule: string;
+  graduationCriteria: string[];
 }
 
 export interface SessionTemplate {
   week: number; // 1..12
   day: DayOfWeek;
   dayOffset: number; // 0..4
-  dateOffset: number; // 0..81
   gym: GymLocation;
   trainingFocus: string;
   phase: Phase;
@@ -101,6 +178,8 @@ export interface SessionLogInput {
   hardMin: number | null;
   status: SessionStatus;
   notes: string;
+  gymOverride?: GymLocation;
+  exerciseSwaps?: Record<string, SessionExerciseSwap>;
 }
 
 export interface SetLogInput {
@@ -137,8 +216,23 @@ export interface TrainingState {
   sessionLogs: Record<string, SessionLogInput>; // key: "w1-Monday"
   setLogs: Record<string, SetLogInput>; // key: "w1-<exerciseId>-s1"
   exerciseNotes: Record<string, string>; // key: "w1-<exerciseId>"
-  garminDaily: Record<number, GarminDailyInput>; // key: 0..83
+  garminDaily: Record<number, GarminDailyInput>; // key: days from the Week 1 Monday, from -7
   treadmillTests: Record<number, TreadmillTestInput>; // key: week (1,2,4,6,8,10,12)
+}
+
+/** One calendar week of the programme. */
+export interface ProgramWeek {
+  /**
+   * Training weeks keep their number (0..12). A vacation taken before week N, and
+   * the return week after it, get fractional ids just below N so weeks still sort.
+   */
+  id: number;
+  kind: 'training' | 'vacation' | 'return';
+  /** The training week this is, or the one it leads into. */
+  trainingWeek: number;
+  phase: Phase;
+  /** Days from the "Week 1 Monday" setting to this week's Monday. */
+  startOffset: number;
 }
 
 export interface ComputedHrZones {
@@ -155,13 +249,15 @@ export interface ComputedHrZones {
 export interface ComputedSession {
   key: string;
   week: number;
-  day: DayOfWeek;
-  dayOffset: number;
-  dateOffset: number;
-  dateIso: string;
+  day: DayOfWeek; // identifies the workout; see calendarDay for when it happens
+  /** Day the workout lands on after break days, or null when it was dropped. */
+  calendarDay: CalendarDay | null;
+  dateIso: string; // '' when dropped
   dateLabel: string; // e.g. "Mon 1/4"
   shortDate: string; // e.g. "1/4/27"
   gym: GymLocation;
+  defaultGym: GymLocation;
+  isGymOverridden: boolean;
   trainingFocus: string;
   phase: Phase;
   plannedCardio: string;
@@ -186,6 +282,7 @@ export interface ComputedSetLog {
   category: ExerciseCategory;
   week: number;
   day: DayOfWeek;
+  calendarDay: CalendarDay | null;
   dateIso: string;
   shortDate: string;
   setNumber: number; // 1..4
@@ -209,12 +306,27 @@ export interface ComputedExercisePlan {
   key: string;
   week: number;
   day: DayOfWeek;
+  calendarDay: CalendarDay | null;
   gym: GymLocation;
   dateIso: string;
   shortDate: string;
   phase: Phase;
   exerciseId: string;
   exerciseName: string;
+  baseExerciseName: string;
+  plannedExerciseName: string;
+  activeVariationId: string;
+  isSwapped: boolean;
+  isSessionSwap: boolean;
+  isHistoryLocked: boolean;
+  variationEquipment: string;
+  variationCue: string;
+  variationGymFit: 'Apartment' | 'Office' | 'Both';
+  isAvailableAtGym: boolean;
+  dbRackWarning: string | null;
+  goalWeightLb: number | null;
+  inMaintenanceMode: boolean;
+  maintenanceRepRangeLabel: string | null;
   category: ExerciseCategory;
   loadMode: LoadMode;
   tracksE1rm: boolean;
@@ -237,7 +349,7 @@ export interface ComputedExercisePlan {
 }
 
 export interface ComputedGarminDay {
-  dayIndex: number; // 0..83
+  dayIndex: number; // days from the Week 1 Monday; -7 is the first day of Week 0
   week: number;
   dateIso: string;
   dateLabel: string; // e.g. "Mon 1/4"
@@ -259,9 +371,8 @@ export interface ComputedGarminDay {
 
 export interface ComputedTreadmillTest {
   week: number;
-  dayOffset: number;
-  plannedDateIso: string;
-  plannedDateLabel: string; // e.g. "Jan 7"
+  plannedDateIso: string; // '' when its workout was dropped
+  plannedDateLabel: string; // e.g. "Jan 7", or "Dropped"
   actualDate: string;
   speedMph: number;
   inclinePct: number;
@@ -282,6 +393,9 @@ export interface ComputedWeeklyMetric {
   weekStartLabel: string; // e.g. "Jan 4"
   phase: Phase;
   sessionsDone: number;
+  sessionsPlanned: number;
+  /** Workouts pushed past Sunday by break days and not completed anyway. */
+  sessionsDropped: number;
   planMin: number;
   actualMin: number | null;
   plannedSets: number;
@@ -303,8 +417,13 @@ export interface ComputedWeeklyMetric {
 export interface StrengthMilestone {
   id: 'bench' | 'squat' | 'deadlift';
   label: string;
+  plateLabel: string;
+  maintenanceRepRange: string;
   reportedE1rm: number;
   bestLoggedE1rm: number | null;
+  bestWorkingSetOverall: { weightLb: number; reps: number; rpe: number | null } | null;
+  bestWorkingSetAtGoal: { weightLb: number; reps: number; rpe: number | null } | null;
+  isMaintaining: boolean;
   goalLb: number;
   pctOfGoal: number | null;
   baselineWeight: number;
@@ -326,7 +445,8 @@ export interface ComputedDashboard {
   recoveryMilestones: RecoveryMilestone[];
   adherence: {
     sessionsDone: number;
-    sessionsPlanned: number;
+    sessionsPlanned: number; // includes dropped workouts
+    sessionsDropped: number;
     sessionsPct: number;
     cardioMinDone: number;
     cardioMinPlanned: number;
@@ -346,6 +466,8 @@ export interface ComputedWorkbook {
   treadmillTests: ComputedTreadmillTest[];
   weeklyMetrics: ComputedWeeklyMetric[];
   dashboard: ComputedDashboard;
+  /** Every calendar week of the programme in order, vacations and return weeks included. */
+  timeline: ProgramWeek[];
 }
 
 export interface IntervalStep {

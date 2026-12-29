@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { formatMmSs, type IntervalTimerState, type RestTimerState } from '../hooks/useTimers';
 import type { IntervalProtocol } from '../engine/types';
+import { CountdownFlash } from './CountdownFlash';
 
 interface GymTimerDrawerProps {
   open: boolean;
@@ -152,6 +153,7 @@ export function GymTimerDrawer({
             <>
               <div className="flex flex-col items-center">
                 <div className="relative w-48 h-48 flex items-center justify-center">
+                  <CountdownFlash running={rest.running} remainingSec={rest.remainingSec} className="rounded-full" />
                   <svg width="192" height="192" className="-rotate-90">
                     <circle
                       cx="96"
@@ -285,6 +287,11 @@ export function GymTimerDrawer({
                 <div className="space-y-4">
                   <div className="flex flex-col items-center">
                     <div className="relative w-48 h-48 flex items-center justify-center">
+                      <CountdownFlash
+                        running={intervalState.running}
+                        remainingSec={intervalState.remainingSec}
+                        className="rounded-full"
+                      />
                       <svg width="192" height="192" className="-rotate-90">
                         <circle
                           cx="96"

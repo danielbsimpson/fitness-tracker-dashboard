@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
-import { DAYS_ORDER, EXERCISE_TEMPLATES } from '../data/templateData';
+import { EXERCISE_TEMPLATES } from '../data/templateData';
+import { CALENDAR_DAYS, weekLabel, weekName } from '../engine/schedule';
 import type {
   ComputedWorkbook,
   DayOfWeek,
@@ -47,16 +48,31 @@ export function PlanView({
     return true;
   });
 
+  // Vacations have no sessions of their own, so the weekly table shows them as a divider
+  const weeklyRows = computed.timeline
+    .map(({ id, kind }) => ({
+      id,
+      isVacation: kind === 'vacation',
+      sessions: filteredSessions.filter((s) => s.week === id),
+    }))
+    .filter(({ id, isVacation, sessions }) =>
+      isVacation
+        ? gymFilter === 'all' &&
+          statusFilter === 'all' &&
+          (weekFilter === 'all' || id === Number(weekFilter))
+        : sessions.length > 0
+    );
+
   const filteredExercises = computed.exercisePlans.filter((ep) => {
     if (weekFilter !== 'all' && ep.week !== Number(weekFilter)) return false;
-    if (dayFilter !== 'all' && ep.day !== dayFilter) return false;
+    if (dayFilter !== 'all' && (ep.calendarDay ?? 'Dropped') !== dayFilter) return false;
     if (exerciseFilter !== 'all' && ep.exerciseId !== exerciseFilter) return false;
     return true;
   });
 
   const filteredSets = computed.setLogs.filter((sl) => {
     if (weekFilter !== 'all' && sl.week !== Number(weekFilter)) return false;
-    if (dayFilter !== 'all' && sl.day !== dayFilter) return false;
+    if (dayFilter !== 'all' && (sl.calendarDay ?? 'Dropped') !== dayFilter) return false;
     if (exerciseFilter !== 'all' && sl.exerciseId !== exerciseFilter) return false;
     if (statusFilter !== 'all' && (sl.status || 'Open') !== statusFilter) return false;
     return true;
@@ -81,9 +97,9 @@ export function PlanView({
             setStatusFilter('all');
           }}
           options={[
-            { id: 'weekly', label: 'Weekly Plan (60)' },
-            { id: 'exercise', label: 'Exercise Plan (348)' },
-            { id: 'sets', label: 'Set Log (1,164)' },
+            { id: 'weekly', label: `Weekly Plan (${computed.sessions.length})` },
+            { id: 'exercise', label: `Exercise Plan (${computed.exercisePlans.length})` },
+            { id: 'sets', label: `Set Log (${computed.setLogs.length.toLocaleString()})` },
           ]}
         />
       </div>
@@ -96,10 +112,10 @@ export function PlanView({
           onChange={(e) => setWeekFilter(e.target.value)}
           className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
         >
-          <option value="all">All weeks (1–12)</option>
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => (
-            <option key={w} value={String(w)}>
-              Week {w}
+          <option value="all">All weeks (0–12)</option>
+          {computed.timeline.map(({ id }) => (
+            <option key={id} value={String(id)}>
+              {weekName(id)}
             </option>
           ))}
         </select>
@@ -126,7 +142,7 @@ export function PlanView({
               className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
             >
               <option value="all">All days</option>
-              {DAYS_ORDER.map((d) => (
+              {[...CALENDAR_DAYS, 'Dropped'].map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
@@ -139,11 +155,16 @@ export function PlanView({
               className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 max-w-[200px] cursor-pointer"
             >
               <option value="all">All exercises (29)</option>
-              {EXERCISE_TEMPLATES.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.name}
-                </option>
-              ))}
+              {EXERCISE_TEMPLATES.map((ex) => {
+                const activeName =
+                  computed.exercisePlans.find((ep) => ep.exerciseId === ex.id)?.exerciseName ??
+                  ex.name;
+                return (
+                  <option key={ex.id} value={ex.id}>
+                    {activeName}
+                  </option>
+                );
+              })}
             </select>
           </>
         )}
@@ -210,121 +231,147 @@ export function PlanView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {filteredSessions.map((s) => (
-                  <tr key={s.key} className="hover:bg-white/[0.025]">
-                    <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{s.week}</td>
-                    <td className="px-3 py-2 font-tabular text-slate-300">{s.dateLabel}</td>
-                    <td className="px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() => onJumpToSession(s.week, s.day)}
-                        className="inline-flex items-center gap-1 font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer"
-                      >
-                        {s.day.slice(0, 3)}
-                        <ArrowUpRight className="w-3 h-3" />
-                      </button>
-                    </td>
-                    <td className="px-3 py-2 text-slate-400">{s.gym}</td>
-                    <td className="px-3 py-2">
-                      <PhaseBadge phase={s.phase} />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="text"
-                        value={s.plannedCardio}
-                        onChange={(e) =>
-                          onUpdateSession(s.key, { plannedCardio: e.target.value })
-                        }
-                        className="w-44 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="number"
-                        value={s.planMin}
-                        onChange={(e) =>
-                          onUpdateSession(s.key, {
-                            planMin: parseNullableNumber(e.target.value) ?? 0,
-                          })
-                        }
-                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
-                      />
-                    </td>
-                    <td className="px-3 py-2 font-tabular text-slate-300">
-                      {s.hrLow}–{s.hrHigh}
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="number"
-                        placeholder="—"
-                        value={s.actualMin ?? ''}
-                        onChange={(e) =>
-                          onUpdateSession(s.key, {
-                            actualMin: parseNullableNumber(e.target.value),
-                          })
-                        }
-                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="number"
-                        placeholder="—"
-                        value={s.avgHr ?? ''}
-                        onChange={(e) =>
-                          onUpdateSession(s.key, {
-                            avgHr: parseNullableNumber(e.target.value),
-                          })
-                        }
-                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="number"
-                        placeholder="—"
-                        value={s.hardMin ?? ''}
-                        onChange={(e) =>
-                          onUpdateSession(s.key, {
-                            hardMin: parseNullableNumber(e.target.value),
-                          })
-                        }
-                        className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <select
-                        value={s.status}
-                        onChange={(e) =>
-                          onUpdateSession(s.key, {
-                            status: e.target.value as SessionStatus,
-                          })
-                        }
-                        className={`h-8 px-2 rounded-lg border text-xs cursor-pointer ${
-                          s.status === 'Done'
-                            ? 'bg-lime-500/15 border-lime-400/35 text-lime-200'
-                            : 'bg-[#090D16] border-white/8 text-slate-300'
-                        }`}
-                      >
-                        <option value="">—</option>
-                        <option value="In progress">In progress</option>
-                        <option value="Done">Done</option>
-                        <option value="Skipped">Skipped</option>
-                      </select>
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="text"
-                        placeholder="Notes"
-                        value={s.notes}
-                        onChange={(e) =>
-                          onUpdateSession(s.key, { notes: e.target.value })
-                        }
-                        className="w-36 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {weeklyRows.map(({ id, isVacation, sessions }) =>
+                  isVacation ? (
+                    <tr key={id} className="bg-orange-500/[0.06] text-orange-200">
+                      <td className="px-3 py-2.5 font-tabular font-bold">{weekLabel(id)}</td>
+                      <td className="px-3 py-2.5 font-tabular">
+                        {computed.weeklyMetrics.find((m) => m.week === id)?.weekStartLabel}
+                      </td>
+                      <td className="px-3 py-2.5" colSpan={11}>
+                        Vacation week, no workouts planned
+                      </td>
+                    </tr>
+                  ) : (
+                    sessions.map((s) => (
+                      <tr key={s.key} className="hover:bg-white/[0.025]">
+                        <td className="px-3 py-2 font-tabular font-bold text-slate-300">{weekLabel(s.week)}</td>
+                        <td className="px-3 py-2 font-tabular text-slate-300">{s.dateLabel || '—'}</td>
+                        <td className="px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => onJumpToSession(s.week, s.day)}
+                            aria-label={`Open the ${s.trainingFocus} workout in ${weekName(s.week)}`}
+                            className={`inline-flex items-center gap-1 font-semibold cursor-pointer ${
+                              s.calendarDay === null
+                                ? 'text-rose-300 hover:text-rose-200'
+                                : 'text-cyan-300 hover:text-cyan-200'
+                            }`}
+                          >
+                            {s.calendarDay?.slice(0, 3) ?? 'Dropped'}
+                            <ArrowUpRight className="w-3 h-3" />
+                          </button>
+                        </td>
+                        <td className="px-3 py-2 text-slate-400">
+                          <span>{s.gym}</span>
+                          {s.isGymOverridden && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/15 text-amber-200 border border-amber-400/30">
+                              switched
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <PhaseBadge phase={s.phase} />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="text"
+                            value={s.plannedCardio}
+                            onChange={(e) =>
+                              onUpdateSession(s.key, { plannedCardio: e.target.value })
+                            }
+                            className="w-44 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            value={s.planMin}
+                            onChange={(e) =>
+                              onUpdateSession(s.key, {
+                                planMin: parseNullableNumber(e.target.value) ?? 0,
+                              })
+                            }
+                            className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
+                          />
+                        </td>
+                        <td className="px-3 py-2 font-tabular text-slate-300">
+                          {s.hrLow}–{s.hrHigh}
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            placeholder="—"
+                            value={s.actualMin ?? ''}
+                            onChange={(e) =>
+                              onUpdateSession(s.key, {
+                                actualMin: parseNullableNumber(e.target.value),
+                              })
+                            }
+                            className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            placeholder="—"
+                            value={s.avgHr ?? ''}
+                            onChange={(e) =>
+                              onUpdateSession(s.key, {
+                                avgHr: parseNullableNumber(e.target.value),
+                              })
+                            }
+                            className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            placeholder="—"
+                            value={s.hardMin ?? ''}
+                            onChange={(e) =>
+                              onUpdateSession(s.key, {
+                                hardMin: parseNullableNumber(e.target.value),
+                              })
+                            }
+                            className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white focus:outline-none focus:border-cyan-400/50"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <select
+                            value={s.status}
+                            onChange={(e) =>
+                              onUpdateSession(s.key, {
+                                status: e.target.value as SessionStatus,
+                              })
+                            }
+                            className={`h-8 px-2 rounded-lg border text-xs cursor-pointer ${
+                              s.status === 'Done'
+                                ? 'bg-lime-500/15 border-lime-400/35 text-lime-200'
+                                : 'bg-[#090D16] border-white/8 text-slate-300'
+                            }`}
+                          >
+                            <option value="">—</option>
+                            <option value="In progress">In progress</option>
+                            <option value="Done">Done</option>
+                            <option value="Skipped">Skipped</option>
+                          </select>
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="text"
+                            placeholder="Notes"
+                            value={s.notes}
+                            onChange={(e) =>
+                              onUpdateSession(s.key, { notes: e.target.value })
+                            }
+                            className="w-36 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  )
+                )}
               </tbody>
             </table>
           </div>
@@ -360,10 +407,22 @@ export function PlanView({
               <tbody className="divide-y divide-white/5">
                 {filteredExercises.map((ep) => (
                   <tr key={ep.key} className="hover:bg-white/[0.025]">
-                    <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{ep.week}</td>
-                    <td className="px-3 py-2 font-tabular text-slate-400">{ep.shortDate}</td>
+                    <td className="px-3 py-2 font-tabular font-bold text-slate-300">{weekLabel(ep.week)}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-400">{ep.calendarDay === null ? 'Dropped' : ep.shortDate}</td>
                     <td className="px-3 py-2"><PhaseBadge phase={ep.phase} /></td>
-                    <td className="px-3 py-2 font-medium text-white">{ep.exerciseName}</td>
+                    <td className="px-3 py-2 font-medium text-white">
+                      <span>{ep.exerciseName}</span>
+                      {ep.isSessionSwap && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-violet-500/20 text-violet-200 border border-violet-400/35">
+                          Today
+                        </span>
+                      )}
+                      {ep.isHistoryLocked && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-white/10 text-slate-300 border border-white/15">
+                          History
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-2 text-slate-400">{ep.loadMode}</td>
                     <td className="px-3 py-2 font-tabular text-slate-300">{ep.planSets}</td>
                     <td className="px-3 py-2 font-tabular text-slate-300">{fmtNum(ep.baseTopLb, 1)}</td>
@@ -428,8 +487,8 @@ export function PlanView({
                     key={sl.key}
                     className={!sl.planActive ? 'opacity-45' : 'hover:bg-white/[0.025]'}
                   >
-                    <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{sl.week}</td>
-                    <td className="px-3 py-2 text-slate-400">{sl.day.slice(0, 3)}</td>
+                    <td className="px-3 py-2 font-tabular font-bold text-slate-300">{weekLabel(sl.week)}</td>
+                    <td className="px-3 py-2 text-slate-400">{sl.calendarDay?.slice(0, 3) ?? 'Dropped'}</td>
                     <td className="px-3 py-2 font-medium text-white">{sl.exerciseName}</td>
                     <td className="px-3 py-2 font-tabular text-slate-400">{sl.setNumber}</td>
                     <td className="px-3 py-2">{sl.planActive ? 'Yes' : 'No'}</td>

@@ -1,9 +1,11 @@
 import { Flame, HeartPulse, Play } from 'lucide-react';
 import { useState } from 'react';
 import { detectTodayWeekAndDay } from '../engine/calculations';
+import { weekLabel, weekName } from '../engine/schedule';
 import type {
   ComputedWorkbook,
   GarminDailyInput,
+  GlobalAssumptions,
   TreadmillTestInput,
 } from '../engine/types';
 import {
@@ -17,7 +19,7 @@ type TrackSubTab = 'garmin' | 'treadmill' | 'metrics';
 
 interface TrackViewProps {
   computed: ComputedWorkbook;
-  week1Monday: string;
+  assumptions: GlobalAssumptions;
   onUpdateGarmin: (dayIndex: number, patch: Partial<GarminDailyInput>) => void;
   onUpdateTreadmill: (week: number, patch: Partial<TreadmillTestInput>) => void;
   onLaunchTreadmillTimer: () => void;
@@ -25,7 +27,7 @@ interface TrackViewProps {
 
 export function TrackView({
   computed,
-  week1Monday,
+  assumptions,
   onUpdateGarmin,
   onUpdateTreadmill,
   onLaunchTreadmillTimer,
@@ -33,8 +35,10 @@ export function TrackView({
   const [subTab, setSubTab] = useState<TrackSubTab>('garmin');
   const [weekFilter, setWeekFilter] = useState<string>('all');
 
-  const todayInfo = detectTodayWeekAndDay(week1Monday);
-  const todayGarmin = computed.garminDays[todayInfo.dayIndex];
+  const todayInfo = detectTodayWeekAndDay(assumptions);
+  const todayGarmin =
+    computed.garminDays.find((d) => d.dayIndex === todayInfo.dayIndex) ??
+    computed.garminDays[0];
 
   const filteredGarmin = computed.garminDays.filter((d) =>
     weekFilter === 'all' ? true : d.week === Number(weekFilter)
@@ -72,7 +76,7 @@ export function TrackView({
               <div className="flex items-center gap-2">
                 <HeartPulse className="w-4 h-4 text-cyan-300" />
                 <h3 className="font-display font-bold text-white text-sm">
-                  Quick Log · {todayGarmin.dateLabel} (W{todayGarmin.week})
+                  Quick Log · {todayGarmin.dateLabel} ({weekLabel(todayGarmin.week)})
                 </h3>
               </div>
               <span className="font-tabular text-xs text-cyan-300">
@@ -186,10 +190,10 @@ export function TrackView({
               onChange={(e) => setWeekFilter(e.target.value)}
               className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
             >
-              <option value="all">All 84 days (W1–W12)</option>
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => (
-                <option key={w} value={String(w)}>
-                  Week {w}
+              <option value="all">All {computed.garminDays.length} days (W0–W12)</option>
+              {computed.timeline.map(({ id }) => (
+                <option key={id} value={String(id)}>
+                  {weekName(id)}
                 </option>
               ))}
             </select>
@@ -233,7 +237,7 @@ export function TrackView({
                       }
                     >
                       <td className="px-3 py-1.5 font-tabular text-slate-200">{d.dateLabel}</td>
-                      <td className="px-3 py-1.5 font-tabular text-slate-400">W{d.week}</td>
+                      <td className="px-3 py-1.5 font-tabular text-slate-400">{weekLabel(d.week)}</td>
                       <td className="px-2 py-1.5">
                         <input
                           type="number"
@@ -529,10 +533,14 @@ export function TrackView({
               <tbody className="divide-y divide-white/5 font-tabular">
                 {computed.weeklyMetrics.map((w) => (
                   <tr key={w.week} className="hover:bg-white/[0.025]">
-                    <td className="px-3 py-2.5 font-bold text-white">W{w.week}</td>
+                    <td className="px-3 py-2.5 font-bold text-white">{weekLabel(w.week)}</td>
                     <td className="px-3 py-2.5 text-slate-400">{w.weekStartLabel}</td>
                     <td className="px-3 py-2.5 font-sans"><PhaseBadge phase={w.phase} /></td>
-                    <td className="px-3 py-2.5 text-slate-200">{w.sessionsDone}/5</td>
+                    <td className="px-3 py-2.5 text-slate-200">{w.phase === 'Vacation' ? 'Off' : `${w.sessionsDone}/${w.sessionsPlanned}`}
+                      {w.sessionsDropped > 0 && (
+                        <span className="text-rose-300"> · {w.sessionsDropped} dropped</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2.5 text-slate-400">{w.planMin}</td>
                     <td className="px-3 py-2.5 text-cyan-200">{w.actualMin ?? '—'}</td>
                     <td className="px-3 py-2.5 text-cyan-300">

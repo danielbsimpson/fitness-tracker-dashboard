@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildIntervalProtocolForWeek,
+  computeHrZones,
   computeWorkbook,
   roundToIncrement,
   setLogKey,
   sessionKey,
 } from '../calculations';
+import { getVariationsForSlot } from '../../data/exerciseVariations';
 import { createDefaultTrainingState } from '../../data/templateData';
+import type { TrainingState } from '../types';
 
 describe('Hybrid Training 12-week workbook Excel parity', () => {
   it('matches default blank workbook totals, HR zones, and reported e1RMs', () => {
@@ -20,36 +24,45 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
     expect(wb.hrZones.intervalLow).toBe(164);
     expect(wb.hrZones.intervalHigh).toBe(173);
 
-    // Total counts
-    expect(wb.sessions).toHaveLength(60);
-    expect(wb.exercisePlans).toHaveLength(348); // 29 exercises * 12 weeks
-    expect(wb.garminDays).toHaveLength(84);
+    // Total counts (including Week 0 Warm-up week)
+    expect(wb.sessions).toHaveLength(65);
+    expect(wb.exercisePlans).toHaveLength(377); // 29 exercises * 13 weeks (W0–W12)
+    expect(wb.garminDays).toHaveLength(91); // -7..83
     expect(wb.treadmillTests).toHaveLength(7);
-    expect(wb.weeklyMetrics).toHaveLength(12);
+    expect(wb.weeklyMetrics).toHaveLength(13);
 
-    // Adherence planned totals
-    expect(wb.dashboard.adherence.sessionsPlanned).toBe(60);
-    expect(wb.dashboard.adherence.cardioMinPlanned).toBe(1505);
-    expect(wb.dashboard.adherence.setsPlanned).toBe(1022);
+    // Adherence planned totals (W0 adds 5 sessions, 80 min cardio, 58 warm-up sets)
+    expect(wb.dashboard.adherence.sessionsPlanned).toBe(65);
+    expect(wb.dashboard.adherence.cardioMinPlanned).toBe(1585);
+    expect(wb.dashboard.adherence.setsPlanned).toBe(1080);
     expect(wb.dashboard.adherence.sessionsDone).toBe(0);
 
-    // Per-week planned working sets match Excel
-    expect(wb.weeklyMetrics[0].plannedSets).toBe(80); // W1 Intro
-    expect(wb.weeklyMetrics[1].plannedSets).toBe(80); // W2 Intro
-    expect(wb.weeklyMetrics[2].plannedSets).toBe(97); // W3 Build
-    expect(wb.weeklyMetrics[3].plannedSets).toBe(61); // W4 Deload
-    expect(wb.weeklyMetrics[7].plannedSets).toBe(61); // W8 Deload
-    expect(wb.weeklyMetrics[11].plannedSets).toBe(61); // W12 Reassess
+    // Per-week planned working sets match W0 + Excel W1–W12
+    const getPlannedSets = (w: number) =>
+      wb.weeklyMetrics.find((m) => m.week === w)!.plannedSets;
+    expect(getPlannedSets(0)).toBe(58); // W0 Warm-up (29 * 2)
+    expect(getPlannedSets(1)).toBe(80); // W1 Intro
+    expect(getPlannedSets(2)).toBe(80); // W2 Intro
+    expect(getPlannedSets(3)).toBe(97); // W3 Build
+    expect(getPlannedSets(4)).toBe(61); // W4 Deload
+    expect(getPlannedSets(8)).toBe(61); // W8 Deload
+    expect(getPlannedSets(12)).toBe(61); // W12 Reassess
 
-    // Reported e1RMs
+    // Reported e1RMs & plate labels
     const [bench, squat, deadlift] = wb.dashboard.strengthMilestones;
     expect(bench.reportedE1rm).toBe(214.5);
+    expect(bench.plateLabel).toBe('2 plates');
     expect(squat.reportedE1rm).toBe(332.5);
+    expect(squat.plateLabel).toBe('3 plates');
     expect(deadlift.reportedE1rm).toBe(309.2);
+    expect(deadlift.plateLabel).toBe('3 plates');
 
-    // Timezone-safe Week 1 Monday & Week 12 Friday dates
-    expect(wb.sessions[0].dateIso).toBe('2027-01-04');
-    expect(wb.sessions[59].dateIso).toBe('2027-03-26');
+    // Timezone-safe Week 0, Week 1 Monday & Week 12 Friday dates
+    expect(wb.sessions[0].week).toBe(0);
+    expect(wb.sessions[0].dateIso).toBe('2026-12-28');
+    expect(wb.sessions[4].dateIso).toBe('2027-01-01');
+    expect(wb.sessions[5].dateIso).toBe('2027-01-04');
+    expect(wb.sessions[64].dateIso).toBe('2027-03-26');
   });
 
   it('matches exact ascending-pyramid set weights for W1 and W4 Deload', () => {
@@ -166,12 +179,13 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
 
     const wb = computeWorkbook(state);
     // Day 2: window [0..2], non-null RHR = [68, 64] -> 66.0
-    expect(wb.garminDays[2].rhr7dAvg).toBe(66);
+    const getG = (di: number) => wb.garminDays.find((d) => d.dayIndex === di)!;
+    expect(getG(2).rhr7dAvg).toBe(66);
     // Day 8 (W2 Tue): 7d window [2..8], non-null RHR = [64, 60] -> 62.0; 28d window [0..8] = [68, 64, 60] -> 64.0
-    expect(wb.garminDays[8].rhr7dAvg).toBe(62);
-    expect(wb.garminDays[8].rhr28dAvg).toBe(64);
+    expect(getG(8).rhr7dAvg).toBe(62);
+    expect(getG(8).rhr28dAvg).toBe(64);
     // Weekly Metrics W1 Sunday end = day 6 (7d avg of [68, 64] = 66)
-    expect(wb.weeklyMetrics[0].rhr7dEnd).toBe(66);
+    expect(wb.weeklyMetrics.find((m) => m.week === 1)!.rhr7dEnd).toBe(66);
     // Dashboard latest RHR 7d uses last row with non-null RHR (day 8)
     const rhrMilestone = wb.dashboard.recoveryMilestones.find((m) => m.id === 'rhr')!;
     expect(rhrMilestone.latest).toBe(62);
@@ -232,5 +246,149 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
     expect(tm.change).toBe(-5);
     expect(wb.dashboard.adherence.sessionsDone).toBe(1);
     expect(wb.dashboard.adherence.cardioMinDone).toBe(30);
+  });
+
+  it('computes Week 0 Warm-up week without altering Week 1 starting loads', () => {
+    const state = createDefaultTrainingState();
+    // Log Week 0 bench heavily to confirm it never mutates Week 1 baseTopLb
+    state.setLogs[setLogKey(0, 'bench-press', 1)] = { actualLb: 110, actualReps: 10, rpe: 5, notes: '' };
+    state.setLogs[setLogKey(0, 'bench-press', 2)] = { actualLb: 130, actualReps: 8, rpe: 5.5, notes: '' };
+
+    const wb = computeWorkbook(state);
+    const w0Bench = wb.exercisePlans.find((e) => e.week === 0 && e.exerciseId === 'bench-press')!;
+    const w1Bench = wb.exercisePlans.find((e) => e.week === 1 && e.exerciseId === 'bench-press')!;
+
+    expect(w0Bench.phase).toBe('Warm-up');
+    expect(w0Bench.planSets).toBe(2);
+    expect(w0Bench.planTopLb).toBe(roundToIncrement(185 * 0.7, 5)); // 130
+    expect(w0Bench.action).toBe('Warm-up');
+    expect(w0Bench.nextBaseLb).toBe(185);
+    expect(w1Bench.baseTopLb).toBe(185);
+
+    const w0Protocol = buildIntervalProtocolForWeek(0, computeHrZones(state.assumptions));
+    expect(w0Protocol.id).toBe('w0-warmup');
+    expect(w0Protocol.totalMinutes).toBe(20);
+  });
+
+  it('switches big lifts into Maintain Mode at 225/315 lb for 5–8 reps and caps progressions', () => {
+    const state = createDefaultTrainingState();
+    // Bench at 220 x 6 @ RPE 8 -> Increase capped at 225 (not 225+ overshoot)
+    state.exerciseConfigs['bench-press'].topLoadLb = 220;
+    state.setLogs[setLogKey(1, 'bench-press', 1)] = { actualLb: 170, actualReps: 8, rpe: 6.5, notes: '' };
+    state.setLogs[setLogKey(1, 'bench-press', 2)] = { actualLb: 185, actualReps: 8, rpe: 7, notes: '' };
+    state.setLogs[setLogKey(1, 'bench-press', 3)] = { actualLb: 205, actualReps: 6, rpe: 7.5, notes: '' };
+    state.setLogs[setLogKey(1, 'bench-press', 4)] = { actualLb: 220, actualReps: 6, rpe: 8, notes: '' };
+
+    // Week 2: Bench hits 225 x 5 @ RPE 8 -> Maintain at 225
+    state.setLogs[setLogKey(2, 'bench-press', 1)] = { actualLb: 175, actualReps: 8, rpe: 6.5, notes: '' };
+    state.setLogs[setLogKey(2, 'bench-press', 2)] = { actualLb: 190, actualReps: 8, rpe: 7, notes: '' };
+    state.setLogs[setLogKey(2, 'bench-press', 3)] = { actualLb: 205, actualReps: 6, rpe: 7.5, notes: '' };
+    state.setLogs[setLogKey(2, 'bench-press', 4)] = { actualLb: 225, actualReps: 5, rpe: 8, notes: '' };
+
+    // Week 3: Bench hits 225 x 8 @ RPE 7.5 -> still Maintain at 225
+    state.setLogs[setLogKey(3, 'bench-press', 1)] = { actualLb: 175, actualReps: 8, rpe: 6.5, notes: '' };
+    state.setLogs[setLogKey(3, 'bench-press', 2)] = { actualLb: 190, actualReps: 8, rpe: 7, notes: '' };
+    state.setLogs[setLogKey(3, 'bench-press', 3)] = { actualLb: 205, actualReps: 6, rpe: 7.5, notes: '' };
+    state.setLogs[setLogKey(3, 'bench-press', 4)] = { actualLb: 225, actualReps: 8, rpe: 7.5, notes: '' };
+
+    // Week 5: Bench hits 225 x 5 @ RPE 10 -> Reduce (safety guard overrides maintenance)
+    state.setLogs[setLogKey(5, 'bench-press', 1)] = { actualLb: 175, actualReps: 8, rpe: 7, notes: '' };
+    state.setLogs[setLogKey(5, 'bench-press', 2)] = { actualLb: 190, actualReps: 8, rpe: 8, notes: '' };
+    state.setLogs[setLogKey(5, 'bench-press', 3)] = { actualLb: 205, actualReps: 6, rpe: 9, notes: '' };
+    state.setLogs[setLogKey(5, 'bench-press', 4)] = { actualLb: 225, actualReps: 5, rpe: 10, notes: '' };
+
+    // Squat & Deadlift hit 315 x 6 @ RPE 8 -> Maintain at 315
+    state.exerciseConfigs['back-squat'].topLoadLb = 315;
+    state.exerciseConfigs['deadlift'].topLoadLb = 315;
+    for (const s of [1, 2, 3, 4]) {
+      state.setLogs[setLogKey(1, 'back-squat', s)] = {
+        actualLb: s === 4 ? 315 : 250,
+        actualReps: s === 4 ? 6 : 8,
+        rpe: s === 4 ? 8 : 7,
+        notes: '',
+      };
+      state.setLogs[setLogKey(1, 'deadlift', s)] = {
+        actualLb: s === 4 ? 315 : 255,
+        actualReps: s === 4 ? 6 : 6,
+        rpe: s === 4 ? 8 : 7,
+        notes: '',
+      };
+    }
+
+    const wb = computeWorkbook(state);
+    const w1Bench = wb.exercisePlans.find((e) => e.week === 1 && e.exerciseId === 'bench-press')!;
+    const w2Bench = wb.exercisePlans.find((e) => e.week === 2 && e.exerciseId === 'bench-press')!;
+    const w3Bench = wb.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'bench-press')!;
+    const w5Bench = wb.exercisePlans.find((e) => e.week === 5 && e.exerciseId === 'bench-press')!;
+    const w1Squat = wb.exercisePlans.find((e) => e.week === 1 && e.exerciseId === 'back-squat')!;
+    const w1Deadlift = wb.exercisePlans.find((e) => e.week === 1 && e.exerciseId === 'deadlift')!;
+
+    expect(w1Bench.action).toBe('Increase');
+    expect(w1Bench.nextBaseLb).toBe(225);
+    expect(w2Bench.action).toBe('Maintain');
+    expect(w2Bench.nextBaseLb).toBe(225);
+    expect(w2Bench.inMaintenanceMode).toBe(true);
+    expect(w3Bench.action).toBe('Maintain');
+    expect(w3Bench.nextBaseLb).toBe(225);
+    expect(w5Bench.action).toBe('Reduce');
+    expect(w5Bench.nextBaseLb).toBe(roundToIncrement(225 * 0.95, 5));
+
+    expect(w1Squat.action).toBe('Maintain');
+    expect(w1Deadlift.action).toBe('Maintain');
+
+    const [benchM, squatM, deadliftM] = wb.dashboard.strengthMilestones;
+    expect(benchM.isMaintaining).toBe(true);
+    expect(benchM.bestWorkingSetAtGoal).toEqual({ weightLb: 225, reps: 8, rpe: 7.5 });
+    expect(squatM.isMaintaining).toBe(true);
+    expect(deadliftM.isMaintaining).toBe(true);
+  });
+
+  it('resolves exercise variations and custom names across plans and set logs', () => {
+    const state = createDefaultTrainingState();
+    expect(getVariationsForSlot('incline-db-press').length).toBeGreaterThanOrEqual(4);
+
+    state.exerciseConfigs['incline-db-press'] = {
+      ...state.exerciseConfigs['incline-db-press'],
+      selectedVariationId: 'incline-machine-press',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 130,
+    };
+    state.exerciseConfigs['cable-chest-fly'] = {
+      ...state.exerciseConfigs['cable-chest-fly'],
+      customVariationName: 'Converging chest press',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 120,
+    };
+
+    const wb = computeWorkbook(state);
+    const inclineEp = wb.exercisePlans.find((e) => e.week === 1 && e.exerciseId === 'incline-db-press')!;
+    const flyEp = wb.exercisePlans.find((e) => e.week === 1 && e.exerciseId === 'cable-chest-fly')!;
+
+    expect(inclineEp.exerciseName).toBe('Incline machine chest press');
+    expect(inclineEp.baseExerciseName).toBe('Incline dumbbell press');
+    expect(inclineEp.isSwapped).toBe(true);
+    expect(inclineEp.sets[0].exerciseName).toBe('Incline machine chest press');
+
+    expect(flyEp.exerciseName).toBe('Converging chest press');
+    expect(flyEp.isSwapped).toBe(true);
+  });
+});
+
+describe('resting HR target', () => {
+  const rhrTarget = (patch: Partial<TrainingState['assumptions']>) => {
+    const state = createDefaultTrainingState();
+    state.assumptions = { ...state.assumptions, ...patch };
+    return computeWorkbook(state).dashboard.recoveryMilestones.find((m) => m.id === 'rhr')?.target;
+  };
+
+  it('is the editable aspiration while Phase 1 is active', () => {
+    expect(rhrTarget({ activeMacroPhase: 1, rhrAspiration: 58 })).toBe(58);
+  });
+
+  it('is the active phase target from Phase 2 on', () => {
+    expect(rhrTarget({ activeMacroPhase: 2, rhrAspiration: 58 })).toBe(56);
+    expect(rhrTarget({ activeMacroPhase: 3, rhrAspiration: 58 })).toBe(52);
   });
 });

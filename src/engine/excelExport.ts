@@ -1,11 +1,19 @@
 import * as XLSX from 'xlsx';
+import { MACRO_PHASES } from '../data/longTermRoadmap';
+import { resolveExerciseVariation } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES, GUIDE_NOTES, GUIDE_STEPS } from '../data/templateData';
+import { CALENDAR_DAYS, describeWeek, weekLabel } from './schedule';
 import type { ComputedWorkbook, TrainingState } from './types';
 
 function roundOrBlank(val: number | null, digits = 1): number | string {
   if (val === null || !Number.isFinite(val)) return '';
   const f = Math.pow(10, digits);
   return Math.round(val * f) / f;
+}
+
+/** Training weeks stay numeric for sorting; vacation and return weeks show their label. */
+function weekCell(week: number): number | string {
+  return describeWeek(week).kind === 'training' ? week : weekLabel(week);
 }
 
 export function exportWorkbookToXlsx(
@@ -45,6 +53,7 @@ export function exportWorkbookToXlsx(
       computed.dashboard.adherence.sessionsPlanned,
       `${Math.round(computed.dashboard.adherence.sessionsPct * 100)}%`,
     ],
+    ['Sessions dropped by break days', computed.dashboard.adherence.sessionsDropped, '', ''],
     [
       'Cardio minutes',
       computed.dashboard.adherence.cardioMinDone,
@@ -85,9 +94,9 @@ export function exportWorkbookToXlsx(
       'Session notes',
     ],
     ...computed.sessions.map((s) => [
-      s.week,
+      weekCell(s.week),
       s.dateIso,
-      s.day,
+      s.calendarDay ?? 'Dropped',
       s.gym,
       s.trainingFocus,
       s.phase,
@@ -100,7 +109,7 @@ export function exportWorkbookToXlsx(
       s.actualMode,
       s.avgHr ?? '',
       s.hardMin ?? '',
-      s.status,
+      s.status || (s.calendarDay === null ? 'Dropped' : ''),
       s.notes,
     ]),
   ];
@@ -139,6 +148,19 @@ export function exportWorkbookToXlsx(
     ['Bench goal (lb)', assumptions.benchGoalLb],
     ['Squat goal (lb)', assumptions.squatGoalLb],
     ['Deadlift goal (lb)', assumptions.deadliftGoalLb],
+    ['Active macro phase', assumptions.activeMacroPhase],
+    ['Warm-up load factor', assumptions.warmupLoadFactor],
+    ['Maintenance min reps', assumptions.strengthMaintenanceMinReps],
+    ['Maintenance max reps', assumptions.strengthMaintenanceMaxReps],
+    ['Long-term RHR target (bpm)', assumptions.longTermRhrTarget],
+    ['Long-term VO2 target', assumptions.longTermVo2Target],
+    ['Vacation before week', assumptions.vacationWeeks.join(', ')],
+    [
+      'Break days',
+      Object.entries(assumptions.breakDays)
+        .map(([week, slots]) => `${week.toUpperCase()}: ${slots.map((s) => CALENDAR_DAYS[s]).join(', ')}`)
+        .join(' | '),
+    ],
   ];
   const assumRows: Array<Array<string | number>> = [
     [
@@ -164,7 +186,7 @@ export function exportWorkbookToXlsx(
       sp ? sp[0] : '',
       sp ? sp[1] : '',
       '',
-      ex ? ex.name : '',
+      ex ? resolveExerciseVariation(ex, cfg).name : '',
       cfg ? cfg.loadMode : '',
       cfg?.topLoadLb ?? '',
       cfg?.incrementLb ?? '',
@@ -201,7 +223,7 @@ export function exportWorkbookToXlsx(
       'Notes',
     ],
     ...computed.exercisePlans.map((ep) => [
-      ep.week,
+      weekCell(ep.week),
       ep.dateIso,
       ep.phase,
       ep.exerciseName,
@@ -247,9 +269,9 @@ export function exportWorkbookToXlsx(
       'Notes',
     ],
     ...computed.setLogs.map((sl) => [
-      sl.week,
+      weekCell(sl.week),
       sl.dateIso,
-      sl.day,
+      sl.calendarDay ?? 'Dropped',
       sl.exerciseName,
       sl.setNumber,
       sl.planActive ? 'Yes' : 'No',
@@ -290,7 +312,7 @@ export function exportWorkbookToXlsx(
     ],
     ...computed.garminDays.map((g) => [
       g.dateIso,
-      g.week,
+      weekCell(g.week),
       g.rhr ?? '',
       g.hrv ?? '',
       g.vo2 ?? '',
@@ -353,6 +375,7 @@ export function exportWorkbookToXlsx(
       'Week start',
       'Phase',
       'Sessions done',
+      'Sessions dropped',
       'Plan min',
       'Actual min',
       'Planned sets',
@@ -371,10 +394,11 @@ export function exportWorkbookToXlsx(
       'Cardio completion',
     ],
     ...computed.weeklyMetrics.map((w) => [
-      w.week,
+      weekCell(w.week),
       w.weekStartIso,
       w.phase,
       w.sessionsDone,
+      w.sessionsDropped,
       w.planMin,
       w.actualMin ?? '',
       w.plannedSets,
@@ -402,6 +426,37 @@ export function exportWorkbookToXlsx(
     ...GUIDE_NOTES.map((n) => [n.title, n.body]),
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(guideRows), 'START.HERE');
+
+  // 10. 4-Phase Roadmap
+  const roadmapRows: Array<Array<string | number>> = [
+    [
+      'Phase',
+      'Name',
+      'Weeks',
+      'RHR Start (bpm)',
+      'RHR Target (bpm)',
+      'VO2 Target Delta',
+      'Treadmill Delta',
+      'Weekly Cardio',
+      'Strength Strategy',
+      'Maintenance Rule',
+      'Graduation Criteria',
+    ],
+    ...MACRO_PHASES.map((p) => [
+      `Phase ${p.phaseNumber}`,
+      p.name,
+      p.weeksRange,
+      p.rhrStartBpm,
+      p.rhrTargetBpm,
+      p.vo2DeltaLabel,
+      p.treadmillTargetDelta,
+      p.weeklyCardioRange,
+      p.strengthStrategy,
+      p.maintenanceRule,
+      p.graduationCriteria.join(' | '),
+    ]),
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(roadmapRows), '4-Phase Roadmap');
 
   const today = new Date();
   const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;

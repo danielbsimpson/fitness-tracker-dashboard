@@ -1,10 +1,26 @@
 import {
+  DAYS_ORDER,
   EXERCISE_TEMPLATES,
-  SESSION_TEMPLATES,
   TREADMILL_TEST_WEEKS,
-  getWeekPhase,
 } from '../data/templateData';
+import { resolveVariationSelection } from '../data/exerciseVariations';
+import { getMacroPhase, getPhaseRhrRange } from '../data/longTermRoadmap';
+import { getApartmentDbRackWarning, isVariationAvailableAtGym } from './gymRules';
+import {
+  CALENDAR_DAYS,
+  FIRST_DAY_INDEX,
+  describeWeek,
+  getBreakSlots,
+  getTimeline,
+  getWeekSessionTemplates,
+  getWorkoutSlots,
+  lastDayIndex,
+  weekAtDayIndex,
+  weekKey,
+  weekName,
+} from './schedule';
 import type {
+  CalendarDay,
   ComputedDashboard,
   ComputedExercisePlan,
   ComputedGarminDay,
@@ -103,11 +119,11 @@ export function formatMonthDayLabel(dt: Date | null): string {
 }
 
 export function sessionKey(week: number, day: DayOfWeek): string {
-  return `w${week}-${day}`;
+  return `${weekKey(week)}-${day}`;
 }
 
 export function exercisePlanKey(week: number, exerciseId: string): string {
-  return `w${week}-${exerciseId}`;
+  return `${weekKey(week)}-${exerciseId}`;
 }
 
 export function setLogKey(
@@ -115,7 +131,7 @@ export function setLogKey(
   exerciseId: string,
   setNumber: number
 ): string {
-  return `w${week}-${exerciseId}-s${setNumber}`;
+  return `${weekKey(week)}-${exerciseId}-s${setNumber}`;
 }
 
 export function computeHrZones(a: GlobalAssumptions): ComputedHrZones {
@@ -150,6 +166,15 @@ function getPlanSetsAndReps(
   ex: ExerciseTemplate,
   phase: Phase
 ): { planSets: number; reps: number[] } {
+  if (phase === 'Warm-up') {
+    const reps =
+      ex.category === 'Isolation' || ex.category === 'Core'
+        ? [12, 12]
+        : ex.id === 'deadlift'
+          ? [8, 6]
+          : [10, 8];
+    return { planSets: 2, reps };
+  }
   if (phase === 'Introduce') {
     return { planSets: ex.setsIntro, reps: ex.repsIntro };
   }
@@ -157,6 +182,16 @@ function getPlanSetsAndReps(
     return { planSets: ex.setsDeload, reps: ex.repsDeload };
   }
   return { planSets: ex.setsBuild, reps: ex.repsBuild };
+}
+
+function getGoalWeightForExercise(
+  exerciseId: string,
+  assumptions: GlobalAssumptions
+): number | null {
+  if (exerciseId === 'bench-press') return assumptions.benchGoalLb;
+  if (exerciseId === 'back-squat') return assumptions.squatGoalLb;
+  if (exerciseId === 'deadlift') return assumptions.deadliftGoalLb;
+  return null;
 }
 
 function meanOfNonNull(values: Array<number | null>): number | null {
@@ -188,12 +223,30 @@ function getSourceWeekForBase(week: number): number {
 export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const { assumptions } = state;
   const hrZones = computeHrZones(assumptions);
+  const timeline = getTimeline(assumptions);
+  const startOffsetByWeek = new Map(timeline.map((w) => [w.id, w.startOffset]));
+  const weekDate = (week: number, slot: number): Date | null =>
+    addUtcDays(assumptions.week1Monday, (startOffsetByWeek.get(week) ?? 0) + slot);
 
-  // 1. Sessions (60 rows)
-  const sessions: ComputedSession[] = SESSION_TEMPLATES.map((tpl) => {
+  // Where each workout lands once this week's break days have pushed it back
+  const planDay = (
+    week: number,
+    workoutOffset: number
+  ): { calendarDay: CalendarDay | null; date: Date | null } => {
+    const slot = getWorkoutSlots(getBreakSlots(assumptions, week))[workoutOffset] ?? null;
+    return slot === null
+      ? { calendarDay: null, date: null }
+      : { calendarDay: CALENDAR_DAYS[slot], date: weekDate(week, slot) };
+  };
+
+  // 1. Sessions (65 rows, plus 5 per return week)
+  const sessionByWeekDay = new Map<string, ComputedSession>();
+  const sessionTemplates = timeline.flatMap((w) => getWeekSessionTemplates(w.id));
+  const sessions: ComputedSession[] = sessionTemplates.map((tpl) => {
     const key = sessionKey(tpl.week, tpl.day);
     const input = state.sessionLogs[key];
-    const dt = addUtcDays(assumptions.week1Monday, tpl.dateOffset);
+    const { calendarDay, date: dt } = planDay(tpl.week, tpl.dayOffset);
+    const effectiveGym = input?.gymOverride ?? tpl.gym;
     const hrLow =
       tpl.hrZoneType === 'interval'
         ? hrZones.intervalLow
@@ -206,16 +259,17 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         : tpl.hrZoneType === 'conversational'
           ? hrZones.aerobicHigh
           : hrZones.recoveryHigh;
-    return {
+    const row: ComputedSession = {
       key,
       week: tpl.week,
       day: tpl.day,
-      dayOffset: tpl.dayOffset,
-      dateOffset: tpl.dateOffset,
+      calendarDay,
       dateIso: dt ? formatIsoUtc(dt) : '',
       dateLabel: formatDayMonthLabel(dt),
       shortDate: formatShortDate(dt),
-      gym: tpl.gym,
+      gym: effectiveGym,
+      defaultGym: tpl.gym,
+      isGymOverridden: effectiveGym !== tpl.gym,
       trainingFocus: tpl.trainingFocus,
       phase: tpl.phase,
       plannedCardio: input?.plannedCardio ?? tpl.plannedCardio,
@@ -231,17 +285,21 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       status: input?.status ?? '',
       notes: input?.notes ?? '',
     };
+    sessionByWeekDay.set(key, row);
+    return row;
   });
 
-  // 2. Exercise Plan (348 rows) & Set Log (1,164 rows)
+  // 2. Exercise Plan (377 rows) & Set Log (1,261 rows) for W0–W12, plus any return weeks
   const exercisePlans: ComputedExercisePlan[] = [];
   const setLogs: ComputedSetLog[] = [];
   const nextBaseByWeekEx = new Map<string, number | null>();
+  const plannedTrackKeyByWeekEx = new Map<string, string>();
   const epByWeekEx = new Map<string, ComputedExercisePlan>();
+  const maintenanceReachedByEx = new Set<string>();
   let globalSetCounter = 0;
 
-  for (let week = 1; week <= 12; week++) {
-    const phase = getWeekPhase(week);
+  for (const { id: week, kind, trainingWeek, phase } of timeline) {
+    if (kind === 'vacation') continue;
     for (const ex of EXERCISE_TEMPLATES) {
       const config = state.exerciseConfigs[ex.id] ?? {
         loadMode: ex.loadMode,
@@ -249,38 +307,106 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         incrementLb: ex.defaultIncrementLb,
         ratios: ex.defaultRatios,
       };
-      const loadMode = config.loadMode;
+      const sk = sessionKey(week, ex.day);
+      const sessionGym = sessionByWeekDay.get(sk)?.gym ?? ex.gym;
+
+      // Resolve week-effective scheduled variation (latest entry with fromWeek <= week)
+      const scheduledChanges = config.scheduledChanges ?? [];
+      let activeScheduled = null as (typeof scheduledChanges)[number] | null;
+      for (const ch of scheduledChanges) {
+        if (ch.fromWeek <= week && (!activeScheduled || ch.fromWeek >= activeScheduled.fromWeek)) {
+          activeScheduled = ch;
+        }
+      }
+
+      const plannedSelection = activeScheduled
+        ? { variationId: activeScheduled.variationId, customName: activeScheduled.customName }
+        : { variationId: config.selectedVariationId, customName: config.customVariationName };
+      const plannedVar = resolveVariationSelection(ex, plannedSelection);
+      const plannedLoadMode = activeScheduled ? activeScheduled.loadMode : config.loadMode;
+      const plannedInc = activeScheduled ? activeScheduled.incrementLb : config.incrementLb;
+      const plannedStartingTopLb = activeScheduled
+        ? (activeScheduled.topLoadLb ?? null)
+        : (config.topLoadLb !== null && Number.isFinite(config.topLoadLb)
+            ? config.topLoadLb
+            : null);
+
+      const sessionSwap = state.sessionLogs[sk]?.exerciseSwaps?.[ex.id];
+      const isSessionSwap = sessionSwap?.kind === 'session';
+      const isHistoryLocked = sessionSwap?.kind === 'history-lock';
+
+      const resolvedVar = sessionSwap
+        ? resolveVariationSelection(ex, {
+            variationId: sessionSwap.variationId,
+            customName: sessionSwap.customName,
+          })
+        : plannedVar;
+
+      const loadMode = sessionSwap ? sessionSwap.loadMode : plannedLoadMode;
       const isBodyweight = loadMode === 'Bodyweight';
-      const inc = config.incrementLb;
+      const inc = sessionSwap ? sessionSwap.incrementLb : plannedInc;
       const ratios =
         config.ratios.length >= 3 ? config.ratios : ex.defaultRatios;
+      const goalWeightLb = getGoalWeightForExercise(ex.id, assumptions);
+
+      const plannedTrackKey = isHistoryLocked
+        ? `${resolvedVar.activeVariationId}|${loadMode}`
+        : `${plannedVar.activeVariationId}|${plannedLoadMode}`;
+      const trackStartTopLb = isHistoryLocked
+        ? (sessionSwap?.topLoadLb ?? null)
+        : plannedStartingTopLb;
 
       const { planSets, reps } = getPlanSetsAndReps(ex, phase);
-      const dt = addUtcDays(assumptions.week1Monday, (week - 1) * 7 + ex.dayOffset);
+      const { calendarDay, date: dt } = planDay(week, ex.dayOffset);
       const dateIso = dt ? formatIsoUtc(dt) : '';
       const shortDate = formatShortDate(dt);
       const epKey = exercisePlanKey(week, ex.id);
 
-      // Base top lb (W5 skips W4, W9 skips W8)
-      let baseTopLb: number | null = null;
-      if (isBodyweight) {
-        baseTopLb = null;
-      } else if (week === 1) {
-        baseTopLb =
-          config.topLoadLb !== null && Number.isFinite(config.topLoadLb)
-            ? config.topLoadLb
+      // Compute incoming base top load along the matching variation track
+      let incomingBaseTopLb: number | null = null;
+      const trackIsBw = isHistoryLocked ? isBodyweight : plannedLoadMode === 'Bodyweight';
+      if (trackIsBw) {
+        incomingBaseTopLb = null;
+      } else if (trainingWeek === 0 || trainingWeek === 1) {
+        incomingBaseTopLb =
+          trackStartTopLb !== null && Number.isFinite(trackStartTopLb)
+            ? trackStartTopLb
             : null;
       } else {
-        const srcWeek = getSourceWeekForBase(week);
+        // A return week previews the week it leads into, which ignores it and reads the same source
+        const srcWeek = getSourceWeekForBase(trainingWeek);
         const srcKey = exercisePlanKey(srcWeek, ex.id);
-        const prev = nextBaseByWeekEx.get(srcKey);
-        baseTopLb = prev !== undefined ? prev : null;
+        if (plannedTrackKeyByWeekEx.get(srcKey) === plannedTrackKey) {
+          const prev = nextBaseByWeekEx.get(srcKey);
+          incomingBaseTopLb = prev !== undefined ? prev : null;
+        } else {
+          // Track changed (e.g., remaining-week swap or history lock) -> start fresh
+          incomingBaseTopLb =
+            trackStartTopLb !== null && Number.isFinite(trackStartTopLb)
+              ? trackStartTopLb
+              : null;
+        }
       }
 
-      // Plan top lb (Deload / Reassess applies deloadLoadFactor rounded to increment)
+      const baseTopLb: number | null = incomingBaseTopLb;
+
+      // Plan top lb (explicit single-session swap topLoadLb applies directly even on Deload)
       let planTopLb: number | null = null;
-      if (!isBodyweight && baseTopLb !== null) {
-        if ((phase === 'Deload' || phase === 'Reassess') && inc && inc > 0) {
+      if (isSessionSwap) {
+        planTopLb =
+          !isBodyweight &&
+          sessionSwap?.topLoadLb !== undefined &&
+          sessionSwap?.topLoadLb !== null &&
+          Number.isFinite(sessionSwap.topLoadLb)
+            ? sessionSwap.topLoadLb
+            : null;
+      } else if (!isBodyweight && baseTopLb !== null) {
+        if (phase === 'Warm-up' && inc && inc > 0) {
+          planTopLb = roundToIncrement(
+            baseTopLb * assumptions.warmupLoadFactor,
+            inc
+          );
+        } else if ((phase === 'Deload' || phase === 'Reassess') && inc && inc > 0) {
           planTopLb = roundToIncrement(
             baseTopLb * assumptions.deloadLoadFactor,
             inc
@@ -290,20 +416,27 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         }
       }
 
+      // Single-session swaps never count toward Big 3 barbell e1RM / milestones
+      const effectiveTracksE1rm = !isSessionSwap && ex.tracksE1rm && loadMode === 'Total';
+
       const numSlots = ex.defaultRatios.length; // 3 or 4 rows per exercise in Set Log
       const firstGlobalSet = globalSetCounter + 1;
       const epSets: ComputedSetLog[] = [];
       let completedSets = 0;
       let volumeSum = 0;
 
-      // Denominator matches Excel: ratio at planSets (1-indexed)
-      const denomRatio = ratios[planSets - 1] ?? 1;
+      // Denominator matches Excel: ratio at planSets (1-indexed); Warm-up uses [0.85, 1.0]
+      const warmupRatios = [0.85, 1.0];
+      const denomRatio = phase === 'Warm-up' ? 1 : (ratios[planSets - 1] ?? 1);
 
       for (let s = 1; s <= numSlots; s++) {
         globalSetCounter++;
         const planActive = s <= planSets;
         const planReps = planActive ? (reps[s - 1] ?? null) : null;
-        const ratio = ratios[s - 1] ?? 1;
+        const ratio =
+          phase === 'Warm-up'
+            ? (warmupRatios[s - 1] ?? 1)
+            : (ratios[s - 1] ?? 1);
 
         let planLb: number | null = null;
         if (
@@ -358,7 +491,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         }
 
         const e1rmLb =
-          ex.tracksE1rm && isLogged && actualLb !== null && actualReps !== null
+          effectiveTracksE1rm && isLogged && actualLb !== null && actualReps !== null
             ? actualLb * (1 + actualReps / 30)
             : null;
 
@@ -366,10 +499,11 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           key: slKey,
           exercisePlanKey: epKey,
           exerciseId: ex.id,
-          exerciseName: ex.name,
+          exerciseName: resolvedVar.name,
           category: ex.category,
           week,
           day: ex.day,
+          calendarDay,
           dateIso,
           shortDate,
           setNumber: s,
@@ -382,7 +516,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           isLogged,
           volumeLbReps,
           e1rmLb,
-          tracksE1rm: ex.tracksE1rm,
+          tracksE1rm: effectiveTracksE1rm,
           loadMode,
           status,
           notes,
@@ -403,12 +537,16 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const finalRpe =
         finalActiveSet && finalActiveSet.isLogged ? finalActiveSet.rpe : null;
       const finalE1rmLb =
-        ex.tracksE1rm && finalActiveSet && finalActiveSet.isLogged
+        effectiveTracksE1rm && finalActiveSet && finalActiveSet.isLogged
           ? finalActiveSet.e1rmLb
           : null;
 
       let action: ProgressionAction = '';
-      if (phase === 'Deload' || phase === 'Reassess') {
+      if (isSessionSwap) {
+        action = 'Session swap';
+      } else if (phase === 'Warm-up') {
+        action = 'Warm-up';
+      } else if (phase === 'Deload' || phase === 'Reassess') {
         action = 'Deload';
       } else if (completedSets === 0) {
         action = '';
@@ -421,6 +559,16 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       ) {
         action = isBodyweight ? 'Reduce reps' : 'Reduce';
       } else if (
+        effectiveTracksE1rm &&
+        goalWeightLb !== null &&
+        finalLb !== null &&
+        finalReps !== null &&
+        finalLb >= goalWeightLb &&
+        finalReps >= assumptions.strengthMaintenanceMinReps
+      ) {
+        action = 'Maintain';
+        maintenanceReachedByEx.add(ex.id);
+      } else if (
         finalReps !== null &&
         finalRpe !== null &&
         finalReps >= ex.targetFinalReps + 1 &&
@@ -432,16 +580,29 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       }
 
       let nextBaseLb: number | null = null;
-      if (!isBodyweight) {
-        if (action === 'Deload' || action === 'Log all sets' || action === '') {
+      if (isSessionSwap) {
+        // Carry incoming base weight forward untouched across single-session swap
+        nextBaseLb = incomingBaseTopLb;
+      } else if (!isBodyweight) {
+        if (
+          action === 'Warm-up' ||
+          action === 'Deload' ||
+          action === 'Log all sets' ||
+          action === ''
+        ) {
           nextBaseLb = baseTopLb;
+        } else if (action === 'Maintain' && goalWeightLb !== null) {
+          nextBaseLb = goalWeightLb;
         } else if (action === 'Reduce' && finalLb !== null && inc && inc > 0) {
           nextBaseLb = Math.max(
             inc,
             roundToIncrement(finalLb * (1 - assumptions.reduceLoadFraction), inc)
           );
         } else if (action === 'Increase' && finalLb !== null && inc && inc > 0) {
-          nextBaseLb = finalLb + inc;
+          nextBaseLb =
+            effectiveTracksE1rm && goalWeightLb !== null
+              ? Math.min(goalWeightLb, finalLb + inc)
+              : finalLb + inc;
         } else if (action === 'Repeat' && finalLb !== null) {
           nextBaseLb = finalLb;
         } else {
@@ -449,21 +610,59 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         }
       }
 
+      plannedTrackKeyByWeekEx.set(epKey, plannedTrackKey);
       nextBaseByWeekEx.set(epKey, nextBaseLb);
+
+      const inMaintenanceMode = Boolean(
+        !isSessionSwap &&
+          effectiveTracksE1rm &&
+          goalWeightLb !== null &&
+          (action === 'Maintain' ||
+            maintenanceReachedByEx.has(ex.id) ||
+            (baseTopLb !== null && baseTopLb >= goalWeightLb))
+      );
+
+      const isAvailableAtGym = isVariationAvailableAtGym(resolvedVar.gymFit, sessionGym);
+      const dbRackWarning = getApartmentDbRackWarning(
+        sessionGym,
+        loadMode,
+        resolvedVar.equipment,
+        resolvedVar.name,
+        planTopLb,
+        epSets
+      );
 
       const computedEp: ComputedExercisePlan = {
         key: epKey,
         week,
         day: ex.day,
-        gym: ex.gym,
+        calendarDay,
+        gym: sessionGym,
         dateIso,
         shortDate,
         phase,
         exerciseId: ex.id,
-        exerciseName: ex.name,
+        exerciseName: resolvedVar.name,
+        baseExerciseName: ex.name,
+        plannedExerciseName: plannedVar.name,
+        activeVariationId: resolvedVar.activeVariationId,
+        isSwapped: resolvedVar.isSwapped,
+        isSessionSwap,
+        isHistoryLocked,
+        variationEquipment: resolvedVar.equipment,
+        variationCue: resolvedVar.cue,
+        variationGymFit: resolvedVar.gymFit,
+        isAvailableAtGym,
+        dbRackWarning,
+        goalWeightLb,
+        inMaintenanceMode,
+        maintenanceRepRangeLabel:
+          goalWeightLb !== null
+            ? `${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps @ ${goalWeightLb} lb`
+            : null,
         category: ex.category,
         loadMode,
-        tracksE1rm: ex.tracksE1rm,
+        tracksE1rm: effectiveTracksE1rm,
         planSets,
         baseTopLb,
         planTopLb,
@@ -486,9 +685,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     }
   }
 
-  // 3. Garmin Daily (84 calendar days: offsets 0..83)
+  // 3. Garmin Daily (one row per calendar day: offsets -7..83, plus 14 days per vacation)
   const garminDays: ComputedGarminDay[] = [];
-  for (let i = 0; i < 84; i++) {
+  for (let i = FIRST_DAY_INDEX; i <= lastDayIndex(timeline); i++) {
     const dt = addUtcDays(assumptions.week1Monday, i);
     const input = state.garminDaily[i];
     const rhr = input?.rhr ?? null;
@@ -499,17 +698,18 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     const fatigue = input?.fatigue ?? null;
     const notes = input?.notes ?? '';
 
-    const rhrWindow7 = [...garminDays.slice(Math.max(0, i - 6)).map((d) => d.rhr), rhr];
-    const rhrWindow28 = [...garminDays.slice(Math.max(0, i - 27)).map((d) => d.rhr), rhr];
-    const hrvWindow7 = [...garminDays.slice(Math.max(0, i - 6)).map((d) => d.hrv), hrv];
-    const hrvWindow28 = [...garminDays.slice(Math.max(0, i - 27)).map((d) => d.hrv), hrv];
-    const sleepWindow7 = [...garminDays.slice(Math.max(0, i - 6)).map((d) => d.sleepH), sleepH];
-    const sleepWindow28 = [...garminDays.slice(Math.max(0, i - 27)).map((d) => d.sleepH), sleepH];
-    const vo2Window7 = [...garminDays.slice(Math.max(0, i - 6)).map((d) => d.vo2), vo2];
+    const arrLen = garminDays.length;
+    const rhrWindow7 = [...garminDays.slice(Math.max(0, arrLen - 6)).map((d) => d.rhr), rhr];
+    const rhrWindow28 = [...garminDays.slice(Math.max(0, arrLen - 27)).map((d) => d.rhr), rhr];
+    const hrvWindow7 = [...garminDays.slice(Math.max(0, arrLen - 6)).map((d) => d.hrv), hrv];
+    const hrvWindow28 = [...garminDays.slice(Math.max(0, arrLen - 27)).map((d) => d.hrv), hrv];
+    const sleepWindow7 = [...garminDays.slice(Math.max(0, arrLen - 6)).map((d) => d.sleepH), sleepH];
+    const sleepWindow28 = [...garminDays.slice(Math.max(0, arrLen - 27)).map((d) => d.sleepH), sleepH];
+    const vo2Window7 = [...garminDays.slice(Math.max(0, arrLen - 6)).map((d) => d.vo2), vo2];
 
     garminDays.push({
       dayIndex: i,
-      week: Math.floor(i / 7) + 1,
+      week: weekAtDayIndex(timeline, i).id,
       dateIso: dt ? formatIsoUtc(dt) : '',
       dateLabel: formatDayMonthLabel(dt),
       rhr,
@@ -533,8 +733,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const treadmillTests: ComputedTreadmillTest[] = [];
   let baselineTest: ComputedTreadmillTest | null = null;
   for (const week of TREADMILL_TEST_WEEKS) {
-    const dayOffset = (week - 1) * 7 + 3; // Thursday
-    const dt = addUtcDays(assumptions.week1Monday, dayOffset);
+    const { calendarDay, date: dt } = planDay(week, 3); // Part of Thursday's workout
     const input = state.treadmillTests[week];
     const final5mHr = input?.final5mHr ?? null;
     const actualSpeed = input?.actualSpeed ?? null;
@@ -556,9 +755,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
     const row: ComputedTreadmillTest = {
       week,
-      dayOffset,
       plannedDateIso: dt ? formatIsoUtc(dt) : '',
-      plannedDateLabel: formatMonthDayLabel(dt),
+      plannedDateLabel: calendarDay === null ? 'Dropped' : formatMonthDayLabel(dt),
       actualDate: input?.actualDate ?? '',
       speedMph: assumptions.treadmillSpeedMph,
       inclinePct: assumptions.treadmillInclinePct,
@@ -591,15 +789,18 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const treadmillByWeek = new Map<number, ComputedTreadmillTest>();
   for (const t of treadmillTests) treadmillByWeek.set(t.week, t);
 
-  // 5. Weekly Metrics (12 rows)
+  // 5. Weekly Metrics (one row per calendar week: W0–W12 plus vacation and return weeks)
   const weeklyMetrics: ComputedWeeklyMetric[] = [];
-  for (let week = 1; week <= 12; week++) {
+  for (const { id: week, phase } of timeline) {
     const wSessions = sessions.filter((s) => s.week === week);
     const wEps = exercisePlans.filter((ep) => ep.week === week);
-    const wGarmin = garminDays.slice((week - 1) * 7, week * 7);
+    const wGarmin = garminDays.filter((d) => d.week === week);
     const sundayGarmin = wGarmin[6];
 
     const sessionsDone = wSessions.filter((s) => s.status === 'Done').length;
+    const sessionsDropped = wSessions.filter(
+      (s) => s.calendarDay === null && s.status !== 'Done'
+    ).length;
     const planMin = wSessions.reduce((acc, s) => acc + s.planMin, 0);
     const actualMins = wSessions
       .map((s) => s.actualMin)
@@ -632,13 +833,15 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     const cardioCompletion =
       actualMin === null || planMin === 0 ? null : actualMin / planMin;
 
-    const monDt = addUtcDays(assumptions.week1Monday, (week - 1) * 7);
+    const monDt = weekDate(week, 0);
     weeklyMetrics.push({
       week,
       weekStartIso: monDt ? formatIsoUtc(monDt) : '',
       weekStartLabel: formatMonthDayLabel(monDt),
-      phase: getWeekPhase(week),
+      phase,
       sessionsDone,
+      sessionsPlanned: wSessions.length,
+      sessionsDropped,
       planMin,
       actualMin,
       plannedSets,
@@ -705,13 +908,61 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const setsDoneTotal = weeklyMetrics.reduce((a, w) => a + w.loggedSets, 0);
   const setsPlannedTotal = weeklyMetrics.reduce((a, w) => a + w.plannedSets, 0);
 
+  const findBestWorkingSet = (
+    exerciseId: string,
+    minGoalLb?: number
+  ): { weightLb: number; reps: number; rpe: number | null } | null => {
+    let best: { weightLb: number; reps: number; rpe: number | null } | null = null;
+    for (const sl of setLogs) {
+      if (
+        sl.exerciseId !== exerciseId ||
+        !sl.tracksE1rm ||
+        !sl.isLogged ||
+        sl.actualLb === null ||
+        sl.actualReps === null
+      ) {
+        continue;
+      }
+      if (minGoalLb !== undefined) {
+        if (
+          sl.actualLb < minGoalLb ||
+          sl.actualReps < assumptions.strengthMaintenanceMinReps ||
+          (sl.rpe !== null && sl.rpe >= 10)
+        ) {
+          continue;
+        }
+      }
+      if (
+        !best ||
+        sl.actualLb > best.weightLb ||
+        (sl.actualLb === best.weightLb && sl.actualReps > best.reps)
+      ) {
+        best = { weightLb: sl.actualLb, reps: sl.actualReps, rpe: sl.rpe };
+      }
+    }
+    return best;
+  };
+
+  const maintenanceRepRange = `${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps`;
+  const benchBestOverall = findBestWorkingSet('bench-press');
+  const benchBestAtGoal = findBestWorkingSet('bench-press', assumptions.benchGoalLb);
+  const squatBestOverall = findBestWorkingSet('back-squat');
+  const squatBestAtGoal = findBestWorkingSet('back-squat', assumptions.squatGoalLb);
+  const deadliftBestOverall = findBestWorkingSet('deadlift');
+  const deadliftBestAtGoal = findBestWorkingSet('deadlift', assumptions.deadliftGoalLb);
+
   const dashboard: ComputedDashboard = {
     strengthMilestones: [
       {
         id: 'bench',
         label: 'Bench press',
+        plateLabel: '2 plates',
+        maintenanceRepRange,
         reportedE1rm: benchReported,
         bestLoggedE1rm: benchBest,
+        bestWorkingSetOverall: benchBestOverall,
+        bestWorkingSetAtGoal: benchBestAtGoal,
+        isMaintaining: benchBestAtGoal !== null,
         goalLb: assumptions.benchGoalLb,
         pctOfGoal:
           benchBest !== null && assumptions.benchGoalLb > 0
@@ -723,8 +974,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       {
         id: 'squat',
         label: 'Squat',
+        plateLabel: '3 plates',
+        maintenanceRepRange,
         reportedE1rm: squatReported,
         bestLoggedE1rm: squatBest,
+        bestWorkingSetOverall: squatBestOverall,
+        bestWorkingSetAtGoal: squatBestAtGoal,
+        isMaintaining: squatBestAtGoal !== null,
         goalLb: assumptions.squatGoalLb,
         pctOfGoal:
           squatBest !== null && assumptions.squatGoalLb > 0
@@ -736,8 +992,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       {
         id: 'deadlift',
         label: 'Deadlift',
+        plateLabel: '3 plates',
+        maintenanceRepRange,
         reportedE1rm: deadliftReported,
         bestLoggedE1rm: deadliftBest,
+        bestWorkingSetOverall: deadliftBestOverall,
+        bestWorkingSetAtGoal: deadliftBestAtGoal,
+        isMaintaining: deadliftBestAtGoal !== null,
         goalLb: assumptions.deadliftGoalLb,
         pctOfGoal:
           deadliftBest !== null && assumptions.deadliftGoalLb > 0
@@ -754,7 +1015,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         unit: 'bpm',
         baseline: assumptions.baselineRhr,
         latest: latestRhr7d,
-        target: assumptions.rhrAspiration,
+        target: getPhaseRhrRange(getMacroPhase(assumptions.activeMacroPhase), assumptions).targetBpm,
         change:
           latestRhr7d !== null ? latestRhr7d - assumptions.baselineRhr : null,
       },
@@ -786,6 +1047,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     adherence: {
       sessionsDone: sessionsDoneTotal,
       sessionsPlanned: sessions.length,
+      sessionsDropped: weeklyMetrics.reduce((a, w) => a + w.sessionsDropped, 0),
       sessionsPct:
         sessions.length > 0 ? sessionsDoneTotal / sessions.length : 0,
       cardioMinDone: cardioMinDoneTotal,
@@ -809,6 +1071,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     treadmillTests,
     weeklyMetrics,
     dashboard,
+    timeline,
   };
 }
 
@@ -816,8 +1079,28 @@ export function buildIntervalProtocolForWeek(
   week: number,
   hrZones: ComputedHrZones
 ): IntervalProtocol {
+  const { kind } = describeWeek(week);
   const intervalLabel = `${hrZones.intervalLow}–${hrZones.intervalHigh} bpm`;
   const easyLabel = `${hrZones.aerobicLow}–${hrZones.aerobicHigh} bpm`;
+
+  // Return weeks ease back in with Week 0's primer, which also stands in during a vacation
+  if (week === 0 || kind !== 'training') {
+    return {
+      id: 'w0-warmup',
+      title: 'Warm-up Primer (2 × 1 min)',
+      summary: '8m easy warm-up · 2×1m brisk pickups / 2m easy recovery · 7m cooldown',
+      weeksLabel: weekName(week),
+      totalMinutes: 20,
+      steps: [
+        { label: 'Easy Warm-up', kind: 'warmup', durationSec: 8 * 60, targetHrLabel: easyLabel },
+        { label: 'Brisk Pickup 1/2', kind: 'hard', durationSec: 1 * 60, targetHrLabel: 'Moderate-hard (~85%)' },
+        { label: 'Easy Recovery 1/1', kind: 'recovery', durationSec: 2 * 60, targetHrLabel: easyLabel },
+        { label: 'Brisk Pickup 2/2', kind: 'hard', durationSec: 1 * 60, targetHrLabel: 'Moderate-hard (~85%)' },
+        { label: 'Easy Recovery', kind: 'recovery', durationSec: 1 * 60, targetHrLabel: easyLabel },
+        { label: 'Cooldown', kind: 'cooldown', durationSec: 7 * 60, targetHrLabel: 'Easy < 130 bpm' },
+      ],
+    };
+  }
 
   if (week === 4 || week === 8) {
     const steps: IntervalStep[] = [
@@ -1015,35 +1298,44 @@ export function buildTreadmillTestProtocol(
   };
 }
 
-export function getSuggestedRestSeconds(category: string): number {
-  if (category === 'Main') return 210; // 3.5 min
-  if (category === 'Compound' || category === 'Supplementary') return 105; // 1m45s
-  return 60; // isolation / core
+function daysSinceWeek1Monday(assumptions: GlobalAssumptions, now: Date): number | null {
+  const start = parseUtcDate(assumptions.week1Monday);
+  if (!start) return null;
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.floor((todayUtc - start.getTime()) / 86_400_000);
 }
 
-export function detectTodayWeekAndDay(week1Monday: string): {
-  week: number;
-  day: DayOfWeek;
-  dayIndex: number;
-} {
-  const now = new Date();
-  const todayUtc = Date.UTC(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  );
-  const start = parseUtcDate(week1Monday);
-  if (!start) return { week: 1, day: 'Monday', dayIndex: 0 };
+/** A vacation can replace the current or an upcoming training week, once each. */
+export function canTakeVacation(
+  assumptions: GlobalAssumptions,
+  week: number,
+  now: Date = new Date()
+): boolean {
+  const today = daysSinceWeek1Monday(assumptions, now);
+  const target = getTimeline(assumptions).find((w) => w.id === week && w.kind === 'training');
+  if (today === null || !target || assumptions.vacationWeeks.includes(week)) return false;
+  return today <= target.startOffset + 6;
+}
 
-  const diffDays = Math.floor((todayUtc - start.getTime()) / 86_400_000);
-  const clampedDayIndex = Math.max(0, Math.min(83, diffDays));
+/**
+ * The workout to show when the app opens: today's, or on a break or rest day the
+ * next one left in the week, or the week's last one when none remain.
+ */
+export function detectTodayWeekAndDay(
+  assumptions: GlobalAssumptions,
+  now: Date = new Date()
+): { week: number; day: DayOfWeek; dayIndex: number } {
+  const diffDays = daysSinceWeek1Monday(assumptions, now);
+  if (diffDays === null) return { week: 1, day: 'Monday', dayIndex: 0 };
 
-  if (diffDays < 0) {
-    return { week: 1, day: 'Monday', dayIndex: 0 };
-  }
-  const week = Math.min(12, Math.floor(diffDays / 7) + 1);
-  const dow = diffDays % 7;
-  const days: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-  const day = dow <= 4 ? days[dow] : 'Friday';
-  return { week, day, dayIndex: clampedDayIndex };
+  const timeline = getTimeline(assumptions);
+  const dayIndex = Math.max(FIRST_DAY_INDEX, Math.min(lastDayIndex(timeline), diffDays));
+  const { id: week, startOffset } = weekAtDayIndex(timeline, dayIndex);
+  const todaySlot = dayIndex - startOffset;
+
+  const slots = getWorkoutSlots(getBreakSlots(assumptions, week));
+  const upcoming = slots.findIndex((slot) => slot !== null && slot >= todaySlot);
+  const lastPlanned = slots.filter((slot) => slot !== null).length - 1;
+  const workout = upcoming !== -1 ? upcoming : Math.max(0, lastPlanned);
+  return { week, day: DAYS_ORDER[workout], dayIndex };
 }

@@ -260,7 +260,7 @@ export function AuthModal({
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="font-display font-bold text-white text-sm truncate">
-                    {user.displayName ?? 'Hybrid 12 Athlete'}
+                    {user.displayName ?? "Dan's Fitness Athlete"}
                   </div>
                   <div className="text-xs text-slate-400 truncate">{user.email}</div>
                 </div>

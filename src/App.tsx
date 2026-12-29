@@ -1,17 +1,46 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivePhaseBanner } from './components/ActivePhaseBanner';
 import { AuthModal } from './components/AuthModal';
+import {
+  ExerciseSwapModal,
+  type SwapModalContext,
+} from './components/ExerciseSwapModal';
 import { GymTimerDrawer } from './components/GymTimerDrawer';
+import type { RestTimerControls } from './components/InlineRestTimer';
 import { NavShell, type NavTab } from './components/NavShell';
 import { createSampleTrainingState } from './data/sampleData';
-import { createDefaultTrainingState, getWeekPhase } from './data/templateData';
+import {
+  EXERCISE_TEMPLATES,
+  createDefaultTrainingState,
+} from './data/templateData';
 import {
   buildIntervalProtocolForWeek,
   buildTreadmillTestProtocol,
+  canTakeVacation,
   computeWorkbook,
   detectTodayWeekAndDay,
   sessionKey,
+  setLogKey,
 } from './engine/calculations';
+import {
+  applyExerciseSwap,
+  applyVariationPresetSafely,
+  revertSessionExerciseSwap,
+  setSessionGymOverride,
+  type ApplySwapParams,
+} from './engine/swaps';
 import { exportWorkbookToXlsx } from './engine/excelExport';
+import {
+  canTakeBreakDay,
+  describeWeek,
+  getBreakSlots,
+  markBreakDay,
+  markVacationWeek,
+  removeBreakDay,
+  removeVacationWeek,
+  vacationWeekId,
+  weekLabel,
+} from './engine/schedule';
 import {
   exportStateAsJson,
   loadPreferences,
@@ -24,10 +53,12 @@ import {
   type AppPreferences,
 } from './engine/storage';
 import type {
+  CalendarDay,
   DayOfWeek,
   ExerciseConfigOverride,
   GarminDailyInput,
   GlobalAssumptions,
+  GymLocation,
   SessionLogInput,
   SetLogInput,
   TrainingState,
@@ -40,6 +71,7 @@ import { MoreView } from './views/MoreView';
 import { PlanView } from './views/PlanView';
 import { TodayView } from './views/TodayView';
 import { TrackView } from './views/TrackView';
+import { VacationWeekView } from './views/VacationWeekView';
 
 const VALID_TABS: NavTab[] = ['today', 'dashboard', 'plan', 'track', 'more'];
 
@@ -55,16 +87,21 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(() => readHashTab());
 
   const initialDay = useMemo(
-    () => detectTodayWeekAndDay(state.assumptions.week1Monday),
+    () => detectTodayWeekAndDay(state.assumptions),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
-  const [selectedWeek, setSelectedWeek] = useState<number>(initialDay.week);
+  const [pickedWeek, setPickedWeek] = useState<number>(initialDay.week);
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(initialDay.day);
 
   const [timerOpen, setTimerOpen] = useState(false);
   const [timerMode, setTimerMode] = useState<'rest' | 'interval'>('rest');
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [swapModalTarget, setSwapModalTarget] = useState<{
+    slotId: string;
+    week?: number;
+    day?: DayOfWeek;
+  } | null>(null);
   const [showSignInHint, setShowSignInHint] = useState(() => {
     try {
       return localStorage.getItem('hybrid_training_hide_signin_hint') !== '1';
@@ -130,6 +167,12 @@ export default function App() {
 
   const computed = useMemo(() => computeWorkbook(state), [state]);
 
+  // A vacation or return week can vanish under the selection (undo, sync, import)
+  const selectedWeek = computed.timeline.some((w) => w.id === pickedWeek)
+    ? pickedWeek
+    : describeWeek(pickedWeek).trainingWeek;
+  const selectedWeekInfo = describeWeek(selectedWeek);
+
   const suggestedWeekProtocol = useMemo(
     () => buildIntervalProtocolForWeek(selectedWeek, computed.hrZones),
     [selectedWeek, computed.hrZones]
@@ -156,6 +199,29 @@ export default function App() {
       setState((prev) => {
         const cur = prev.exerciseConfigs[exerciseId];
         if (!cur) return prev;
+        if (patch.loadMode !== undefined && patch.loadMode !== cur.loadMode) {
+          const nextInc =
+            patch.loadMode === 'Bodyweight'
+              ? null
+              : patch.incrementLb !== undefined
+                ? patch.incrementLb
+                : (cur.incrementLb ?? 5);
+          const nextTop =
+            patch.loadMode === 'Bodyweight'
+              ? null
+              : patch.topLoadLb !== undefined
+                ? patch.topLoadLb
+                : null;
+          return applyExerciseSwap(prev, {
+            slotId: exerciseId,
+            scope: 'all-unlogged',
+            variationId: cur.selectedVariationId ?? exerciseId,
+            customName: cur.customVariationName,
+            loadMode: patch.loadMode,
+            incrementLb: nextInc,
+            topLoadLb: nextTop,
+          });
+        }
         return {
           ...prev,
           exerciseConfigs: {
@@ -167,6 +233,86 @@ export default function App() {
     },
     []
   );
+
+  const handleUpdateRestOverride = useCallback(
+    (exerciseId: string, seconds: number | null) => {
+      handleUpdateExerciseConfig(exerciseId, { restSecOverride: seconds ?? undefined });
+    },
+    [handleUpdateExerciseConfig]
+  );
+
+  const handleApplySwap = useCallback((params: ApplySwapParams) => {
+    setState((prev) => applyExerciseSwap(prev, params));
+  }, []);
+
+  const handleRevertSessionSwap = useCallback(
+    (week: number, day: DayOfWeek, slotId: string) => {
+      setState((prev) => revertSessionExerciseSwap(prev, week, day, slotId));
+    },
+    []
+  );
+
+  const handleToggleSessionGym = useCallback(
+    (week: number, day: DayOfWeek, nextGym: GymLocation) => {
+      setState((prev) => setSessionGymOverride(prev, week, day, nextGym));
+    },
+    []
+  );
+
+  const handleMarkBreakDay = useCallback((week: number, workoutDay: DayOfWeek) => {
+    setState((prev) => markBreakDay(prev, week, workoutDay));
+  }, []);
+
+  const handleRemoveBreakDay = useCallback((week: number, breakDay: CalendarDay) => {
+    setState((prev) => removeBreakDay(prev, week, breakDay));
+  }, []);
+
+  const handleTakeVacation = useCallback((trainingWeek: number) => {
+    setState((prev) => markVacationWeek(prev, trainingWeek));
+    setPickedWeek(vacationWeekId(trainingWeek));
+  }, []);
+
+  const handleRemoveVacation = useCallback((trainingWeek: number) => {
+    setState((prev) => removeVacationWeek(prev, trainingWeek));
+    setPickedWeek(trainingWeek);
+  }, []);
+
+  const handleApplyPreset = useCallback((presetId: string) => {
+    setState((prev) => applyVariationPresetSafely(prev, presetId));
+  }, []);
+
+  const swapModalContext = useMemo<SwapModalContext | null>(() => {
+    if (!swapModalTarget) return null;
+    const slot = EXERCISE_TEMPLATES.find((e) => e.id === swapModalTarget.slotId);
+    if (!slot) return null;
+    const { week, day } = swapModalTarget;
+    if (week !== undefined && day !== undefined) {
+      const session = computed.sessions.find((s) => s.week === week && s.day === day);
+      const currentPlan = computed.exercisePlans.find(
+        (ep) => ep.week === week && ep.exerciseId === slot.id
+      );
+      let hasEnteredSetWeights = false;
+      for (let s = 1; s <= slot.defaultRatios.length; s++) {
+        const raw = state.setLogs[setLogKey(week, slot.id, s)];
+        if (raw && raw.actualLb !== null) {
+          hasEnteredSetWeights = true;
+          break;
+        }
+      }
+      return {
+        slotId: slot.id,
+        week,
+        day,
+        gym: session?.gym ?? slot.gym,
+        currentPlan,
+        hasEnteredSetWeights,
+      };
+    }
+    return {
+      slotId: slot.id,
+      gym: slot.gym,
+    };
+  }, [swapModalTarget, computed, state.setLogs]);
 
   const handleUpdateSession = useCallback(
     (key: string, patch: Partial<SessionLogInput>) => {
@@ -273,7 +419,7 @@ export default function App() {
     stashRealStateForDemo(state);
     setState(createSampleTrainingState());
     setIsDemoMode(true);
-    setSelectedWeek(3);
+    setPickedWeek(3);
     setSelectedDay('Tuesday');
   }, [isDemoMode, state]);
 
@@ -302,21 +448,31 @@ export default function App() {
   }, []);
 
   const handleJumpToToday = useCallback(() => {
-    const info = detectTodayWeekAndDay(state.assumptions.week1Monday);
-    setSelectedWeek(info.week);
+    const info = detectTodayWeekAndDay(state.assumptions);
+    setPickedWeek(info.week);
     setSelectedDay(info.day);
-  }, [state.assumptions.week1Monday]);
+  }, [state.assumptions]);
+
+  const handleSelectWeekDay = useCallback((week: number, day: DayOfWeek) => {
+    setPickedWeek(week);
+    setSelectedDay(day);
+  }, []);
 
   const handleJumpToSession = useCallback(
     (week: number, day: DayOfWeek) => {
-      setSelectedWeek(week);
-      setSelectedDay(day);
+      handleSelectWeekDay(week, day);
       handleTabChange('today');
     },
-    [handleTabChange]
+    [handleSelectWeekDay, handleTabChange]
   );
 
   // Timer trigger helpers
+  const { startRest, toggleRest, adjustRest, resetRest } = timers;
+  const restControls = useMemo<RestTimerControls>(
+    () => ({ start: startRest, toggle: toggleRest, adjust: adjustRest, reset: resetRest }),
+    [startRest, toggleRest, adjustRest, resetRest]
+  );
+
   const handleLaunchIntervalTimer = useCallback(() => {
     timers.loadProtocol(suggestedWeekProtocol, false);
     setTimerMode('interval');
@@ -328,22 +484,6 @@ export default function App() {
     setTimerMode('interval');
     setTimerOpen(true);
   }, [timers, treadmillProtocol]);
-
-  const handleQuickOpenRest = useCallback(
-    (seconds: number, label: string) => {
-      timers.startRest(seconds, label);
-      setTimerMode('rest');
-      setTimerOpen(true);
-    },
-    [timers]
-  );
-
-  const handleTriggerAutoRest = useCallback(
-    (seconds: number, label: string) => {
-      timers.startRest(seconds, label);
-    },
-    [timers]
-  );
 
   const handleLogProtocolToSession = useCallback(
     (minutes: number, modeLabel: string) => {
@@ -358,25 +498,29 @@ export default function App() {
     [handleUpdateSession, selectedWeek, selectedDay, handleTabChange]
   );
 
-  const timerActive = timers.rest.running || timers.intervalState.running;
-  const timerBadgeText = timers.intervalState.running
-    ? formatMmSs(timers.intervalState.remainingSec)
-    : timers.rest.running || timers.rest.remainingSec !== timers.rest.totalSec
-      ? formatMmSs(timers.rest.remainingSec)
+  const runningTimerSec = timers.intervalState.running
+    ? timers.intervalState.remainingSec
+    : timers.rest.running
+      ? timers.rest.remainingSec
       : null;
+  const isRestPaused =
+    !timers.rest.running && timers.rest.remainingSec !== timers.rest.totalSec;
+  const timerBadgeSec = runningTimerSec ?? (isRestPaused ? timers.rest.remainingSec : null);
 
   return (
     <NavShell
       activeTab={activeTab}
       onTabChange={handleTabChange}
-      activeWeek={selectedWeek}
-      activePhase={getWeekPhase(selectedWeek)}
+      activeMacroPhase={state.assumptions.activeMacroPhase}
+      activeWeekLabel={weekLabel(selectedWeek)}
+      activePhase={selectedWeekInfo.phase}
       isDemoMode={isDemoMode}
       onExitDemo={handleExitDemo}
       onOpenTimer={() => setTimerOpen(true)}
       onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
-      timerBadgeText={timerBadgeText}
-      timerActive={timerActive}
+      timerBadgeText={timerBadgeSec !== null ? formatMmSs(timerBadgeSec) : null}
+      timerActive={runningTimerSec !== null}
+      timerRemainingSec={runningTimerSec}
       syncStatus={cloudSync.syncStatus}
       userEmail={cloudSync.user?.email ?? null}
       onOpenAuth={() => setAuthModalOpen(true)}
@@ -384,22 +528,54 @@ export default function App() {
       onDismissSignInHint={handleDismissSignInHint}
     >
       {activeTab === 'today' && (
+        <div className="mb-5">
+          <ActivePhaseBanner assumptions={state.assumptions} week={selectedWeek} />
+        </div>
+      )}
+
+      {activeTab === 'today' && selectedWeekInfo.kind === 'vacation' && (
+        <VacationWeekView
+          computed={computed}
+          week={selectedWeek}
+          day={selectedDay}
+          onSelectWeekDay={handleSelectWeekDay}
+          onJumpToToday={handleJumpToToday}
+          onRemoveVacation={handleRemoveVacation}
+        />
+      )}
+
+      {activeTab === 'today' && selectedWeekInfo.kind !== 'vacation' && (
         <TodayView
           computed={computed}
           week={selectedWeek}
           day={selectedDay}
-          onSelectWeekDay={(w, d) => {
-            setSelectedWeek(w);
-            setSelectedDay(d);
-          }}
+          onSelectWeekDay={handleSelectWeekDay}
           onJumpToToday={handleJumpToToday}
+          breakSlots={getBreakSlots(state.assumptions, selectedWeek)}
+          onMarkBreakDay={
+            canTakeBreakDay(state, selectedWeek, selectedDay)
+              ? () => handleMarkBreakDay(selectedWeek, selectedDay)
+              : undefined
+          }
+          onRemoveBreakDay={handleRemoveBreakDay}
+          onTakeVacation={
+            canTakeVacation(state.assumptions, selectedWeek)
+              ? () => handleTakeVacation(selectedWeek)
+              : undefined
+          }
+          onRemoveVacation={handleRemoveVacation}
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
           onUpdateExerciseNote={handleUpdateExerciseNote}
           onLaunchIntervalTimer={handleLaunchIntervalTimer}
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
-          onTriggerAutoRest={handleTriggerAutoRest}
-          onQuickOpenRest={handleQuickOpenRest}
+          rest={timers.rest}
+          restControls={restControls}
+          exerciseConfigs={state.exerciseConfigs}
+          onUpdateRestOverride={handleUpdateRestOverride}
+          onOpenSwapModal={(slotId, w, d) => setSwapModalTarget({ slotId, week: w, day: d })}
+          onToggleSessionGym={handleToggleSessionGym}
+          onRevertSessionSwap={handleRevertSessionSwap}
           autoStartRest={prefs.autoStartRestTimer}
         />
       )}
@@ -407,6 +583,8 @@ export default function App() {
       {activeTab === 'dashboard' && (
         <DashboardView
           computed={computed}
+          assumptions={state.assumptions}
+          onUpdateAssumptions={handleUpdateAssumptions}
           isDemoMode={isDemoMode}
           onEnableDemo={handleEnableDemo}
         />
@@ -425,7 +603,7 @@ export default function App() {
       {activeTab === 'track' && (
         <TrackView
           computed={computed}
-          week1Monday={state.assumptions.week1Monday}
+          assumptions={state.assumptions}
           onUpdateGarmin={handleUpdateGarmin}
           onUpdateTreadmill={handleUpdateTreadmill}
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
@@ -439,6 +617,8 @@ export default function App() {
           isDemoMode={isDemoMode}
           onUpdateAssumptions={handleUpdateAssumptions}
           onUpdateExerciseConfig={handleUpdateExerciseConfig}
+          onApplyPreset={handleApplyPreset}
+          onOpenSwapModal={(slotId) => setSwapModalTarget({ slotId })}
           onExportXlsx={() => exportWorkbookToXlsx(state, computed)}
           onExportJson={() => exportStateAsJson(state)}
           onImportJson={handleImportJson}
@@ -451,6 +631,17 @@ export default function App() {
           onOpenAuth={() => setAuthModalOpen(true)}
         />
       )}
+
+      <ExerciseSwapModal
+        context={swapModalContext}
+        config={
+          swapModalTarget ? (state.exerciseConfigs[swapModalTarget.slotId] ?? null) : null
+        }
+        computed={computed}
+        onClose={() => setSwapModalTarget(null)}
+        onApplySwap={handleApplySwap}
+        onRevertSessionSwap={handleRevertSessionSwap}
+      />
 
       <AuthModal
         open={authModalOpen}
@@ -498,7 +689,10 @@ export default function App() {
         onToggleSound={() =>
           setPrefs((p) => ({ ...p, timerSoundEnabled: !p.timerSoundEnabled }))
         }
-        onLogProtocolToSession={handleLogProtocolToSession}
+        // A vacation week has no workout to log to
+        onLogProtocolToSession={
+          selectedWeekInfo.kind === 'vacation' ? undefined : handleLogProtocolToSession
+        }
       />
     </NavShell>
   );
