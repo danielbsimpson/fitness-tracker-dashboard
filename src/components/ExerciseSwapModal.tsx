@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { getVariationsForSlot } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES } from '../data/templateData';
+import { weekLabel } from '../engine/schedule';
 import {
   findLastLoggedTopLoadForVariation,
   isVariationAvailableAtGym,
@@ -176,7 +177,7 @@ export function ExerciseSwapModal({
     const found = recalledByVarId.get(v.id);
     if (found) {
       setTopLoadInput(String(found.topLoadLb));
-      setRecalledLabel(`Recalled from W${found.week} ${found.day.slice(0, 3)}`);
+      setRecalledLabel(`Recalled from ${weekLabel(found.week)} ${found.day.slice(0, 3)}`);
     } else {
       setTopLoadInput('');
       setRecalledLabel(null);
@@ -285,11 +286,12 @@ export function ExerciseSwapModal({
     onClose();
   };
 
+  const contextWeekLabel = context.week !== undefined ? weekLabel(context.week) : '';
   const submitLabel =
     scope === 'session'
       ? 'Swap This Workout'
       : scope === 'remaining' && context.week !== undefined
-        ? `Swap W${context.week}–W12`
+        ? `Swap ${contextWeekLabel}–W12`
         : 'Apply Swap';
 
   const hiddenCount = allVariations.length - matchingVariations.length;
@@ -318,7 +320,7 @@ export function ExerciseSwapModal({
               {currentActiveName}
             </h2>
             <p className="text-[11px] text-slate-400">
-              {isSessionContext ? `W${context.week} ${context.day}` : slot.day} · {activeGym} gym ·{' '}
+              {isSessionContext ? `${contextWeekLabel} ${context.day}` : slot.day} · {activeGym} gym ·{' '}
               {slot.category} slot
             </p>
           </div>
@@ -350,7 +352,7 @@ export function ExerciseSwapModal({
                   This workout only
                 </div>
                 <div className="text-[10px] opacity-75 mt-0.5">
-                  W{context.week} {context.day?.slice(0, 3)} only · future unchanged
+                  {contextWeekLabel} {context.day?.slice(0, 3)} only · future unchanged
                 </div>
               </button>
               <button
@@ -367,7 +369,7 @@ export function ExerciseSwapModal({
                   This &amp; remaining
                 </div>
                 <div className="text-[10px] opacity-75 mt-0.5">
-                  W{context.week}–W12 · earlier weeks kept
+                  {contextWeekLabel}–W12 · earlier weeks kept
                 </div>
               </button>
             </div>
@@ -453,7 +455,7 @@ export function ExerciseSwapModal({
                       </span>
                       {recalled && (
                         <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-300 border border-emerald-400/25 font-tabular">
-                          Last: {recalled.topLoadLb} lb (W{recalled.week})
+                          Last: {recalled.topLoadLb} lb ({weekLabel(recalled.week)})
                         </span>
                       )}
                     </div>

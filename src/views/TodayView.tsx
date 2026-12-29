@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
 import { sessionKey } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
-import { WEEKEND_BUFFER_DAYS } from '../engine/schedule';
+import { WEEKEND_BUFFER_DAYS, describeWeek } from '../engine/schedule';
 import type {
   CalendarDay,
   ComputedExercisePlan,
@@ -51,6 +51,9 @@ interface TodayViewProps {
   breakSlots: number[];
   onMarkBreakDay: (week: number, workoutDay: DayOfWeek) => void;
   onRemoveBreakDay: (week: number, breakDay: CalendarDay) => void;
+  /** Given only when the selected week can still be turned into a vacation. */
+  onTakeVacation?: () => void;
+  onRemoveVacation: (trainingWeek: number) => void;
   onUpdateSession: (key: string, patch: Partial<SessionLogInput>) => void;
   onUpdateSet: (key: string, patch: Partial<SetLogInput>) => void;
   onUpdateExerciseNote: (epKey: string, note: string) => void;
@@ -75,6 +78,8 @@ export function TodayView({
   breakSlots,
   onMarkBreakDay,
   onRemoveBreakDay,
+  onTakeVacation,
+  onRemoveVacation,
   onUpdateSession,
   onUpdateSet,
   onUpdateExerciseNote,
@@ -150,9 +155,11 @@ export function TodayView({
 
   const totalSetsPlanned = dayExercises.reduce((acc, e) => acc + e.planSets, 0);
   const totalSetsDone = dayExercises.reduce((acc, e) => acc + e.completedSets, 0);
-  const isWarmupWeek = week === 0;
+  const { kind: weekKind, trainingWeek } = describeWeek(week);
+  const isReturnWeek = weekKind === 'return';
+  const isWarmupWeek = week === 0 || isReturnWeek;
   const isIntervalDay = activeSession.hrZoneType === 'interval';
-  const isWarmupPrimerDay = week === 0 && day === 'Monday';
+  const isWarmupPrimerDay = isWarmupWeek && day === 'Monday';
   const isTreadmillTestDay =
     day === 'Thursday' &&
     (TREADMILL_TEST_WEEKS as readonly number[]).includes(week);
@@ -286,6 +293,7 @@ export function TodayView({
         onSelectWeekDay={onSelectWeekDay}
         onJumpToToday={onJumpToToday}
         onRemoveBreakDay={onRemoveBreakDay}
+        onTakeVacation={onTakeVacation}
       />
 
       {/* Session Hero Card */}
@@ -416,11 +424,29 @@ export function TodayView({
           <Sparkles className="w-5 h-5 text-teal-300 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <div className="text-xs font-bold uppercase tracking-wider text-teal-200">
-              Week 0 · Warm-Up Week Primer
+              {isReturnWeek ? 'Return Warm-Up Week' : 'Week 0 · Warm-Up Week Primer'}
             </div>
             <p className="text-xs text-slate-200 leading-relaxed">
-              2 light sets at ~{Math.round((computed.exercisePlans[0]?.planTopLb && computed.exercisePlans[0]?.baseTopLb ? computed.exercisePlans[0].planTopLb / computed.exercisePlans[0].baseTopLb : 0.7) * 100)}% working load (target <strong>RPE 5–6</strong>). Groove technique, rehearse treadmill pace, and calibrate HR zones — <strong>does not alter Week 1 starting weights</strong>.
+              2 light sets at ~{Math.round((computed.exercisePlans[0]?.planTopLb && computed.exercisePlans[0]?.baseTopLb ? computed.exercisePlans[0].planTopLb / computed.exercisePlans[0].baseTopLb : 0.7) * 100)}% working load (target <strong>RPE 5–6</strong>). {isReturnWeek
+                ? 'Ease back in after your vacation with light sets and easy cardio'
+                : 'Groove technique, rehearse treadmill pace, and calibrate HR zones'}{' '}
+              —{' '}
+              <strong>
+                does not alter Week {isReturnWeek ? trainingWeek : 1}{' '}
+                {isReturnWeek ? 'working' : 'starting'} weights
+              </strong>
+              .
             </p>
+            {isReturnWeek && (
+              <button
+                type="button"
+                onClick={() => onRemoveVacation(trainingWeek)}
+                className="mt-1.5 inline-flex items-center gap-1.5 min-h-[32px] text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Undo the vacation before Week {trainingWeek}
+              </button>
+            )}
           </div>
         </div>
       )}

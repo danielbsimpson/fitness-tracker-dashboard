@@ -11,11 +11,11 @@ import { createSampleTrainingState } from './data/sampleData';
 import {
   EXERCISE_TEMPLATES,
   createDefaultTrainingState,
-  getWeekPhase,
 } from './data/templateData';
 import {
   buildIntervalProtocolForWeek,
   buildTreadmillTestProtocol,
+  canTakeVacation,
   computeWorkbook,
   detectTodayWeekAndDay,
   sessionKey,
@@ -29,7 +29,16 @@ import {
   type ApplySwapParams,
 } from './engine/swaps';
 import { exportWorkbookToXlsx } from './engine/excelExport';
-import { getBreakSlots, markBreakDay, removeBreakDay } from './engine/schedule';
+import {
+  describeWeek,
+  getBreakSlots,
+  markBreakDay,
+  markVacationWeek,
+  removeBreakDay,
+  removeVacationWeek,
+  vacationWeekId,
+  weekLabel,
+} from './engine/schedule';
 import {
   exportStateAsJson,
   loadPreferences,
@@ -60,6 +69,7 @@ import { MoreView } from './views/MoreView';
 import { PlanView } from './views/PlanView';
 import { TodayView } from './views/TodayView';
 import { TrackView } from './views/TrackView';
+import { VacationWeekView } from './views/VacationWeekView';
 
 const VALID_TABS: NavTab[] = ['today', 'dashboard', 'plan', 'track', 'more'];
 
@@ -79,7 +89,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
-  const [selectedWeek, setSelectedWeek] = useState<number>(initialDay.week);
+  const [pickedWeek, setSelectedWeek] = useState<number>(initialDay.week);
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(initialDay.day);
 
   const [timerOpen, setTimerOpen] = useState(false);
@@ -154,6 +164,12 @@ export default function App() {
   }, [prefs]);
 
   const computed = useMemo(() => computeWorkbook(state), [state]);
+
+  // A vacation or return week can vanish under the selection (undo, sync, import)
+  const selectedWeek = computed.timeline.some((w) => w.id === pickedWeek)
+    ? pickedWeek
+    : describeWeek(pickedWeek).trainingWeek;
+  const selectedWeekInfo = describeWeek(selectedWeek);
 
   const suggestedWeekProtocol = useMemo(
     () => buildIntervalProtocolForWeek(selectedWeek, computed.hrZones),
@@ -247,6 +263,16 @@ export default function App() {
 
   const handleRemoveBreakDay = useCallback((week: number, breakDay: CalendarDay) => {
     setState((prev) => removeBreakDay(prev, week, breakDay));
+  }, []);
+
+  const handleTakeVacation = useCallback((trainingWeek: number) => {
+    setState((prev) => markVacationWeek(prev, trainingWeek));
+    setSelectedWeek(vacationWeekId(trainingWeek));
+  }, []);
+
+  const handleRemoveVacation = useCallback((trainingWeek: number) => {
+    setState((prev) => removeVacationWeek(prev, trainingWeek));
+    setSelectedWeek(trainingWeek);
   }, []);
 
   const handleApplyPreset = useCallback((presetId: string) => {
@@ -425,13 +451,17 @@ export default function App() {
     setSelectedDay(info.day);
   }, [state.assumptions]);
 
+  const handleSelectWeekDay = useCallback((week: number, day: DayOfWeek) => {
+    setSelectedWeek(week);
+    setSelectedDay(day);
+  }, []);
+
   const handleJumpToSession = useCallback(
     (week: number, day: DayOfWeek) => {
-      setSelectedWeek(week);
-      setSelectedDay(day);
+      handleSelectWeekDay(week, day);
       handleTabChange('today');
     },
-    [handleTabChange]
+    [handleSelectWeekDay, handleTabChange]
   );
 
   // Timer trigger helpers
@@ -478,8 +508,8 @@ export default function App() {
       activeTab={activeTab}
       onTabChange={handleTabChange}
       activeMacroPhase={state.assumptions.activeMacroPhase}
-      activeWeek={selectedWeek}
-      activePhase={getWeekPhase(selectedWeek)}
+      activeWeekLabel={weekLabel(selectedWeek)}
+      activePhase={selectedWeekInfo.phase}
       isDemoMode={isDemoMode}
       onExitDemo={handleExitDemo}
       onOpenTimer={() => setTimerOpen(true)}
@@ -499,19 +529,33 @@ export default function App() {
       showSignInHint={showSignInHint}
       onDismissSignInHint={handleDismissSignInHint}
     >
-      {activeTab === 'today' && (
+      {activeTab === 'today' && selectedWeekInfo.kind === 'vacation' && (
+        <VacationWeekView
+          computed={computed}
+          week={selectedWeek}
+          day={selectedDay}
+          onSelectWeekDay={handleSelectWeekDay}
+          onJumpToToday={handleJumpToToday}
+          onRemoveVacation={handleRemoveVacation}
+        />
+      )}
+
+      {activeTab === 'today' && selectedWeekInfo.kind !== 'vacation' && (
         <TodayView
           computed={computed}
           week={selectedWeek}
           day={selectedDay}
-          onSelectWeekDay={(w, d) => {
-            setSelectedWeek(w);
-            setSelectedDay(d);
-          }}
+          onSelectWeekDay={handleSelectWeekDay}
           onJumpToToday={handleJumpToToday}
           breakSlots={getBreakSlots(state.assumptions, selectedWeek)}
           onMarkBreakDay={handleMarkBreakDay}
           onRemoveBreakDay={handleRemoveBreakDay}
+          onTakeVacation={
+            canTakeVacation(state.assumptions, selectedWeek)
+              ? () => handleTakeVacation(selectedWeek)
+              : undefined
+          }
+          onRemoveVacation={handleRemoveVacation}
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
           onUpdateExerciseNote={handleUpdateExerciseNote}

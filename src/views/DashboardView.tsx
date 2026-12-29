@@ -26,6 +26,7 @@ import { ProgressRing } from '../components/ProgressRing';
 import { RoadmapPanel } from '../components/RoadmapPanel';
 import { SegmentedTabs, fmtNum } from '../components/ui';
 import { MACRO_PHASES } from '../data/longTermRoadmap';
+import { weekLabel } from '../engine/schedule';
 import type { ComputedWorkbook, GlobalAssumptions } from '../engine/types';
 
 type DashboardSubTab = 'telemetry' | 'roadmap';
@@ -79,31 +80,31 @@ export function DashboardView({
     hasAnyRhr;
 
   const e1rmData = weeklyMetrics.map((w) => ({
-    name: `W${w.week}`,
+    name: weekLabel(w.week),
     Bench: w.benchE1rm !== null ? Number(w.benchE1rm.toFixed(1)) : null,
     Squat: w.squatE1rm !== null ? Number(w.squatE1rm.toFixed(1)) : null,
     Deadlift: w.deadliftE1rm !== null ? Number(w.deadliftE1rm.toFixed(1)) : null,
   }));
 
   const cardioData = weeklyMetrics.map((w) => ({
-    name: `W${w.week}`,
+    name: weekLabel(w.week),
     Planned: w.planMin,
     Actual: w.actualMin ?? 0,
   }));
 
   const rhrData = weeklyMetrics.map((w) => ({
-    name: `W${w.week}`,
+    name: weekLabel(w.week),
     '7d Avg': w.rhr7dEnd !== null ? Number(w.rhr7dEnd.toFixed(1)) : null,
     '28d Avg': w.rhr28dEnd !== null ? Number(w.rhr28dEnd.toFixed(1)) : null,
   }));
 
   const vo2Data = weeklyMetrics.map((w) => ({
-    name: `W${w.week}`,
+    name: weekLabel(w.week),
     'VO2 Max': w.vo2Mean !== null ? Number(w.vo2Mean.toFixed(1)) : null,
   }));
 
   const treadmillData = computed.treadmillTests.map((t) => ({
-    name: `W${t.week}`,
+    name: weekLabel(t.week),
     'Final 5m HR': t.matchedSettings === 'Yes' ? t.final5mHr : null,
   }));
 
@@ -427,7 +428,7 @@ export function DashboardView({
             Cardio minutes by week
           </h4>
           <p className="text-[11px] text-slate-400 mb-3">
-            Planned vs actual logged minutes across all 12 weeks
+            Planned vs actual logged minutes, week by week
           </p>
           <div className="h-[230px] w-full">
             <ResponsiveContainer width="100%" height="100%">

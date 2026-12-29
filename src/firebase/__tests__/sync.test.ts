@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import firestoreRules from '../../../firestore.rules?raw';
 import { createDefaultTrainingState } from '../../data/templateData';
+import { computeWorkbook } from '../../engine/calculations';
+import { markVacationWeek } from '../../engine/schedule';
 import { validateAndNormalizeState } from '../../engine/storage';
 import {
   hasUserLoggedData,
@@ -165,6 +168,25 @@ describe('Firebase sync serialization helpers', () => {
     expect(Object.keys(payload.state.exerciseNotes).length).toBeLessThanOrEqual(400);
     expect(Object.keys(payload.state.garminDaily).length).toBeLessThanOrEqual(120);
     expect(Object.keys(payload.state.treadmillTests).length).toBeLessThanOrEqual(20);
+  });
+
+  it('fits a fully logged programme with every possible vacation inside firestore.rules', () => {
+    let state = createDefaultTrainingState();
+    for (let week = 0; week <= 12; week++) state = markVacationWeek(state, week);
+    const computed = computeWorkbook(state);
+    const keysToSave: Record<string, string[]> = {
+      sessionLogs: computed.sessions.map((s) => s.key),
+      setLogs: computed.setLogs.map((s) => s.key),
+      exerciseNotes: computed.exercisePlans.map((e) => e.key),
+      garminDaily: computed.garminDays.map((d) => String(d.dayIndex)),
+      assumptions: Object.keys(state.assumptions),
+    };
+
+    for (const [field, keys] of Object.entries(keysToSave)) {
+      const bound = new RegExp(`isBoundedMap\\(state\\.${field}, (\\d+)\\)`).exec(firestoreRules);
+      expect(new Set(keys).size, field).toBe(keys.length);
+      expect(keys.length, field).toBeLessThanOrEqual(Number(bound?.[1]));
+    }
   });
 
   it('round-trips session gymOverride, exerciseSwaps, and scheduledChanges inside the 8 Firestore keys', () => {

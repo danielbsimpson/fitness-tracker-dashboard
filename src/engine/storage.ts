@@ -5,7 +5,7 @@ import {
   createDefaultTrainingState,
 } from '../data/templateData';
 import { clampRestSeconds } from './restTimer';
-import { sanitizeBreakDays } from './schedule';
+import { sanitizeSchedule } from './schedule';
 import type {
   ExerciseSwapSelection,
   GymLocation,
@@ -152,7 +152,7 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
   const assumptions = {
     ...DEFAULT_ASSUMPTIONS,
     ...rawAssumptions,
-    breakDays: sanitizeBreakDays(rawAssumptions.breakDays),
+    ...sanitizeSchedule(rawAssumptions),
   };
 
   const defaultConfigs = createDefaultExerciseConfigs();

@@ -2,6 +2,7 @@ import type { Phase, ProgressionAction } from '../engine/types';
 
 export function PhaseBadge({ phase }: { phase: Phase }) {
   const styles: Record<Phase, string> = {
+    Vacation: 'bg-orange-500/15 text-orange-200 border-orange-400/35',
     'Warm-up': 'bg-teal-500/15 text-teal-300 border-teal-400/35',
     Introduce: 'bg-sky-500/15 text-sky-300 border-sky-400/30',
     Build: 'bg-lime-500/15 text-lime-300 border-lime-400/30',

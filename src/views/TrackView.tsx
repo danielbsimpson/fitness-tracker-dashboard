@@ -1,7 +1,7 @@
 import { Flame, HeartPulse, Play } from 'lucide-react';
 import { useState } from 'react';
-import { WEEKS_ORDER } from '../data/templateData';
 import { detectTodayWeekAndDay } from '../engine/calculations';
+import { weekLabel, weekName } from '../engine/schedule';
 import type {
   ComputedWorkbook,
   GarminDailyInput,
@@ -76,7 +76,7 @@ export function TrackView({
               <div className="flex items-center gap-2">
                 <HeartPulse className="w-4 h-4 text-cyan-300" />
                 <h3 className="font-display font-bold text-white text-sm">
-                  Quick Log · {todayGarmin.dateLabel} (W{todayGarmin.week})
+                  Quick Log · {todayGarmin.dateLabel} ({weekLabel(todayGarmin.week)})
                 </h3>
               </div>
               <span className="font-tabular text-xs text-cyan-300">
@@ -191,9 +191,9 @@ export function TrackView({
               className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
             >
               <option value="all">All {computed.garminDays.length} days (W0–W12)</option>
-              {WEEKS_ORDER.map((w) => (
-                <option key={w} value={String(w)}>
-                  {w === 0 ? 'Week 0 (Warm-up)' : `Week ${w}`}
+              {computed.timeline.map(({ id }) => (
+                <option key={id} value={String(id)}>
+                  {weekName(id)}
                 </option>
               ))}
             </select>
@@ -237,7 +237,7 @@ export function TrackView({
                       }
                     >
                       <td className="px-3 py-1.5 font-tabular text-slate-200">{d.dateLabel}</td>
-                      <td className="px-3 py-1.5 font-tabular text-slate-400">W{d.week}</td>
+                      <td className="px-3 py-1.5 font-tabular text-slate-400">{weekLabel(d.week)}</td>
                       <td className="px-2 py-1.5">
                         <input
                           type="number"
@@ -533,10 +533,10 @@ export function TrackView({
               <tbody className="divide-y divide-white/5 font-tabular">
                 {computed.weeklyMetrics.map((w) => (
                   <tr key={w.week} className="hover:bg-white/[0.025]">
-                    <td className="px-3 py-2.5 font-bold text-white">W{w.week}</td>
+                    <td className="px-3 py-2.5 font-bold text-white">{weekLabel(w.week)}</td>
                     <td className="px-3 py-2.5 text-slate-400">{w.weekStartLabel}</td>
                     <td className="px-3 py-2.5 font-sans"><PhaseBadge phase={w.phase} /></td>
-                    <td className="px-3 py-2.5 text-slate-200">{w.sessionsDone}/5
+                    <td className="px-3 py-2.5 text-slate-200">{w.phase === 'Vacation' ? 'Off' : `${w.sessionsDone}/${w.sessionsPlanned}`}
                       {w.sessionsDropped > 0 && (
                         <span className="text-rose-300"> · {w.sessionsDropped} dropped</span>
                       )}

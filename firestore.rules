@@ -22,11 +22,14 @@ rules_version = '2';
 //   - version: int (required, must equal 1) - state schema version
 //   - assumptions: map (required, size <= 40) - training assumptions
 //   - exerciseConfigs: map (required, size <= 50) - exercise definitions/config
-//   - sessionLogs: map (required, size <= 100) - logged training sessions
-//   - setLogs: map (required, size <= 1500) - individual set logs
-//   - exerciseNotes: map (required, size <= 400) - per-exercise notes
-//   - garminDaily: map (required, size <= 120) - daily Garmin metrics
+//   - sessionLogs: map (required, size <= 140) - logged training sessions
+//   - setLogs: map (required, size <= 2600) - individual set logs
+//   - exerciseNotes: map (required, size <= 800) - per-exercise notes
+//   - garminDaily: map (required, size <= 280) - daily Garmin metrics
 //   - treadmillTests: map (required, size <= 20) - treadmill test entries
+//
+// The bounds cover all 13 programme weeks with a vacation before each one, which
+// adds a return week of sessions, sets and notes plus 14 Garmin days per vacation.
 //
 // Note: Individual entry schemas inside the seven `state.*` sub-maps are
 // currently bounded by entry count (and Firestore's 1 MiB document limit),
@@ -89,10 +92,10 @@ service cloud.firestore {
         state.version == 1 &&
         isBoundedMap(state.assumptions, 40) &&
         isBoundedMap(state.exerciseConfigs, 50) &&
-        isBoundedMap(state.sessionLogs, 100) &&
-        isBoundedMap(state.setLogs, 1500) &&
-        isBoundedMap(state.exerciseNotes, 400) &&
-        isBoundedMap(state.garminDaily, 120) &&
+        isBoundedMap(state.sessionLogs, 140) &&
+        isBoundedMap(state.setLogs, 2600) &&
+        isBoundedMap(state.exerciseNotes, 800) &&
+        isBoundedMap(state.garminDaily, 280) &&
         isBoundedMap(state.treadmillTests, 20);
     }
 

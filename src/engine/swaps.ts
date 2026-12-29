@@ -3,16 +3,13 @@ import {
   getVariationsForSlot,
   resolveVariationSelection,
 } from '../data/exerciseVariations';
-import {
-  EXERCISE_TEMPLATES,
-  SESSION_TEMPLATES,
-  WEEKS_ORDER,
-} from '../data/templateData';
+import { EXERCISE_TEMPLATES } from '../data/templateData';
 import { computeWorkbook, sessionKey, setLogKey } from './calculations';
 import {
   getApartmentDbRackWarning,
   isVariationAvailableAtGym,
 } from './gymRules';
+import { describeWeek, getTimeline, getWeekSessionTemplates } from './schedule';
 import type {
   ComputedWorkbook,
   DayOfWeek,
@@ -163,6 +160,8 @@ export function findLastLoggedTopLoadForVariation(
   for (const ep of computed.exercisePlans) {
     if (query.beforeOrAtWeek !== undefined && ep.week > query.beforeOrAtWeek) continue;
     if (ep.loadMode !== query.loadMode) continue;
+    // Return weeks are deliberately light, so they say nothing about working weight
+    if (describeWeek(ep.week).kind === 'return') continue;
 
     const varMatch = useVarId && ep.activeVariationId === query.variationId;
     const nameMatch = normalizeName(ep.exerciseName) === targetName;
@@ -200,7 +199,7 @@ export function setSessionGymOverride(
   day: DayOfWeek,
   nextGym: GymLocation
 ): TrainingState {
-  const tpl = SESSION_TEMPLATES.find((s) => s.week === week && s.day === day);
+  const tpl = getWeekSessionTemplates(week).find((s) => s.day === day);
   if (!tpl) return state;
 
   const sk = sessionKey(week, day);
@@ -297,7 +296,7 @@ export function applyExerciseSwap(
     ].sort((a, b) => a.fromWeek - b.fromWeek);
 
     const nextSessionLogs = { ...state.sessionLogs };
-    for (const w of WEEKS_ORDER) {
+    for (const { id: w } of getTimeline(state.assumptions)) {
       if (w < fromWeek) continue;
       const sk = sessionKey(w, slot.day);
       const existing = nextSessionLogs[sk];
@@ -332,7 +331,7 @@ export function applyExerciseSwap(
   const wbBefore = computeWorkbook(state);
   const nextSessionLogs = { ...state.sessionLogs };
 
-  for (const w of WEEKS_ORDER) {
+  for (const { id: w } of getTimeline(state.assumptions)) {
     const sk = sessionKey(w, slot.day);
     const existing = nextSessionLogs[sk];
     const hasLogged = hasAnySetInputForWeek(state, w, slot.id, numSlots);

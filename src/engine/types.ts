@@ -1,4 +1,4 @@
-export type Phase = 'Warm-up' | 'Introduce' | 'Build' | 'Deload' | 'Reassess';
+export type Phase = 'Vacation' | 'Warm-up' | 'Introduce' | 'Build' | 'Deload' | 'Reassess';
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
 /** A day a workout can land on once break days push it into the weekend. */
 export type CalendarDay = DayOfWeek | 'Saturday' | 'Sunday';
@@ -78,6 +78,8 @@ export interface GlobalAssumptions {
   longTermVo2Target: number;
   /** Calendar slots (0 = Monday … 6 = Sunday) taken as breaks, by week key ("w3"). */
   breakDays: Record<string, number[]>;
+  /** Training weeks (0..12) pushed back by a vacation; see schedule.ts for the timeline. */
+  vacationWeeks: number[];
 }
 
 export interface ExerciseTemplate {
@@ -215,6 +217,21 @@ export interface TrainingState {
   exerciseNotes: Record<string, string>; // key: "w1-<exerciseId>"
   garminDaily: Record<number, GarminDailyInput>; // key: 0..83
   treadmillTests: Record<number, TreadmillTestInput>; // key: week (1,2,4,6,8,10,12)
+}
+
+/** One calendar week of the programme. */
+export interface ProgramWeek {
+  /**
+   * Training weeks keep their number (0..12). A vacation taken before week N, and
+   * the return week after it, get fractional ids just below N so weeks still sort.
+   */
+  id: number;
+  kind: 'training' | 'vacation' | 'return';
+  /** The training week this is, or the one it leads into. */
+  trainingWeek: number;
+  phase: Phase;
+  /** Days from the "Week 1 Monday" setting to this week's Monday. */
+  startOffset: number;
 }
 
 export interface ComputedHrZones {
@@ -375,6 +392,7 @@ export interface ComputedWeeklyMetric {
   weekStartLabel: string; // e.g. "Jan 4"
   phase: Phase;
   sessionsDone: number;
+  sessionsPlanned: number;
   /** Workouts pushed past Sunday by break days and not completed anyway. */
   sessionsDropped: number;
   planMin: number;
@@ -447,6 +465,8 @@ export interface ComputedWorkbook {
   treadmillTests: ComputedTreadmillTest[];
   weeklyMetrics: ComputedWeeklyMetric[];
   dashboard: ComputedDashboard;
+  /** Every calendar week of the programme in order, vacations and return weeks included. */
+  timeline: ProgramWeek[];
 }
 
 export interface IntervalStep {

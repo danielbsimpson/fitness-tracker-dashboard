@@ -31,7 +31,7 @@ interface NavShellProps {
   activeTab: NavTab;
   onTabChange: (tab: NavTab) => void;
   activeMacroPhase: number;
-  activeWeek: number;
+  activeWeekLabel: string;
   activePhase: string;
   isDemoMode: boolean;
   onExitDemo: () => void;
@@ -53,7 +53,7 @@ export function NavShell({
   activeTab,
   onTabChange,
   activeMacroPhase,
-  activeWeek,
+  activeWeekLabel,
   activePhase,
   isDemoMode,
   onExitDemo,
@@ -138,7 +138,7 @@ export function NavShell({
                 Dan&apos;s Fitness
               </h1>
               <p className="text-[11px] font-medium text-cyan-300/80 mt-1 tracking-wider uppercase">
-                P{activeMacroPhase} · W{activeWeek} · {activePhase}
+                P{activeMacroPhase} · {activeWeekLabel} · {activePhase}
               </p>
             </div>
           </div>
@@ -276,7 +276,7 @@ export function NavShell({
                 Dan&apos;s Fitness
               </div>
               <div className="text-[10px] font-semibold text-cyan-300/85 tracking-wider uppercase truncate">
-                P{activeMacroPhase} · W{activeWeek} · {activePhase}
+                P{activeMacroPhase} · {activeWeekLabel} · {activePhase}
               </div>
             </div>
           </div>

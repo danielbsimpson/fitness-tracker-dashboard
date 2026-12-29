@@ -2,13 +2,18 @@ import * as XLSX from 'xlsx';
 import { MACRO_PHASES } from '../data/longTermRoadmap';
 import { resolveExerciseVariation } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES, GUIDE_NOTES, GUIDE_STEPS } from '../data/templateData';
-import { CALENDAR_DAYS } from './schedule';
+import { CALENDAR_DAYS, describeWeek, weekLabel } from './schedule';
 import type { ComputedWorkbook, TrainingState } from './types';
 
 function roundOrBlank(val: number | null, digits = 1): number | string {
   if (val === null || !Number.isFinite(val)) return '';
   const f = Math.pow(10, digits);
   return Math.round(val * f) / f;
+}
+
+/** Training weeks stay numeric for sorting; vacation and return weeks show their label. */
+function weekCell(week: number): number | string {
+  return describeWeek(week).kind === 'training' ? week : weekLabel(week);
 }
 
 export function exportWorkbookToXlsx(
@@ -89,7 +94,7 @@ export function exportWorkbookToXlsx(
       'Session notes',
     ],
     ...computed.sessions.map((s) => [
-      s.week,
+      weekCell(s.week),
       s.dateIso,
       s.calendarDay ?? 'Dropped',
       s.gym,
@@ -149,6 +154,7 @@ export function exportWorkbookToXlsx(
     ['Maintenance max reps', assumptions.strengthMaintenanceMaxReps],
     ['Long-term RHR target (bpm)', assumptions.longTermRhrTarget],
     ['Long-term VO2 target', assumptions.longTermVo2Target],
+    ['Vacation before week', assumptions.vacationWeeks.join(', ')],
     [
       'Break days',
       Object.entries(assumptions.breakDays)
@@ -217,7 +223,7 @@ export function exportWorkbookToXlsx(
       'Notes',
     ],
     ...computed.exercisePlans.map((ep) => [
-      ep.week,
+      weekCell(ep.week),
       ep.dateIso,
       ep.phase,
       ep.exerciseName,
@@ -263,7 +269,7 @@ export function exportWorkbookToXlsx(
       'Notes',
     ],
     ...computed.setLogs.map((sl) => [
-      sl.week,
+      weekCell(sl.week),
       sl.dateIso,
       sl.calendarDay ?? 'Dropped',
       sl.exerciseName,
@@ -306,7 +312,7 @@ export function exportWorkbookToXlsx(
     ],
     ...computed.garminDays.map((g) => [
       g.dateIso,
-      g.week,
+      weekCell(g.week),
       g.rhr ?? '',
       g.hrv ?? '',
       g.vo2 ?? '',
@@ -388,7 +394,7 @@ export function exportWorkbookToXlsx(
       'Cardio completion',
     ],
     ...computed.weeklyMetrics.map((w) => [
-      w.week,
+      weekCell(w.week),
       w.weekStartIso,
       w.phase,
       w.sessionsDone,
