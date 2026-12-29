@@ -880,7 +880,7 @@ export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
   {
     step: '4. Log your sets',
     detail:
-      'Set Log: enter actual load, reps, and RPE for active sets. For bodyweight enter reps and RPE only. For unilateral use load per hand/side and reps per side.',
+      'Set Log: enter actual load, reps, and RPE for active sets. For bodyweight enter reps and RPE only. For unilateral use load per hand/side and reps per side. Feeling good? Tap Add set on Today for a bonus set: it counts toward volume and best lifts, but not toward your next weight.',
   },
   {
     step: '5. Progress & Maintain',
@@ -933,7 +933,7 @@ export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Data conventions',
-    body: 'Estimated 1RM = final set load × (1 + reps/30), not a tested max. Volume = recorded load × reps; not directly comparable across machines or bilateral conventions. No switching equipment mid-series.',
+    body: 'Estimated 1RM = final set load × (1 + reps/30), or an added set’s when that is higher; not a tested max. Volume = recorded load × reps; not directly comparable across machines or bilateral conventions. No switching equipment mid-series.',
   },
   {
     title: '4-Phase Long-Term Roadmap',

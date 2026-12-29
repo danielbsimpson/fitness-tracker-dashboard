@@ -9,6 +9,7 @@ import {
   HeartPulse,
   MapPin,
   Play,
+  Plus,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
-import { sessionKey } from '../engine/calculations';
+import { MAX_SETS_PER_EXERCISE, sessionKey } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
 import { WEEKEND_BUFFER_DAYS, describeWeek } from '../engine/schedule';
 import type {
@@ -58,6 +59,8 @@ interface TodayViewProps {
   onRemoveVacation: (trainingWeek: number) => void;
   onUpdateSession: (key: string, patch: Partial<SessionLogInput>) => void;
   onUpdateSet: (key: string, patch: Partial<SetLogInput>) => void;
+  onAddSet: (week: number, slotId: string) => void;
+  onRemoveAddedSet: (week: number, slotId: string, setNumber: number) => void;
   onUpdateExerciseNote: (epKey: string, note: string) => void;
   onLaunchIntervalTimer: () => void;
   onLaunchTreadmillTimer: () => void;
@@ -70,6 +73,9 @@ interface TodayViewProps {
   onRevertSessionSwap: (week: number, day: DayOfWeek, slotId: string) => void;
   autoStartRest: boolean;
 }
+
+const isExerciseComplete = (ep: ComputedExercisePlan) =>
+  ep.totalSets > 0 && ep.completedSets >= ep.totalSets;
 
 export function TodayView({
   computed,
@@ -84,6 +90,8 @@ export function TodayView({
   onRemoveVacation,
   onUpdateSession,
   onUpdateSet,
+  onAddSet,
+  onRemoveAddedSet,
   onUpdateExerciseNote,
   onLaunchIntervalTimer,
   onLaunchTreadmillTimer,
@@ -97,12 +105,13 @@ export function TodayView({
   autoStartRest,
 }: TodayViewProps) {
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
-  const [showOptionalSets, setShowOptionalSets] = useState(false);
   const [manualExpanded, setManualExpanded] = useState<Record<string, boolean>>({});
   const [focusedEpKey, setFocusedEpKey] = useState<string | null>(null);
   const [pendingCollapse, setPendingCollapse] = useState<Record<string, boolean>>({});
   const [cardioManualOpen, setCardioManualOpen] = useState<boolean | null>(null);
   const [cardioFocused, setCardioFocused] = useState(false);
+  // Counts removals, so the rows that move up a place start fresh
+  const [removedSets, setRemovedSets] = useState(0);
   const collapseTimersRef = useRef<Record<string, number>>({});
 
   const activeSession: ComputedSession =
@@ -122,16 +131,20 @@ export function TodayView({
     };
   }, []);
 
-  const scheduleAutoCollapse = (epKey: string) => {
-    if (collapseTimersRef.current[epKey]) {
-      window.clearTimeout(collapseTimersRef.current[epKey]);
-    }
-    setPendingCollapse((prev) => ({ ...prev, [epKey]: true }));
+  /** Drops a manual expand, so a card folds once its sets are done. */
+  const clearManualExpand = (epKey: string) =>
     setManualExpanded((prev) => {
       const next = { ...prev };
       delete next[epKey];
       return next;
     });
+
+  const scheduleAutoCollapse = (epKey: string) => {
+    if (collapseTimersRef.current[epKey]) {
+      window.clearTimeout(collapseTimersRef.current[epKey]);
+    }
+    setPendingCollapse((prev) => ({ ...prev, [epKey]: true }));
+    clearManualExpand(epKey);
     collapseTimersRef.current[epKey] = window.setTimeout(() => {
       setPendingCollapse((prev) => {
         const next = { ...prev };
@@ -147,15 +160,15 @@ export function TodayView({
   );
 
   const completedExercisesCount = dayExercises.filter(
-    (ep) => ep.planSets > 0 && ep.completedSets >= ep.planSets
+    (ep) => isExerciseComplete(ep)
   ).length;
   const allCompletedExpanded =
     completedExercisesCount > 0 &&
     dayExercises
-      .filter((ep) => ep.planSets > 0 && ep.completedSets >= ep.planSets)
+      .filter((ep) => isExerciseComplete(ep))
       .every((ep) => Boolean(manualExpanded[ep.key]));
 
-  const totalSetsPlanned = dayExercises.reduce((acc, e) => acc + e.planSets, 0);
+  const totalSetsPlanned = dayExercises.reduce((acc, e) => acc + e.totalSets, 0);
   const totalSetsDone = dayExercises.reduce((acc, e) => acc + e.completedSets, 0);
   const { kind: weekKind, trainingWeek } = describeWeek(week);
   const isReturnWeek = weekKind === 'return';
@@ -206,7 +219,7 @@ export function TodayView({
         rpe: sl.rpe ?? (ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7),
       });
     }
-    if (anyLoggedNow && ep.planSets > 0) {
+    if (anyLoggedNow) {
       scheduleAutoCollapse(ep.key);
     }
   };
@@ -226,11 +239,7 @@ export function TodayView({
     sl: ComputedExercisePlan['sets'][number],
     rpe: number | null = sl.rpe
   ) => {
-    if (sl.isLogged) {
-      // Unlog by clearing RPE so user can toggle back cleanly
-      onUpdateSet(sl.key, { rpe: null });
-      return;
-    }
+    if (sl.isLogged) return;
     const nextLb =
       ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb);
     const nextReps = sl.actualReps ?? sl.planReps;
@@ -240,16 +249,41 @@ export function TodayView({
       actualReps: nextReps,
       rpe: nextRpe,
     });
-    const willBeComplete =
-      ep.completedSets + 1 >= ep.planSets &&
-      (ep.loadMode === 'Bodyweight' || nextLb !== null) &&
-      nextReps !== null;
-    if (willBeComplete) {
+    const willBeLogged =
+      (ep.loadMode === 'Bodyweight' || nextLb !== null) && nextReps !== null;
+    if (!willBeLogged) return;
+    if (ep.completedSets + 1 >= ep.totalSets) {
       // The tapped button unmounts with its row, so no blur will release the card
       setFocusedEpKey(null);
       scheduleAutoCollapse(ep.key);
     }
     startRestAfterSet(ep, nextRpe);
+  };
+
+  const handleTypedSetLogged = (
+    ep: ComputedExercisePlan,
+    rpe: number | null,
+    collapseCard = false
+  ) => {
+    startRestAfterSet(ep, rpe);
+    if (collapseCard && isExerciseComplete(ep)) {
+      setFocusedEpKey(null);
+      scheduleAutoCollapse(ep.key);
+    }
+  };
+
+  const handleAddSet = (ep: ComputedExercisePlan) => {
+    // The open set now keeps the card open, and finishing it folds the card again
+    clearManualExpand(ep.key);
+    setFocusedEpKey(null);
+    onAddSet(ep.week, ep.exerciseId);
+  };
+
+  const handleRemoveAddedSet = (ep: ComputedExercisePlan, setNumber: number) => {
+    // The tapped button unmounts with its row, so no blur will release the card
+    setFocusedEpKey(null);
+    setRemovedSets((n) => n + 1);
+    onRemoveAddedSet(ep.week, ep.exerciseId, setNumber);
   };
 
   const renderRestTimer = (ep: ComputedExercisePlan) => {
@@ -272,7 +306,7 @@ export function TodayView({
 
   const handleToggleExpandAllDone = () => {
     const completedKeys = dayExercises
-      .filter((ep) => ep.planSets > 0 && ep.completedSets >= ep.planSets)
+      .filter((ep) => isExerciseComplete(ep))
       .map((ep) => ep.key);
     if (allCompletedExpanded) {
       setManualExpanded((prev) => {
@@ -663,13 +697,6 @@ export function TodayView({
               {allCompletedExpanded ? 'Collapse done' : 'Expand all'}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setShowOptionalSets((v) => !v)}
-            className="text-xs font-medium text-slate-400 hover:text-cyan-300 cursor-pointer"
-          >
-            {showOptionalSets ? 'Hide optional sets' : 'Show optional sets'}
-          </button>
         </div>
       </div>
 
@@ -677,16 +704,14 @@ export function TodayView({
       <div className="space-y-3.5">
         {dayExercises.map((ep) => {
           const isBw = ep.loadMode === 'Bodyweight';
-          const isComplete = ep.planSets > 0 && ep.completedSets >= ep.planSets;
+          const isComplete = isExerciseComplete(ep);
           const isExpanded =
             focusedEpKey === ep.key ||
             Boolean(pendingCollapse[ep.key]) ||
             (manualExpanded[ep.key] !== undefined
               ? manualExpanded[ep.key]
               : !isComplete);
-          const visibleSets = showOptionalSets
-            ? ep.sets
-            : ep.sets.filter((s) => s.planActive);
+          const canAddSet = ep.totalSets < MAX_SETS_PER_EXERCISE;
           const noteOpen = Boolean(expandedNotes[ep.key]) || ep.notes.length > 0;
 
           if (!isExpanded) {
@@ -695,67 +720,80 @@ export function TodayView({
                 key={ep.key}
                 className="glass-card rounded-2xl border border-lime-400/30 bg-lime-500/[0.04] overflow-hidden transition-all"
               >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setManualExpanded((prev) => ({ ...prev, [ep.key]: true }))
-                  }
-                  className="w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03]"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
-                        <span className="truncate">{ep.exerciseName}</span>
-                        {ep.isSessionSwap ? (
-                          <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/35">
-                            Today only
-                          </span>
-                        ) : (
-                          ep.isSwapped && (
-                            <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
-                              Swapped
+                <div className="flex items-stretch">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setManualExpanded((prev) => ({ ...prev, [ep.key]: true }))
+                    }
+                    className="flex-1 min-w-0 pl-4 pr-2 py-3.5 min-h-[60px] flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.03]"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
+                          <span>{ep.exerciseName}</span>
+                          {ep.isSessionSwap ? (
+                            <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/35">
+                              Today only
                             </span>
-                          )
-                        )}
-                      </div>
-                      <div className="font-tabular text-[11px] text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                        <span className="text-lime-300 font-semibold">
-                          {ep.completedSets}/{ep.planSets} sets
-                        </span>
-                        {ep.finalReps !== null && (
-                          <span>
-                            ·{' '}
-                            {isBw
-                              ? `BW × ${ep.finalReps}`
-                              : `${ep.finalLb !== null ? fmtNum(ep.finalLb, 1) : '—'} lb × ${ep.finalReps}`}
-                            {ep.finalRpe !== null ? ` @ RPE ${ep.finalRpe}` : ''}
-                          </span>
-                        )}
-                        {ep.tracksE1rm && ep.finalE1rmLb !== null ? (
-                          <span className="text-lime-200">· e1RM {fmtNum(ep.finalE1rmLb, 1)}</span>
-                        ) : (
-                          ep.volumeLbReps !== null &&
-                          ep.volumeLbReps > 0 && (
-                            <span className="text-slate-400">
-                              · Vol {Math.round(ep.volumeLbReps).toLocaleString()}
-                            </span>
-                          )
-                        )}
-                      </div>
-                      {ep.noRackWarning && (
-                        <div className="flex items-start gap-1.5 mt-1 text-[11px] text-amber-200">
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-px" />
-                          <span>{ep.noRackWarning}</span>
+                          ) : (
+                            ep.isSwapped && (
+                              <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
+                                Swapped
+                              </span>
+                            )
+                          )}
                         </div>
-                      )}
+                        <div className="font-tabular text-[11px] text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                          <span className="text-lime-300 font-semibold">
+                            {ep.completedSets}/{ep.totalSets} sets
+                          </span>
+                          {ep.finalReps !== null && (
+                            <span>
+                              ·{' '}
+                              {isBw
+                                ? `BW × ${ep.finalReps}`
+                                : `${ep.finalLb !== null ? fmtNum(ep.finalLb, 1) : '—'} lb × ${ep.finalReps}`}
+                              {ep.finalRpe !== null ? ` @ RPE ${ep.finalRpe}` : ''}
+                            </span>
+                          )}
+                          {ep.tracksE1rm && ep.bestE1rmLb !== null ? (
+                            <span className="text-lime-200">· e1RM {fmtNum(ep.bestE1rmLb, 1)}</span>
+                          ) : (
+                            ep.volumeLbReps !== null &&
+                            ep.volumeLbReps > 0 && (
+                              <span className="text-slate-400">
+                                · Vol {Math.round(ep.volumeLbReps).toLocaleString()}
+                              </span>
+                            )
+                          )}
+                        </div>
+                        {ep.noRackWarning && (
+                          <div className="flex items-start gap-1.5 mt-1 text-[11px] text-amber-200">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-px" />
+                            <span>{ep.noRackWarning}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <ActionBadge action={ep.action} incrementLb={ep.incrementLb} />
-                    <ChevronDown className="w-4 h-4 text-slate-400" />
-                  </div>
-                </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <ActionBadge action={ep.action} incrementLb={ep.incrementLb} />
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    </div>
+                  </button>
+                  {canAddSet && (
+                    <button
+                      type="button"
+                      onClick={() => handleAddSet(ep)}
+                      aria-label={`Add set to ${ep.exerciseName}`}
+                      title="Add set"
+                      className="w-11 shrink-0 flex items-center justify-center border-l border-white/8 text-slate-300 hover:text-cyan-200 hover:bg-white/5 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
                 {rest.ownerKey === ep.key && (
                   <div className="px-3 pb-3">{renderRestTimer(ep)}</div>
                 )}
@@ -837,13 +875,7 @@ export function TodayView({
                       {isComplete && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setManualExpanded((prev) => {
-                              const next = { ...prev };
-                              delete next[ep.key];
-                              return next;
-                            })
-                          }
+                          onClick={() => clearManualExpand(ep.key)}
                           aria-label={`Collapse ${ep.exerciseName}`}
                           title="Collapse completed exercise"
                           className="p-1.5 rounded-lg bg-white/6 hover:bg-white/12 text-slate-300 border border-white/10 cursor-pointer"
@@ -853,7 +885,7 @@ export function TodayView({
                       )}
                     </div>
                     <span className="font-tabular text-xs font-semibold text-slate-300">
-                      {ep.completedSets}/{ep.planSets} sets
+                      {ep.completedSets}/{ep.totalSets} sets
                     </span>
                   </div>
                 </div>
@@ -879,9 +911,9 @@ export function TodayView({
                         </strong>
                       </span>
                     )}
-                    {ep.tracksE1rm && ep.finalE1rmLb !== null && (
+                    {ep.tracksE1rm && ep.bestE1rmLb !== null && (
                       <span className="px-2 py-0.5 rounded-md bg-lime-500/15 text-lime-300 border border-lime-400/25 font-semibold">
-                        e1RM {fmtNum(ep.finalE1rmLb, 1)} lb
+                        e1RM {fmtNum(ep.bestE1rmLb, 1)} lb
                       </span>
                     )}
                     {ep.volumeLbReps !== null && ep.volumeLbReps > 0 && (
@@ -975,16 +1007,36 @@ export function TodayView({
 
               {/* Set Rows */}
               <div className="divide-y divide-white/5">
-                {visibleSets.map((sl) => (
+                {ep.sets.filter((sl) => sl.planActive).map((sl) => (
                   <SetRow
-                    key={sl.key}
+                    key={sl.isAdded ? `${sl.key}-${removedSets}` : sl.key}
                     exerciseName={ep.exerciseName}
                     set={sl}
                     onUpdate={(patch) => onUpdateSet(sl.key, patch)}
-                    onToggleLogged={(rpe) => handleQuickLogSet(ep, sl, rpe)}
-                    onTypedSetLogged={() => startRestAfterSet(ep, sl.rpe)}
+                    onLogSet={(rpe) => handleQuickLogSet(ep, sl, rpe)}
+                    onTypedSetLogged={(collapseCard) => handleTypedSetLogged(ep, sl.rpe, collapseCard)}
+                    onRemove={
+                      sl.isAdded ? () => handleRemoveAddedSet(ep, sl.setNumber) : undefined
+                    }
                   />
                 ))}
+                <div className="p-2">
+                  {canAddSet ? (
+                    <button
+                      type="button"
+                      onClick={() => handleAddSet(ep)}
+                      aria-label={`Add set to ${ep.exerciseName}`}
+                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/15 hover:border-cyan-400/40 text-xs font-semibold text-slate-300 hover:text-cyan-200 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add set
+                    </button>
+                  ) : (
+                    <p className="py-2 text-center text-[11px] text-slate-400">
+                      {MAX_SETS_PER_EXERCISE} sets is the most for one exercise.
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Exercise Note Footer */}
