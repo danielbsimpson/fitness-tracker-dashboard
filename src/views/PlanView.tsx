@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
-import { DAYS_ORDER, EXERCISE_TEMPLATES, WEEKS_ORDER } from '../data/templateData';
+import { EXERCISE_TEMPLATES, WEEKS_ORDER } from '../data/templateData';
+import { CALENDAR_DAYS } from '../engine/schedule';
 import type {
   ComputedWorkbook,
   DayOfWeek,
@@ -49,14 +50,14 @@ export function PlanView({
 
   const filteredExercises = computed.exercisePlans.filter((ep) => {
     if (weekFilter !== 'all' && ep.week !== Number(weekFilter)) return false;
-    if (dayFilter !== 'all' && ep.day !== dayFilter) return false;
+    if (dayFilter !== 'all' && (ep.calendarDay ?? 'Dropped') !== dayFilter) return false;
     if (exerciseFilter !== 'all' && ep.exerciseId !== exerciseFilter) return false;
     return true;
   });
 
   const filteredSets = computed.setLogs.filter((sl) => {
     if (weekFilter !== 'all' && sl.week !== Number(weekFilter)) return false;
-    if (dayFilter !== 'all' && sl.day !== dayFilter) return false;
+    if (dayFilter !== 'all' && (sl.calendarDay ?? 'Dropped') !== dayFilter) return false;
     if (exerciseFilter !== 'all' && sl.exerciseId !== exerciseFilter) return false;
     if (statusFilter !== 'all' && (sl.status || 'Open') !== statusFilter) return false;
     return true;
@@ -126,7 +127,7 @@ export function PlanView({
               className="h-9 px-2.5 rounded-lg bg-[#0A0E18] border border-white/10 text-xs text-slate-200 cursor-pointer"
             >
               <option value="all">All days</option>
-              {DAYS_ORDER.map((d) => (
+              {[...CALENDAR_DAYS, 'Dropped'].map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
@@ -218,14 +219,19 @@ export function PlanView({
                 {filteredSessions.map((s) => (
                   <tr key={s.key} className="hover:bg-white/[0.025]">
                     <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{s.week}</td>
-                    <td className="px-3 py-2 font-tabular text-slate-300">{s.dateLabel}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-300">{s.dateLabel || '—'}</td>
                     <td className="px-3 py-2">
                       <button
                         type="button"
                         onClick={() => onJumpToSession(s.week, s.day)}
-                        className="inline-flex items-center gap-1 font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer"
+                        aria-label={`Open the ${s.trainingFocus} workout in week ${s.week}`}
+                        className={`inline-flex items-center gap-1 font-semibold cursor-pointer ${
+                          s.calendarDay === null
+                            ? 'text-rose-300 hover:text-rose-200'
+                            : 'text-cyan-300 hover:text-cyan-200'
+                        }`}
                       >
-                        {s.day.slice(0, 3)}
+                        {s.calendarDay?.slice(0, 3) ?? 'Dropped'}
                         <ArrowUpRight className="w-3 h-3" />
                       </button>
                     </td>
@@ -373,7 +379,7 @@ export function PlanView({
                 {filteredExercises.map((ep) => (
                   <tr key={ep.key} className="hover:bg-white/[0.025]">
                     <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{ep.week}</td>
-                    <td className="px-3 py-2 font-tabular text-slate-400">{ep.shortDate}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-400">{ep.shortDate || 'Dropped'}</td>
                     <td className="px-3 py-2"><PhaseBadge phase={ep.phase} /></td>
                     <td className="px-3 py-2 font-medium text-white">
                       <span>{ep.exerciseName}</span>
@@ -453,7 +459,7 @@ export function PlanView({
                     className={!sl.planActive ? 'opacity-45' : 'hover:bg-white/[0.025]'}
                   >
                     <td className="px-3 py-2 font-tabular font-bold text-slate-300">W{sl.week}</td>
-                    <td className="px-3 py-2 text-slate-400">{sl.day.slice(0, 3)}</td>
+                    <td className="px-3 py-2 text-slate-400">{sl.calendarDay?.slice(0, 3) ?? 'Dropped'}</td>
                     <td className="px-3 py-2 font-medium text-white">{sl.exerciseName}</td>
                     <td className="px-3 py-2 font-tabular text-slate-400">{sl.setNumber}</td>
                     <td className="px-3 py-2">{sl.planActive ? 'Yes' : 'No'}</td>

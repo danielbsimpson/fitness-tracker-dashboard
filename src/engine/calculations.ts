@@ -1,4 +1,5 @@
 import {
+  DAYS_ORDER,
   EXERCISE_TEMPLATES,
   SESSION_TEMPLATES,
   TREADMILL_TEST_WEEKS,
@@ -7,7 +8,9 @@ import {
 } from '../data/templateData';
 import { resolveVariationSelection } from '../data/exerciseVariations';
 import { getApartmentDbRackWarning, isVariationAvailableAtGym } from './gymRules';
+import { CALENDAR_DAYS, getBreakSlots, getWorkoutSlots, weekKey } from './schedule';
 import type {
+  CalendarDay,
   ComputedDashboard,
   ComputedExercisePlan,
   ComputedGarminDay,
@@ -106,11 +109,11 @@ export function formatMonthDayLabel(dt: Date | null): string {
 }
 
 export function sessionKey(week: number, day: DayOfWeek): string {
-  return `w${week}-${day}`;
+  return `${weekKey(week)}-${day}`;
 }
 
 export function exercisePlanKey(week: number, exerciseId: string): string {
-  return `w${week}-${exerciseId}`;
+  return `${weekKey(week)}-${exerciseId}`;
 }
 
 export function setLogKey(
@@ -118,7 +121,7 @@ export function setLogKey(
   exerciseId: string,
   setNumber: number
 ): string {
-  return `w${week}-${exerciseId}-s${setNumber}`;
+  return `${weekKey(week)}-${exerciseId}-s${setNumber}`;
 }
 
 export function computeHrZones(a: GlobalAssumptions): ComputedHrZones {
@@ -211,12 +214,26 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const { assumptions } = state;
   const hrZones = computeHrZones(assumptions);
 
+  // Where each workout lands once this week's break days have pushed it back
+  const planDay = (
+    week: number,
+    workoutOffset: number
+  ): { calendarDay: CalendarDay | null; date: Date | null } => {
+    const slot = getWorkoutSlots(getBreakSlots(assumptions, week))[workoutOffset] ?? null;
+    return slot === null
+      ? { calendarDay: null, date: null }
+      : {
+          calendarDay: CALENDAR_DAYS[slot],
+          date: addUtcDays(assumptions.week1Monday, (week - 1) * 7 + slot),
+        };
+  };
+
   // 1. Sessions (65 rows)
   const sessionByWeekDay = new Map<string, ComputedSession>();
   const sessions: ComputedSession[] = SESSION_TEMPLATES.map((tpl) => {
     const key = sessionKey(tpl.week, tpl.day);
     const input = state.sessionLogs[key];
-    const dt = addUtcDays(assumptions.week1Monday, tpl.dateOffset);
+    const { calendarDay, date: dt } = planDay(tpl.week, tpl.dayOffset);
     const effectiveGym = input?.gymOverride ?? tpl.gym;
     const hrLow =
       tpl.hrZoneType === 'interval'
@@ -234,8 +251,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       key,
       week: tpl.week,
       day: tpl.day,
-      dayOffset: tpl.dayOffset,
-      dateOffset: tpl.dateOffset,
+      calendarDay,
       dateIso: dt ? formatIsoUtc(dt) : '',
       dateLabel: formatDayMonthLabel(dt),
       shortDate: formatShortDate(dt),
@@ -329,7 +345,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         : plannedStartingTopLb;
 
       const { planSets, reps } = getPlanSetsAndReps(ex, phase);
-      const dt = addUtcDays(assumptions.week1Monday, (week - 1) * 7 + ex.dayOffset);
+      const { calendarDay, date: dt } = planDay(week, ex.dayOffset);
       const dateIso = dt ? formatIsoUtc(dt) : '';
       const shortDate = formatShortDate(dt);
       const epKey = exercisePlanKey(week, ex.id);
@@ -474,6 +490,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           category: ex.category,
           week,
           day: ex.day,
+          calendarDay,
           dateIso,
           shortDate,
           setNumber: s,
@@ -606,6 +623,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         key: epKey,
         week,
         day: ex.day,
+        calendarDay,
         gym: sessionGym,
         dateIso,
         shortDate,
@@ -702,8 +720,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
   const treadmillTests: ComputedTreadmillTest[] = [];
   let baselineTest: ComputedTreadmillTest | null = null;
   for (const week of TREADMILL_TEST_WEEKS) {
-    const dayOffset = (week - 1) * 7 + 3; // Thursday
-    const dt = addUtcDays(assumptions.week1Monday, dayOffset);
+    const { calendarDay, date: dt } = planDay(week, 3); // Part of Thursday's workout
     const input = state.treadmillTests[week];
     const final5mHr = input?.final5mHr ?? null;
     const actualSpeed = input?.actualSpeed ?? null;
@@ -725,9 +742,8 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
 
     const row: ComputedTreadmillTest = {
       week,
-      dayOffset,
       plannedDateIso: dt ? formatIsoUtc(dt) : '',
-      plannedDateLabel: formatMonthDayLabel(dt),
+      plannedDateLabel: calendarDay === null ? 'Dropped' : formatMonthDayLabel(dt),
       actualDate: input?.actualDate ?? '',
       speedMph: assumptions.treadmillSpeedMph,
       inclinePct: assumptions.treadmillInclinePct,
@@ -769,6 +785,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     const sundayGarmin = wGarmin[6];
 
     const sessionsDone = wSessions.filter((s) => s.status === 'Done').length;
+    const sessionsDropped = wSessions.filter(
+      (s) => s.calendarDay === null && s.status !== 'Done'
+    ).length;
     const planMin = wSessions.reduce((acc, s) => acc + s.planMin, 0);
     const actualMins = wSessions
       .map((s) => s.actualMin)
@@ -808,6 +827,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       weekStartLabel: formatMonthDayLabel(monDt),
       phase: getWeekPhase(week),
       sessionsDone,
+      sessionsDropped,
       planMin,
       actualMin,
       plannedSets,
@@ -1013,6 +1033,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
     adherence: {
       sessionsDone: sessionsDoneTotal,
       sessionsPlanned: sessions.length,
+      sessionsDropped: weeklyMetrics.reduce((a, w) => a + w.sessionsDropped, 0),
       sessionsPct:
         sessions.length > 0 ? sessionsDoneTotal / sessions.length : 0,
       cardioMinDone: cardioMinDoneTotal,
@@ -1260,34 +1281,26 @@ export function buildTreadmillTestProtocol(
   };
 }
 
-export function detectTodayWeekAndDay(week1Monday: string): {
-  week: number;
-  day: DayOfWeek;
-  dayIndex: number;
-} {
-  const now = new Date();
-  const todayUtc = Date.UTC(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  );
-  const start = parseUtcDate(week1Monday);
+/**
+ * The workout to show when the app opens: today's, or on a break or rest day the
+ * next one left in the week, or the week's last one when none remain.
+ */
+export function detectTodayWeekAndDay(
+  assumptions: GlobalAssumptions,
+  now: Date = new Date()
+): { week: number; day: DayOfWeek; dayIndex: number } {
+  const start = parseUtcDate(assumptions.week1Monday);
   if (!start) return { week: 1, day: 'Monday', dayIndex: 0 };
 
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const diffDays = Math.floor((todayUtc - start.getTime()) / 86_400_000);
-  const clampedDayIndex = Math.max(-7, Math.min(83, diffDays));
-  const days: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  const dayIndex = Math.max(-7, Math.min(83, diffDays));
+  const week = Math.floor(dayIndex / 7) + 1;
+  const todaySlot = dayIndex - (week - 1) * 7;
 
-  if (diffDays < -7) {
-    return { week: 0, day: 'Monday', dayIndex: -7 };
-  }
-  if (diffDays < 0) {
-    const dow0 = diffDays + 7; // 0..6
-    const day = dow0 <= 4 ? days[dow0] : 'Friday';
-    return { week: 0, day, dayIndex: diffDays };
-  }
-  const week = Math.min(12, Math.floor(diffDays / 7) + 1);
-  const dow = diffDays % 7;
-  const day = dow <= 4 ? days[dow] : 'Friday';
-  return { week, day, dayIndex: clampedDayIndex };
+  const slots = getWorkoutSlots(getBreakSlots(assumptions, week));
+  const upcoming = slots.findIndex((slot) => slot !== null && slot >= todaySlot);
+  const lastPlanned = slots.filter((slot) => slot !== null).length - 1;
+  const workout = upcoming !== -1 ? upcoming : Math.max(0, lastPlanned);
+  return { week, day: DAYS_ORDER[workout], dayIndex };
 }

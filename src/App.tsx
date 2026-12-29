@@ -29,6 +29,7 @@ import {
   type ApplySwapParams,
 } from './engine/swaps';
 import { exportWorkbookToXlsx } from './engine/excelExport';
+import { getBreakSlots, markBreakDay, removeBreakDay } from './engine/schedule';
 import {
   exportStateAsJson,
   loadPreferences,
@@ -41,6 +42,7 @@ import {
   type AppPreferences,
 } from './engine/storage';
 import type {
+  CalendarDay,
   DayOfWeek,
   ExerciseConfigOverride,
   GarminDailyInput,
@@ -73,7 +75,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(() => readHashTab());
 
   const initialDay = useMemo(
-    () => detectTodayWeekAndDay(state.assumptions.week1Monday),
+    () => detectTodayWeekAndDay(state.assumptions),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
@@ -238,6 +240,14 @@ export default function App() {
     },
     []
   );
+
+  const handleMarkBreakDay = useCallback((week: number, workoutDay: DayOfWeek) => {
+    setState((prev) => markBreakDay(prev, week, workoutDay));
+  }, []);
+
+  const handleRemoveBreakDay = useCallback((week: number, breakDay: CalendarDay) => {
+    setState((prev) => removeBreakDay(prev, week, breakDay));
+  }, []);
 
   const handleApplyPreset = useCallback((presetId: string) => {
     setState((prev) => applyVariationPresetSafely(prev, presetId));
@@ -410,10 +420,10 @@ export default function App() {
   }, []);
 
   const handleJumpToToday = useCallback(() => {
-    const info = detectTodayWeekAndDay(state.assumptions.week1Monday);
+    const info = detectTodayWeekAndDay(state.assumptions);
     setSelectedWeek(info.week);
     setSelectedDay(info.day);
-  }, [state.assumptions.week1Monday]);
+  }, [state.assumptions]);
 
   const handleJumpToSession = useCallback(
     (week: number, day: DayOfWeek) => {
@@ -499,6 +509,9 @@ export default function App() {
             setSelectedDay(d);
           }}
           onJumpToToday={handleJumpToToday}
+          breakSlots={getBreakSlots(state.assumptions, selectedWeek)}
+          onMarkBreakDay={handleMarkBreakDay}
+          onRemoveBreakDay={handleRemoveBreakDay}
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
           onUpdateExerciseNote={handleUpdateExerciseNote}
@@ -538,7 +551,7 @@ export default function App() {
       {activeTab === 'track' && (
         <TrackView
           computed={computed}
-          week1Monday={state.assumptions.week1Monday}
+          assumptions={state.assumptions}
           onUpdateGarmin={handleUpdateGarmin}
           onUpdateTreadmill={handleUpdateTreadmill}
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}

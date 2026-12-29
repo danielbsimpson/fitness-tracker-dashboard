@@ -54,6 +54,7 @@ export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
   strengthMaintenanceMaxReps: 8,
   longTermRhrTarget: 52,
   longTermVo2Target: 54,
+  breakDays: {},
 };
 
 export function getWeekPhase(week: number): Phase {
@@ -872,7 +873,7 @@ export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
   {
     step: '3. Review the session',
     detail:
-      'Weekly Plan: filter Week and Day. Monday apartment intervals; Tuesday office push; Wednesday office pull; Thursday apartment easy; Friday office legs. Weekends rest.',
+      'Weekly Plan: filter Week and Day. Monday apartment intervals; Tuesday office push; Wednesday office pull; Thursday apartment easy; Friday office legs. Weekends rest, and absorb up to two Break Days: tap Break Day on Today to push the rest of the week back a day.',
   },
   {
     step: '4. Log your sets',

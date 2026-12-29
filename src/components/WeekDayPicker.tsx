@@ -1,0 +1,192 @@
+import { CheckCircle2, Coffee, Crosshair, X } from 'lucide-react';
+import { WEEKS_ORDER } from '../data/templateData';
+import { CALENDAR_DAYS, WEEKEND_BUFFER_DAYS } from '../engine/schedule';
+import type {
+  CalendarDay,
+  ComputedSession,
+  ComputedWorkbook,
+  DayOfWeek,
+} from '../engine/types';
+
+interface WeekDayPickerProps {
+  computed: ComputedWorkbook;
+  week: number;
+  day: DayOfWeek;
+  /** Calendar slots (0 = Monday) taken as breaks in the selected week. */
+  breakSlots: number[];
+  onSelectWeekDay: (week: number, day: DayOfWeek) => void;
+  onJumpToToday: () => void;
+  onRemoveBreakDay: (week: number, breakDay: CalendarDay) => void;
+}
+
+function gymLabel(session: ComputedSession): string {
+  return session.gym === 'Apartment' ? 'Apt' : 'Office';
+}
+
+export function WeekDayPicker({
+  computed,
+  week,
+  day,
+  breakSlots,
+  onSelectWeekDay,
+  onJumpToToday,
+  onRemoveBreakDay,
+}: WeekDayPickerProps) {
+  const weekSessions = computed.sessions.filter((s) => s.week === week);
+  const dropped = weekSessions.filter((s) => s.calendarDay === null);
+
+  // Only the days in use: Mon–Fri normally, stretching into the weekend as breaks are added
+  const calendar = CALENDAR_DAYS.slice(0, 5 + Math.min(breakSlots.length, WEEKEND_BUFFER_DAYS)).map(
+    (calendarDay, slot) => ({
+      calendarDay,
+      isBreak: breakSlots.includes(slot),
+      session: weekSessions.find((s) => s.calendarDay === calendarDay),
+    })
+  );
+
+  return (
+    <div className="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          Select Workout
+        </div>
+        <button
+          type="button"
+          onClick={onJumpToToday}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/30 text-[11px] font-semibold cursor-pointer"
+        >
+          <Crosshair className="w-3.5 h-3.5" />
+          Jump to Today
+        </button>
+      </div>
+
+      {/* Week pills */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {WEEKS_ORDER.map((w) => {
+          const active = w === week;
+          const isWarmup = w === 0;
+          const isDeload = w === 4 || w === 8 || w === 12;
+          const wDone = computed.weeklyMetrics.find((m) => m.week === w)?.sessionsDone ?? 0;
+          return (
+            <button
+              key={w}
+              type="button"
+              onClick={() => onSelectWeekDay(w, day)}
+              className={`relative shrink-0 min-w-[44px] h-11 px-2.5 rounded-xl text-xs font-tabular font-bold border transition-all cursor-pointer flex flex-col items-center justify-center leading-tight ${
+                active
+                  ? isWarmup
+                    ? 'bg-teal-400 text-slate-950 border-teal-300 shadow-[0_0_18px_rgba(45,212,191,0.35)]'
+                    : 'bg-cyan-400 text-slate-950 border-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.35)]'
+                  : isWarmup
+                    ? 'bg-teal-500/15 text-teal-200 border-teal-400/35 hover:bg-teal-500/25'
+                    : isDeload
+                      ? 'bg-amber-500/10 text-amber-200 border-amber-400/25 hover:bg-amber-500/20'
+                      : 'bg-white/5 text-slate-300 border-white/8 hover:bg-white/10'
+              }`}
+            >
+              <span>W{w}</span>
+              {isWarmup && (
+                <span className="text-[8px] font-sans font-bold uppercase tracking-wider opacity-85">
+                  WU
+                </span>
+              )}
+              {wDone > 0 && !active && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-lime-400 text-slate-950 text-[9px] font-bold flex items-center justify-center">
+                  {wDone}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Day pills, on the calendar day each workout lands on */}
+      <div
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${calendar.length}, minmax(0, 1fr))` }}
+      >
+        {calendar.map(({ calendarDay, isBreak, session }) => {
+          if (isBreak) {
+            return (
+              <button
+                key={calendarDay}
+                type="button"
+                onClick={() => onRemoveBreakDay(week, calendarDay)}
+                aria-label={`Remove ${calendarDay} break day`}
+                title="Remove this break day"
+                className="relative py-2.5 px-0.5 rounded-xl text-xs font-semibold border border-dashed border-amber-400/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 cursor-pointer flex flex-col items-center gap-0.5"
+              >
+                <X className="absolute top-1 right-1 w-2.5 h-2.5 opacity-60" />
+                <span>{calendarDay.slice(0, 3)}</span>
+                <span className="text-[10px] font-normal opacity-85 inline-flex items-center gap-1">
+                  <Coffee className="w-2.5 h-2.5 hidden sm:inline" />
+                  Break
+                </span>
+              </button>
+            );
+          }
+          if (!session) {
+            return (
+              <div
+                key={calendarDay}
+                className="py-2.5 px-0.5 rounded-xl text-xs font-semibold border border-white/5 text-slate-500 flex flex-col items-center gap-0.5"
+              >
+                <span>{calendarDay.slice(0, 3)}</span>
+                <span className="text-[10px] font-normal">Rest</span>
+              </div>
+            );
+          }
+          const active = session.day === day;
+          const done = session.status === 'Done';
+          return (
+            <button
+              key={calendarDay}
+              type="button"
+              onClick={() => onSelectWeekDay(week, session.day)}
+              className={`py-2.5 px-0.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
+                active
+                  ? 'bg-cyan-500/20 text-white border-cyan-400/45 shadow-[0_0_14px_rgba(34,211,238,0.2)]'
+                  : done
+                    ? 'bg-lime-500/10 text-lime-200 border-lime-400/25'
+                    : 'bg-white/[0.03] text-slate-400 border-white/8 hover:text-slate-200'
+              }`}
+            >
+              <span className="flex items-center gap-1">
+                {calendarDay.slice(0, 3)}
+                {done && <CheckCircle2 className="w-3 h-3 text-lime-400" />}
+              </span>
+              <span className="text-[10px] font-normal opacity-75">{gymLabel(session)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {breakSlots.length > 0 && (
+        <p className="text-[11px] text-slate-400 leading-snug">
+          Workouts moved back around your {breakSlots.length === 1 ? 'break day' : 'break days'}.
+          Tap a break to undo it.
+        </p>
+      )}
+
+      {dropped.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-rose-300">Dropped this week:</span>
+          {dropped.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => onSelectWeekDay(week, s.day)}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                s.day === day
+                  ? 'bg-rose-500/20 text-white border-rose-400/50'
+                  : 'bg-rose-500/8 text-rose-200 border-rose-400/25 hover:bg-rose-500/15'
+              }`}
+            >
+              {s.trainingFocus}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

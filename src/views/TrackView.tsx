@@ -5,6 +5,7 @@ import { detectTodayWeekAndDay } from '../engine/calculations';
 import type {
   ComputedWorkbook,
   GarminDailyInput,
+  GlobalAssumptions,
   TreadmillTestInput,
 } from '../engine/types';
 import {
@@ -18,7 +19,7 @@ type TrackSubTab = 'garmin' | 'treadmill' | 'metrics';
 
 interface TrackViewProps {
   computed: ComputedWorkbook;
-  week1Monday: string;
+  assumptions: GlobalAssumptions;
   onUpdateGarmin: (dayIndex: number, patch: Partial<GarminDailyInput>) => void;
   onUpdateTreadmill: (week: number, patch: Partial<TreadmillTestInput>) => void;
   onLaunchTreadmillTimer: () => void;
@@ -26,7 +27,7 @@ interface TrackViewProps {
 
 export function TrackView({
   computed,
-  week1Monday,
+  assumptions,
   onUpdateGarmin,
   onUpdateTreadmill,
   onLaunchTreadmillTimer,
@@ -34,7 +35,7 @@ export function TrackView({
   const [subTab, setSubTab] = useState<TrackSubTab>('garmin');
   const [weekFilter, setWeekFilter] = useState<string>('all');
 
-  const todayInfo = detectTodayWeekAndDay(week1Monday);
+  const todayInfo = detectTodayWeekAndDay(assumptions);
   const todayGarmin =
     computed.garminDays.find((d) => d.dayIndex === todayInfo.dayIndex) ??
     computed.garminDays[0];
@@ -535,7 +536,11 @@ export function TrackView({
                     <td className="px-3 py-2.5 font-bold text-white">W{w.week}</td>
                     <td className="px-3 py-2.5 text-slate-400">{w.weekStartLabel}</td>
                     <td className="px-3 py-2.5 font-sans"><PhaseBadge phase={w.phase} /></td>
-                    <td className="px-3 py-2.5 text-slate-200">{w.sessionsDone}/5</td>
+                    <td className="px-3 py-2.5 text-slate-200">{w.sessionsDone}/5
+                      {w.sessionsDropped > 0 && (
+                        <span className="text-rose-300"> · {w.sessionsDropped} dropped</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2.5 text-slate-400">{w.planMin}</td>
                     <td className="px-3 py-2.5 text-cyan-200">{w.actualMin ?? '—'}</td>
                     <td className="px-3 py-2.5 text-cyan-300">

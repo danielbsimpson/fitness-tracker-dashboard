@@ -1,5 +1,7 @@
 export type Phase = 'Warm-up' | 'Introduce' | 'Build' | 'Deload' | 'Reassess';
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+/** A day a workout can land on once break days push it into the weekend. */
+export type CalendarDay = DayOfWeek | 'Saturday' | 'Sunday';
 export type GymLocation = 'Apartment' | 'Office';
 export type LoadMode = 'Total' | 'Per hand' | 'Per side' | 'Bodyweight';
 export type ExerciseCategory =
@@ -74,6 +76,8 @@ export interface GlobalAssumptions {
   strengthMaintenanceMaxReps: number;
   longTermRhrTarget: number;
   longTermVo2Target: number;
+  /** Calendar slots (0 = Monday … 6 = Sunday) taken as breaks, by week key ("w3"). */
+  breakDays: Record<string, number[]>;
 }
 
 export interface ExerciseTemplate {
@@ -227,10 +231,10 @@ export interface ComputedHrZones {
 export interface ComputedSession {
   key: string;
   week: number;
-  day: DayOfWeek;
-  dayOffset: number;
-  dateOffset: number;
-  dateIso: string;
+  day: DayOfWeek; // identifies the workout; see calendarDay for when it happens
+  /** Day the workout lands on after break days, or null when it was dropped. */
+  calendarDay: CalendarDay | null;
+  dateIso: string; // '' when dropped
   dateLabel: string; // e.g. "Mon 1/4"
   shortDate: string; // e.g. "1/4/27"
   gym: GymLocation;
@@ -260,6 +264,7 @@ export interface ComputedSetLog {
   category: ExerciseCategory;
   week: number;
   day: DayOfWeek;
+  calendarDay: CalendarDay | null;
   dateIso: string;
   shortDate: string;
   setNumber: number; // 1..4
@@ -283,6 +288,7 @@ export interface ComputedExercisePlan {
   key: string;
   week: number;
   day: DayOfWeek;
+  calendarDay: CalendarDay | null;
   gym: GymLocation;
   dateIso: string;
   shortDate: string;
@@ -347,9 +353,8 @@ export interface ComputedGarminDay {
 
 export interface ComputedTreadmillTest {
   week: number;
-  dayOffset: number;
-  plannedDateIso: string;
-  plannedDateLabel: string; // e.g. "Jan 7"
+  plannedDateIso: string; // '' when its workout was dropped
+  plannedDateLabel: string; // e.g. "Jan 7", or "Dropped"
   actualDate: string;
   speedMph: number;
   inclinePct: number;
@@ -370,6 +375,8 @@ export interface ComputedWeeklyMetric {
   weekStartLabel: string; // e.g. "Jan 4"
   phase: Phase;
   sessionsDone: number;
+  /** Workouts pushed past Sunday by break days and not completed anyway. */
+  sessionsDropped: number;
   planMin: number;
   actualMin: number | null;
   plannedSets: number;
@@ -419,7 +426,8 @@ export interface ComputedDashboard {
   recoveryMilestones: RecoveryMilestone[];
   adherence: {
     sessionsDone: number;
-    sessionsPlanned: number;
+    sessionsPlanned: number; // includes dropped workouts
+    sessionsDropped: number;
     sessionsPct: number;
     cardioMinDone: number;
     cardioMinPlanned: number;

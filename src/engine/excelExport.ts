@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import { MACRO_PHASES } from '../data/longTermRoadmap';
 import { resolveExerciseVariation } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES, GUIDE_NOTES, GUIDE_STEPS } from '../data/templateData';
+import { CALENDAR_DAYS } from './schedule';
 import type { ComputedWorkbook, TrainingState } from './types';
 
 function roundOrBlank(val: number | null, digits = 1): number | string {
@@ -47,6 +48,7 @@ export function exportWorkbookToXlsx(
       computed.dashboard.adherence.sessionsPlanned,
       `${Math.round(computed.dashboard.adherence.sessionsPct * 100)}%`,
     ],
+    ['Sessions dropped by break days', computed.dashboard.adherence.sessionsDropped, '', ''],
     [
       'Cardio minutes',
       computed.dashboard.adherence.cardioMinDone,
@@ -89,7 +91,7 @@ export function exportWorkbookToXlsx(
     ...computed.sessions.map((s) => [
       s.week,
       s.dateIso,
-      s.day,
+      s.calendarDay ?? 'Dropped',
       s.gym,
       s.trainingFocus,
       s.phase,
@@ -102,7 +104,7 @@ export function exportWorkbookToXlsx(
       s.actualMode,
       s.avgHr ?? '',
       s.hardMin ?? '',
-      s.status,
+      s.status || (s.calendarDay === null ? 'Dropped' : ''),
       s.notes,
     ]),
   ];
@@ -147,6 +149,12 @@ export function exportWorkbookToXlsx(
     ['Maintenance max reps', assumptions.strengthMaintenanceMaxReps],
     ['Long-term RHR target (bpm)', assumptions.longTermRhrTarget],
     ['Long-term VO2 target', assumptions.longTermVo2Target],
+    [
+      'Break days',
+      Object.entries(assumptions.breakDays)
+        .map(([week, slots]) => `${week.toUpperCase()}: ${slots.map((s) => CALENDAR_DAYS[s]).join(', ')}`)
+        .join(' | '),
+    ],
   ];
   const assumRows: Array<Array<string | number>> = [
     [
@@ -257,7 +265,7 @@ export function exportWorkbookToXlsx(
     ...computed.setLogs.map((sl) => [
       sl.week,
       sl.dateIso,
-      sl.day,
+      sl.calendarDay ?? 'Dropped',
       sl.exerciseName,
       sl.setNumber,
       sl.planActive ? 'Yes' : 'No',
@@ -361,6 +369,7 @@ export function exportWorkbookToXlsx(
       'Week start',
       'Phase',
       'Sessions done',
+      'Sessions dropped',
       'Plan min',
       'Actual min',
       'Planned sets',
@@ -383,6 +392,7 @@ export function exportWorkbookToXlsx(
       w.weekStartIso,
       w.phase,
       w.sessionsDone,
+      w.sessionsDropped,
       w.planMin,
       w.actualMin ?? '',
       w.plannedSets,

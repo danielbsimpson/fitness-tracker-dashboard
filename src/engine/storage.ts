@@ -5,6 +5,7 @@ import {
   createDefaultTrainingState,
 } from '../data/templateData';
 import { clampRestSeconds } from './restTimer';
+import { sanitizeBreakDays } from './schedule';
 import type {
   ExerciseSwapSelection,
   GymLocation,
@@ -147,9 +148,11 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
   }
 
   const defaults = createDefaultTrainingState();
+  const rawAssumptions = obj.assumptions as Partial<typeof DEFAULT_ASSUMPTIONS>;
   const assumptions = {
     ...DEFAULT_ASSUMPTIONS,
-    ...(obj.assumptions as Partial<typeof DEFAULT_ASSUMPTIONS>),
+    ...rawAssumptions,
+    breakDays: sanitizeBreakDays(rawAssumptions.breakDays),
   };
 
   const defaultConfigs = createDefaultExerciseConfigs();

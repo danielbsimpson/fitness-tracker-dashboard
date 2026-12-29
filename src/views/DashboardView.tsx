@@ -230,6 +230,12 @@ export function DashboardView({
             sublabel={`${adherence.setsDone.toLocaleString()} / ${adherence.setsPlanned.toLocaleString()}`}
           />
         </div>
+        {adherence.sessionsDropped > 0 && (
+          <p className="mt-4 text-center text-xs text-rose-200">
+            {adherence.sessionsDropped} {adherence.sessionsDropped === 1 ? 'workout' : 'workouts'}{' '}
+            dropped by break days, counted as missed.
+          </p>
+        )}
       </section>
 
       {/* Strength Milestones */}
