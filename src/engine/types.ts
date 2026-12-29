@@ -201,6 +201,11 @@ export interface SessionTemplate {
   hrZoneType: HrZoneType;
 }
 
+export interface NextTargetOverride {
+  loadLb: number | null;
+  reps: number;
+}
+
 export interface SessionLogInput {
   plannedCardio?: string;
   planMin?: number;
@@ -214,6 +219,8 @@ export interface SessionLogInput {
   exerciseSwaps?: Record<string, SessionExerciseSwap>;
   /** Sets added on top of the plan for this workout, by exercise slot. */
   addedSets?: Record<string, number>;
+  /** Manual target overrides applied to this workout's regular exercises, by slot id. */
+  targetOverrides?: Record<string, NextTargetOverride>;
 }
 
 export interface SetLogInput {
@@ -381,6 +388,10 @@ export interface NextTargetSummary {
   loadLb: number | null;
   reps: number;
   label: string;
+  calculatedLoadLb: number | null;
+  calculatedReps: number;
+  calculatedLabel: string;
+  isOverridden: boolean;
   interveningLightWeeks: string[];
   interveningPrescriptionLabel: string | null;
 }
@@ -422,6 +433,7 @@ export interface ComputedExercisePlan {
   addedSets: number;
   totalSets: number;
   baseTopLb: number | null;
+  calculatedBaseTopLb: number | null;
   /** The weights this week started from, before any limit or week-type adjustment. */
   carriedLoad: CarriedLoad;
   planTopLb: number | null;
@@ -441,6 +453,9 @@ export interface ComputedExercisePlan {
   action: ProgressionAction;
   nextBaseLb: number | null;
   targetFinalReps: number;
+  calculatedTargetFinalReps: number;
+  isTargetOverridden: boolean;
+  targetOverride: NextTargetOverride | null;
   nextTargetFinalReps: number;
   plannedTargetLabel: string;
   increaseThresholdLabel: string | null;

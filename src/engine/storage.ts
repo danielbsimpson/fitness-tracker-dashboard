@@ -11,6 +11,7 @@ import type {
   ExerciseSwapSelection,
   GymLocation,
   LoadMode,
+  NextTargetOverride,
   ScheduledVariationChange,
   SessionExerciseSwap,
   SessionLogInput,
@@ -145,6 +146,27 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
         (entry): entry is [string, number] => Number.isInteger(entry[1]) && Number(entry[1]) > 0
       );
       if (addedSets.length > 0) normalized.addedSets = Object.fromEntries(addedSets);
+    }
+    if (item.targetOverrides && typeof item.targetOverrides === 'object') {
+      const overrides: Record<string, NextTargetOverride> = {};
+      for (const [slotId, rawOverride] of Object.entries(
+        item.targetOverrides as Record<string, unknown>
+      )) {
+        if (!rawOverride || typeof rawOverride !== 'object') continue;
+        const ov = rawOverride as Record<string, unknown>;
+        const repsValid = Number.isInteger(ov.reps) && (ov.reps as number) >= 1;
+        const loadValid =
+          ov.loadLb === null ||
+          (typeof ov.loadLb === 'number' && Number.isFinite(ov.loadLb) && ov.loadLb > 0);
+        if (!repsValid || !loadValid) continue;
+        overrides[slotId] = {
+          loadLb: ov.loadLb as number | null,
+          reps: ov.reps as number,
+        };
+      }
+      if (Object.keys(overrides).length > 0) {
+        normalized.targetOverrides = overrides;
+      }
     }
     out[key] = normalized;
   }

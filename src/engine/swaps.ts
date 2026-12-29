@@ -142,6 +142,22 @@ function removeSessionSwap(
   return nextSession;
 }
 
+function removeSessionTargetOverride(
+  session: SessionLogInput,
+  slotId: string
+): SessionLogInput {
+  if (!session.targetOverrides?.[slotId]) return session;
+  const nextOverrides = { ...session.targetOverrides };
+  delete nextOverrides[slotId];
+  const nextSession: SessionLogInput = { ...session };
+  if (Object.keys(nextOverrides).length > 0) {
+    nextSession.targetOverrides = nextOverrides;
+  } else {
+    delete nextSession.targetOverrides;
+  }
+  return nextSession;
+}
+
 export function findLastLoggedTopLoadForVariation(
   computed: ComputedWorkbook,
   query: {
@@ -302,13 +318,18 @@ export function applyExerciseSwap(
     for (const { id: w } of getTimeline(state.assumptions)) {
       if (w < fromWeek) continue;
       const sk = sessionKey(w, slot.day);
-      const existing = nextSessionLogs[sk];
-      if (!existing?.exerciseSwaps?.[slot.id]) continue;
-      const curSwap = existing.exerciseSwaps[slot.id];
+      let existing = nextSessionLogs[sk];
+      if (!existing) continue;
       const isLogged = hasAnySetInputForWeek(state, w, slot.id);
+      const curSwap = existing.exerciseSwaps?.[slot.id];
       // Clear conflicting session swap on the target week or any unlogged future week
-      if (curSwap.kind === 'session' && (w === fromWeek || !isLogged)) {
-        nextSessionLogs[sk] = removeSessionSwap(existing, slot.id);
+      if (curSwap?.kind === 'session' && (w === fromWeek || !isLogged)) {
+        existing = removeSessionSwap(existing, slot.id);
+        nextSessionLogs[sk] = existing;
+      }
+      // Clear stale target overrides on unlogged weeks affected by the variation change
+      if (existing.targetOverrides?.[slot.id] && (w === fromWeek || !isLogged)) {
+        nextSessionLogs[sk] = removeSessionTargetOverride(existing, slot.id);
       }
     }
 
@@ -371,9 +392,18 @@ export function applyExerciseSwap(
           };
         }
       }
-    } else if (existingSwap?.kind === 'session' && existing) {
-      // Remove unlogged session swap so the new global default applies cleanly
-      nextSessionLogs[sk] = removeSessionSwap(existing, slot.id);
+    } else if (existing) {
+      let updated = existing;
+      if (existingSwap?.kind === 'session') {
+        // Remove unlogged session swap so the new global default applies cleanly
+        updated = removeSessionSwap(updated, slot.id);
+      }
+      if (updated.targetOverrides?.[slot.id]) {
+        updated = removeSessionTargetOverride(updated, slot.id);
+      }
+      if (updated !== existing) {
+        nextSessionLogs[sk] = updated;
+      }
     }
   }
 

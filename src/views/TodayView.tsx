@@ -17,9 +17,11 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
+import { getVariationsForSlot } from '../data/exerciseVariations';
 import { MAX_SETS_PER_EXERCISE, sessionKey } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
 import { WEEKEND_BUFFER_DAYS, describeWeek, weekLabel } from '../engine/schedule';
+import { validateTargetOverride } from '../engine/targetOverrides';
 import type {
   CalendarDay,
   ComputedExercisePlan,
@@ -27,7 +29,9 @@ import type {
   ComputedWorkbook,
   DayOfWeek,
   ExerciseConfigOverride,
+  GlobalAssumptions,
   GymLocation,
+  NextTargetOverride,
   SessionLogInput,
   SessionStatus,
   SetLogInput,
@@ -72,6 +76,14 @@ interface TodayViewProps {
   onOpenSwapModal: (slotId: string, week: number, day: DayOfWeek) => void;
   onToggleSessionGym: (week: number, day: DayOfWeek, nextGym: GymLocation) => void;
   onRevertSessionSwap: (week: number, day: DayOfWeek, slotId: string) => void;
+  onSetTargetOverride: (
+    week: number,
+    day: DayOfWeek,
+    exerciseId: string,
+    override: NextTargetOverride
+  ) => void;
+  onClearTargetOverride: (week: number, day: DayOfWeek, exerciseId: string) => void;
+  noRackLimits: Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
   autoStartRest: boolean;
 }
 
@@ -95,6 +107,16 @@ const shouldShowNextTarget = (ep: ComputedExercisePlan) =>
 
 const isExerciseComplete = (ep: ComputedExercisePlan) =>
   ep.totalSets > 0 && ep.completedSets >= ep.totalSets;
+
+const formatCalcLabel = (ep: ComputedExercisePlan) => {
+  if (ep.loadMode === 'Bodyweight') return `BW × ${ep.calculatedTargetFinalReps}`;
+  return ep.calculatedBaseTopLb !== null
+    ? `${fmtLb(ep.calculatedBaseTopLb)} lb × ${ep.calculatedTargetFinalReps}`
+    : `${ep.calculatedTargetFinalReps} reps`;
+};
+
+const getVariationNoRackLift = (ep: ComputedExercisePlan) =>
+  getVariationsForSlot(ep.exerciseId).find((v) => v.id === ep.activeVariationId)?.noRackLift;
 
 export function TodayView({
   computed,
@@ -121,6 +143,9 @@ export function TodayView({
   onOpenSwapModal,
   onToggleSessionGym,
   onRevertSessionSwap,
+  onSetTargetOverride,
+  onClearTargetOverride,
+  noRackLimits,
   autoStartRest,
 }: TodayViewProps) {
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
@@ -129,9 +154,135 @@ export function TodayView({
   const [pendingCollapse, setPendingCollapse] = useState<Record<string, boolean>>({});
   const [cardioManualOpen, setCardioManualOpen] = useState<boolean | null>(null);
   const [cardioFocused, setCardioFocused] = useState(false);
+  const [editingOverrideKey, setEditingOverrideKey] = useState<string | null>(null);
+  const [overrideLoadInput, setOverrideLoadInput] = useState('');
+  const [overrideRepsInput, setOverrideRepsInput] = useState('');
   // Counts removals, so the rows that move up a place start fresh
   const [removedSets, setRemovedSets] = useState(0);
   const collapseTimersRef = useRef<Record<string, number>>({});
+
+  const openOverrideEditor = (ep: ComputedExercisePlan) => {
+    const next = ep.nextRegularTarget;
+    if (!next || next.week === null) return;
+    setEditingOverrideKey(ep.key);
+    setOverrideLoadInput(
+      ep.loadMode === 'Bodyweight' || next.loadLb === null ? '' : String(next.loadLb)
+    );
+    setOverrideRepsInput(String(next.reps));
+  };
+
+  const closeOverrideEditor = () => {
+    setEditingOverrideKey(null);
+    setOverrideLoadInput('');
+    setOverrideRepsInput('');
+  };
+
+  const renderNextTargetOverrideEditor = (ep: ComputedExercisePlan) => {
+    const next = ep.nextRegularTarget;
+    if (!next || next.week === null || editingOverrideKey !== ep.key) return null;
+    const targetEp = computed.exercisePlans.find(
+      (row) => row.week === next.week && row.day === ep.day && row.exerciseId === ep.exerciseId
+    );
+    const isBwTarget = (targetEp?.loadMode ?? ep.loadMode) === 'Bodyweight';
+    const parsedLoad = isBwTarget ? null : parseNullableNumber(overrideLoadInput);
+    const parsedReps = parseNullableNumber(overrideRepsInput);
+    const validation = validateTargetOverride({
+      loadMode: targetEp?.loadMode ?? ep.loadMode,
+      incrementLb: targetEp?.incrementLb ?? ep.incrementLb,
+      loadLb: parsedLoad,
+      reps: parsedReps,
+      gym: targetEp?.gym ?? ep.gym,
+      equipment: targetEp?.variationEquipment ?? ep.variationEquipment,
+      name: targetEp?.exerciseName ?? ep.exerciseName,
+      noRackLift: targetEp ? getVariationNoRackLift(targetEp) : getVariationNoRackLift(ep),
+      limits: noRackLimits,
+    });
+    return (
+      <div className="mt-2 p-2.5 rounded-xl bg-[#070B14]/85 border border-cyan-400/30 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-300">
+          <span className="font-semibold text-cyan-200">
+            Adjust {next.weekLabel ?? 'next'} target
+          </span>
+          <span className="font-tabular text-slate-400">Calc: {next.calculatedLabel}</span>
+        </div>
+        <div className={`grid gap-2 ${isBwTarget ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          {!isBwTarget && (
+            <label className="space-y-0.5">
+              <span className="block text-[10px] text-slate-400">Load (lb)</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                aria-label={`Next target load for ${ep.exerciseName}`}
+                aria-invalid={Boolean(validation.loadError)}
+                value={overrideLoadInput}
+                onChange={(e) => setOverrideLoadInput(e.target.value)}
+                className={`w-full h-11 px-2.5 rounded-xl font-tabular text-sm text-white focus:outline-none ${
+                  validation.loadError
+                    ? 'bg-rose-500/10 border border-rose-400/70'
+                    : 'bg-[#090D16] border border-white/15 focus:border-cyan-400/60'
+                }`}
+              />
+            </label>
+          )}
+          <label className="space-y-0.5">
+            <span className="block text-[10px] text-slate-400">Final-set reps</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              aria-label={`Next target reps for ${ep.exerciseName}`}
+              aria-invalid={Boolean(validation.repsError)}
+              value={overrideRepsInput}
+              onChange={(e) => setOverrideRepsInput(e.target.value)}
+              className={`w-full h-11 px-2.5 rounded-xl font-tabular text-sm text-white focus:outline-none ${
+                validation.repsError
+                  ? 'bg-rose-500/10 border border-rose-400/70'
+                  : 'bg-[#090D16] border border-white/15 focus:border-cyan-400/60'
+              }`}
+            />
+          </label>
+        </div>
+        {validation.error && (
+          <p role="alert" className="text-[11px] font-medium text-rose-300">
+            {validation.error}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            disabled={!validation.valid || !validation.normalized}
+            onClick={() => {
+              if (!validation.normalized || next.week === null) return;
+              onSetTargetOverride(next.week, ep.day, ep.exerciseId, validation.normalized);
+              closeOverrideEditor();
+            }}
+            className="min-h-[38px] px-3 rounded-lg bg-cyan-400 text-slate-950 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={closeOverrideEditor}
+            className="min-h-[38px] px-3 rounded-lg bg-white/8 hover:bg-white/12 text-slate-200 text-xs font-semibold cursor-pointer"
+          >
+            Cancel
+          </button>
+          {next.isOverridden && (
+            <button
+              type="button"
+              onClick={() => {
+                if (next.week === null) return;
+                onClearTargetOverride(next.week, ep.day, ep.exerciseId);
+                closeOverrideEditor();
+              }}
+              className="min-h-[38px] px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 text-xs font-semibold cursor-pointer"
+            >
+              Reset to calc
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const activeSession: ComputedSession =
     computed.sessions.find((s) => s.week === week && s.day === day) ??
@@ -798,6 +949,11 @@ export function TodayView({
                       <div className="min-w-0">
                         <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
                           <span>{ep.exerciseName}</span>
+                          {ep.isTargetOverridden && (
+                            <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35">
+                              Custom target
+                            </span>
+                          )}
                           {ep.isSessionSwap ? (
                             <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/35">
                               Today only
@@ -873,21 +1029,74 @@ export function TodayView({
                     </button>
                   )}
                 </div>
+                {ep.isTargetOverridden && (
+                  <div className="px-4 py-1.5 border-t border-amber-400/20 bg-amber-500/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-tabular text-amber-100">
+                      Custom target · <span className="text-slate-300">Calc: {formatCalcLabel(ep)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onClearTargetOverride(ep.week, ep.day, ep.exerciseId)}
+                      className="min-h-[28px] px-2 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 border border-amber-400/35 text-[10px] font-bold cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
                 {shouldShowNextTarget(ep) && ep.nextRegularTarget && (
-                  <div className="px-4 py-2 border-t border-white/6 bg-white/[0.015] space-y-0.5 text-[11px] leading-snug">
-                    <div className="font-tabular text-cyan-200">
-                      Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
-                      <strong>{ep.nextRegularTarget.label}</strong>
-                      {ep.nextRegularTarget.interveningPrescriptionLabel && (
-                        <span className="text-amber-200/90">
-                          {' '}
-                          · Before then: {ep.nextRegularTarget.interveningPrescriptionLabel}
-                        </span>
+                  <div className="px-4 py-2 border-t border-white/6 bg-white/[0.015] space-y-1 text-[11px] leading-snug">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-tabular text-cyan-200">
+                        Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
+                        <strong>{ep.nextRegularTarget.label}</strong>
+                        {ep.nextRegularTarget.isOverridden && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35 text-[9px] font-bold uppercase tracking-wider">
+                            Custom
+                          </span>
+                        )}
+                        {ep.nextRegularTarget.isOverridden && (
+                          <span className="ml-1.5 text-[10px] text-slate-400">
+                            Calc: {ep.nextRegularTarget.calculatedLabel}
+                          </span>
+                        )}
+                        {ep.nextRegularTarget.interveningPrescriptionLabel && (
+                          <span className="text-amber-200/90">
+                            {' '}
+                            · Before then: {ep.nextRegularTarget.interveningPrescriptionLabel}
+                          </span>
+                        )}
+                      </div>
+                      {ep.nextRegularTarget.week !== null && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openOverrideEditor(ep)}
+                            className="min-h-[30px] px-2.5 rounded-lg bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-[11px] font-semibold cursor-pointer"
+                          >
+                            {ep.nextRegularTarget.isOverridden ? 'Edit' : 'Adjust'}
+                          </button>
+                          {ep.nextRegularTarget.isOverridden && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onClearTargetOverride(
+                                  ep.nextRegularTarget!.week!,
+                                  ep.day,
+                                  ep.exerciseId
+                                )
+                              }
+                              className="min-h-[30px] px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 text-[11px] font-semibold cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                     {ep.decisionReason && (
                       <p className="text-slate-300/90">{ep.decisionReason}</p>
                     )}
+                    {renderNextTargetOverrideEditor(ep)}
                   </div>
                 )}
                 {renderRpeConfirmBanner(ep, 'mx-3 mb-3')}
@@ -937,6 +1146,18 @@ export function TodayView({
                       <span className="font-tabular text-[10px] text-cyan-200 font-semibold">
                         Target: {ep.plannedTargetLabel}
                       </span>
+                      {ep.isTargetOverridden && (
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/18 text-amber-100 border border-amber-400/35">
+                          <span>Custom target · Calc: {formatCalcLabel(ep)}</span>
+                          <button
+                            type="button"
+                            onClick={() => onClearTargetOverride(ep.week, ep.day, ep.exerciseId)}
+                            className="underline decoration-amber-300/70 hover:text-white cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        </span>
+                      )}
                       {ep.isSessionSwap ? (
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-violet-500/18 text-violet-200 border border-violet-400/35">
                           Today only · Planned: {ep.plannedExerciseName}
@@ -1030,11 +1251,47 @@ export function TodayView({
                     )}
                     {/* On a one-day no-rack swap, "next" is the planned lift's weight, not this one's */}
                     {shouldShowNextTarget(ep) && ep.nextRegularTarget && (
-                      <span className="text-slate-400">
-                        Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
-                        <strong className="text-cyan-300">
-                          {ep.nextRegularTarget.label}
-                        </strong>
+                      <span className="text-slate-400 flex flex-wrap items-center gap-1.5">
+                        <span>
+                          Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
+                          <strong className="text-cyan-300">
+                            {ep.nextRegularTarget.label}
+                          </strong>
+                        </span>
+                        {ep.nextRegularTarget.isOverridden && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35 text-[9px] font-bold uppercase">
+                            Custom
+                          </span>
+                        )}
+                        {ep.nextRegularTarget.isOverridden && (
+                          <span className="text-[10px] text-slate-400">
+                            Calc: {ep.nextRegularTarget.calculatedLabel}
+                          </span>
+                        )}
+                        {ep.nextRegularTarget.week !== null && (
+                          <button
+                            type="button"
+                            onClick={() => openOverrideEditor(ep)}
+                            className="px-2 py-0.5 rounded-md bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-[10px] font-semibold cursor-pointer"
+                          >
+                            {ep.nextRegularTarget.isOverridden ? 'Edit' : 'Adjust'}
+                          </button>
+                        )}
+                        {ep.nextRegularTarget.week !== null && ep.nextRegularTarget.isOverridden && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onClearTargetOverride(
+                                ep.nextRegularTarget!.week!,
+                                ep.day,
+                                ep.exerciseId
+                              )
+                            }
+                            className="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 text-[10px] font-semibold cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        )}
                       </span>
                     )}
                     {ep.tracksE1rm && ep.bestE1rmLb !== null && (
@@ -1091,6 +1348,8 @@ export function TodayView({
                       )}
                   </div>
                 )}
+
+                {shouldShowNextTarget(ep) && renderNextTargetOverrideEditor(ep)}
 
                 {renderRestTimer(ep)}
 

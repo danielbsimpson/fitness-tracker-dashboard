@@ -31,6 +31,10 @@ import {
   setSessionGymOverride,
   type ApplySwapParams,
 } from './engine/swaps';
+import {
+  clearTargetOverride,
+  setTargetOverride,
+} from './engine/targetOverrides';
 import { exportWorkbookToXlsx } from './engine/excelExport';
 import {
   mergeGarminDaily,
@@ -68,6 +72,7 @@ import type {
   GarminDailyInput,
   GlobalAssumptions,
   GymLocation,
+  NextTargetOverride,
   SessionLogInput,
   SetLogInput,
   TrainingState,
@@ -264,6 +269,20 @@ export default function App() {
   const handleToggleSessionGym = useCallback(
     (week: number, day: DayOfWeek, nextGym: GymLocation) => {
       setState((prev) => setSessionGymOverride(prev, week, day, nextGym));
+    },
+    []
+  );
+
+  const handleSetTargetOverride = useCallback(
+    (week: number, day: DayOfWeek, exerciseId: string, override: NextTargetOverride) => {
+      setState((prev) => setTargetOverride(prev, week, day, exerciseId, override));
+    },
+    []
+  );
+
+  const handleClearTargetOverride = useCallback(
+    (week: number, day: DayOfWeek, exerciseId: string) => {
+      setState((prev) => clearTargetOverride(prev, week, day, exerciseId));
     },
     []
   );
@@ -616,6 +635,12 @@ export default function App() {
           onOpenSwapModal={(slotId, w, d) => setSwapModalTarget({ slotId, week: w, day: d })}
           onToggleSessionGym={handleToggleSessionGym}
           onRevertSessionSwap={handleRevertSessionSwap}
+          onSetTargetOverride={handleSetTargetOverride}
+          onClearTargetOverride={handleClearTargetOverride}
+          noRackLimits={{
+            noRackPressLimitLb: state.assumptions.noRackPressLimitLb,
+            noRackSquatLimitLb: state.assumptions.noRackSquatLimitLb,
+          }}
           autoStartRest={prefs.autoStartRestTimer}
         />
       )}
@@ -636,6 +661,7 @@ export default function App() {
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
           onUpdateExerciseNote={handleUpdateExerciseNote}
+          onClearTargetOverride={handleClearTargetOverride}
           onJumpToSession={handleJumpToSession}
         />
       )}

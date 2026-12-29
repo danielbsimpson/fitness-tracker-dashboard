@@ -13,6 +13,7 @@ import {
   ActionBadge,
   PhaseBadge,
   SegmentedTabs,
+  fmtLb,
   fmtNum,
   parseNullableNumber,
 } from '../components/ui';
@@ -24,6 +25,7 @@ interface PlanViewProps {
   onUpdateSession: (key: string, patch: Partial<SessionLogInput>) => void;
   onUpdateSet: (key: string, patch: Partial<SetLogInput>) => void;
   onUpdateExerciseNote: (epKey: string, note: string) => void;
+  onClearTargetOverride: (week: number, day: DayOfWeek, exerciseId: string) => void;
   onJumpToSession: (week: number, day: DayOfWeek) => void;
 }
 
@@ -32,6 +34,7 @@ export function PlanView({
   onUpdateSession,
   onUpdateSet,
   onUpdateExerciseNote,
+  onClearTargetOverride,
   onJumpToSession,
 }: PlanViewProps) {
   const [subTab, setSubTab] = useState<PlanSubTab>('weekly');
@@ -442,18 +445,65 @@ export function PlanView({
                     <td className="px-3 py-2 font-tabular text-slate-300">{ep.volumeLbReps !== null ? Math.round(ep.volumeLbReps).toLocaleString() : '—'}</td>
                     <td className="px-3 py-2 font-tabular text-lime-300">{ep.tracksE1rm ? fmtNum(ep.bestE1rmLb, 1) : ''}</td>
                     <td className="px-3 py-2"><ActionBadge action={ep.action} incrementLb={ep.incrementLb} /></td>
-                    <td className="px-3 py-2 font-tabular text-slate-200">{ep.plannedTargetLabel}</td>
+                    <td className="px-3 py-2 font-tabular text-slate-200">
+                      <div>{ep.plannedTargetLabel}</div>
+                      {ep.isTargetOverridden && (
+                        <div className="mt-0.5 flex items-center gap-1 text-[10px]">
+                          <span className="px-1 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35 font-bold uppercase">
+                            Custom
+                          </span>
+                          <span className="text-slate-400">
+                            Calc:{' '}
+                            {ep.loadMode === 'Bodyweight'
+                              ? `BW×${ep.calculatedTargetFinalReps}`
+                              : `${fmtLb(ep.calculatedBaseTopLb)}×${ep.calculatedTargetFinalReps}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onClearTargetOverride(ep.week, ep.day, ep.exerciseId)}
+                            className="text-amber-200 underline hover:text-white cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      )}
+                    </td>
                     <td className="px-3 py-2 font-tabular text-cyan-300">
                       {ep.nextRegularTarget ? (
                         <div>
-                          <div>
-                            {ep.nextRegularTarget.label}
-                            {ep.nextRegularTarget.weekLabel && (
-                              <span className="ml-1 text-[10px] text-slate-400">
-                                ({ep.nextRegularTarget.weekLabel})
+                          <div className="flex items-center gap-1">
+                            <span>
+                              {ep.nextRegularTarget.label}
+                              {ep.nextRegularTarget.weekLabel && (
+                                <span className="ml-1 text-[10px] text-slate-400">
+                                  ({ep.nextRegularTarget.weekLabel})
+                                </span>
+                              )}
+                            </span>
+                            {ep.nextRegularTarget.isOverridden && (
+                              <span className="px-1 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35 text-[9px] font-bold uppercase">
+                                Custom
                               </span>
                             )}
                           </div>
+                          {ep.nextRegularTarget.isOverridden && ep.nextRegularTarget.week !== null && (
+                            <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                              <span>Calc: {ep.nextRegularTarget.calculatedLabel}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onClearTargetOverride(
+                                    ep.nextRegularTarget!.week!,
+                                    ep.day,
+                                    ep.exerciseId
+                                  )
+                                }
+                                className="text-amber-200 underline hover:text-white cursor-pointer"
+                              >
+                                Reset
+                              </button>
+                            </div>
+                          )}
                           {ep.nextRegularTarget.interveningPrescriptionLabel && (
                             <div className="text-[10px] text-amber-200/90">
                               Before: {ep.nextRegularTarget.interveningPrescriptionLabel}

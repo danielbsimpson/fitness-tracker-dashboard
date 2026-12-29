@@ -486,15 +486,49 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       const carriedRepTarget = isSessionSwap
         ? ex.targetFinalReps
         : (carriedRepTargetByTrack.get(comparableTrackKey) ?? ex.targetFinalReps);
-      const effectiveTargetFinalReps =
+      const calculatedTargetFinalReps =
         isRegularWeek && !isSessionSwap
           ? carriedRepTarget
           : (reps[planSets - 1] ?? ex.targetFinalReps);
 
-      const baseTopLb: number | null =
-        !isEquipmentLimited
-          ? incoming.normalLb
-          : clampToEquipmentCap(incoming.limitedLb ?? incoming.normalLb, baseEquipmentCap);
+      const calculatedBaseTopLb: number | null =
+        isBodyweight
+          ? null
+          : !isEquipmentLimited
+            ? incoming.normalLb
+            : clampToEquipmentCap(incoming.limitedLb ?? incoming.normalLb, baseEquipmentCap);
+
+      const rawTargetOverride =
+        isRegularWeek && !isSessionSwap
+          ? (state.sessionLogs[sk]?.targetOverrides?.[ex.id] ?? null)
+          : null;
+      const hasValidTargetOverride =
+        rawTargetOverride !== null &&
+        Number.isInteger(rawTargetOverride.reps) &&
+        rawTargetOverride.reps >= 1 &&
+        (isBodyweight ||
+          (rawTargetOverride.loadLb !== null &&
+            Number.isFinite(rawTargetOverride.loadLb) &&
+            rawTargetOverride.loadLb > 0));
+      const targetOverride = hasValidTargetOverride
+        ? {
+            loadLb: isBodyweight ? null : rawTargetOverride!.loadLb,
+            reps: rawTargetOverride!.reps,
+          }
+        : null;
+      const isTargetOverridden = targetOverride !== null;
+
+      const baseTopLb: number | null = targetOverride
+        ? targetOverride.loadLb
+        : calculatedBaseTopLb;
+      const effectiveTargetFinalReps = targetOverride
+        ? targetOverride.reps
+        : calculatedTargetFinalReps;
+
+      const effectiveEquipmentCap =
+        targetOverride && !isBodyweight
+          ? resolveEquipmentCap({ ...activeCapBase, referenceLb: targetOverride.loadLb })
+          : activeEquipmentCap;
 
       // Plan top lb (explicit single-session swap topLoadLb applies directly even on Deload)
       let planTopLb: number | null = null;
@@ -521,7 +555,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           planTopLb = baseTopLb;
         }
       }
-      planTopLb = clampToEquipmentCap(planTopLb, activeEquipmentCap);
+      planTopLb = clampToEquipmentCap(planTopLb, effectiveEquipmentCap);
 
       // Neither single-session swaps nor no-rack lifts count toward Big 3 e1RM / milestones
       const effectiveTracksE1rm =
@@ -566,7 +600,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         if (isAdded && !isBodyweight) {
           planLb = clampToEquipmentCap(
             lastPlanned.actualLb ?? lastPlanned.planLb,
-            activeEquipmentCap.kind === 'no-rack' ? activeEquipmentCap : NO_EQUIPMENT_CAP
+            effectiveEquipmentCap.kind === 'no-rack' ? effectiveEquipmentCap : NO_EQUIPMENT_CAP
           );
         } else if (
           isPlanned &&
@@ -578,12 +612,12 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         ) {
           const rounded = roundToIncrement((planTopLb * ratio) / denomRatio, inc);
           planLb =
-            activeEquipmentCap.kind === 'apt-db'
+            effectiveEquipmentCap.kind === 'apt-db'
               ? clampToEquipmentCap(
                   rounded,
                   resolveEquipmentCap({ ...activeCapBase, referenceLb: rounded })
                 )
-              : clampToEquipmentCap(rounded, activeEquipmentCap);
+              : clampToEquipmentCap(rounded, effectiveEquipmentCap);
         }
 
         const slKey = setLogKey(week, ex.id, s);
@@ -937,13 +971,13 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
           const previewUp = stepUpLoadable(
             planTopLb,
             inc,
-            activeEquipmentCap,
+            effectiveEquipmentCap,
             effectiveTracksE1rm ? goalWeightLb : null
           );
           if (previewUp !== null) {
             increaseThresholdLabel = `Earn ${fmtLoadCompact(previewUp)} lb: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
           } else {
-            increaseThresholdLabel = `At ${activeEquipmentCap.reason ?? 'equipment limit'} — earn ${effectiveTargetFinalReps + 1} reps: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
+            increaseThresholdLabel = `At ${effectiveEquipmentCap.reason ?? 'equipment limit'} — earn ${effectiveTargetFinalReps + 1} reps: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
           }
         } else {
           increaseThresholdLabel = `Earn +${fmtLoadCompact(inc)} lb: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
@@ -1004,6 +1038,7 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         addedSets,
         totalSets,
         baseTopLb,
+        calculatedBaseTopLb,
         carriedLoad: incoming,
         planTopLb,
         completedSets,
@@ -1020,6 +1055,9 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
         action,
         nextBaseLb,
         targetFinalReps: effectiveTargetFinalReps,
+        calculatedTargetFinalReps,
+        isTargetOverridden,
+        targetOverride,
         nextTargetFinalReps,
         plannedTargetLabel,
         increaseThresholdLabel,
@@ -1124,16 +1162,27 @@ export function computeWorkbook(state: TrainingState): ComputedWorkbook {
       interveningPrescriptionLabel = `${wkTag}: ${rx}`;
     }
 
+    const calculatedLoadLb = ep.loadMode === 'Bodyweight' ? null : ep.nextBaseLb;
+    const calculatedReps = ep.nextTargetFinalReps;
+    const calculatedLabel = formatTargetLabel(ep.loadMode, calculatedLoadLb, calculatedReps);
+    const activeTargetOverride =
+      matchedNextWeek && nextRegularEp ? nextRegularEp.targetOverride : null;
+    const isOverridden = activeTargetOverride !== null;
+    const nextLoadLb = activeTargetOverride
+      ? (ep.loadMode === 'Bodyweight' ? null : activeTargetOverride.loadLb)
+      : calculatedLoadLb;
+    const nextReps = activeTargetOverride ? activeTargetOverride.reps : calculatedReps;
+
     const nextSummary: NextTargetSummary = {
       week: matchedNextWeek ? matchedNextWeek.id : null,
       weekLabel: matchedNextWeek ? weekLabel(matchedNextWeek.id) : null,
-      loadLb: ep.loadMode === 'Bodyweight' ? null : ep.nextBaseLb,
-      reps: ep.nextTargetFinalReps,
-      label: formatTargetLabel(
-        ep.loadMode,
-        ep.loadMode === 'Bodyweight' ? null : ep.nextBaseLb,
-        ep.nextTargetFinalReps
-      ),
+      loadLb: nextLoadLb,
+      reps: nextReps,
+      label: formatTargetLabel(ep.loadMode, nextLoadLb, nextReps),
+      calculatedLoadLb,
+      calculatedReps,
+      calculatedLabel,
+      isOverridden,
       interveningLightWeeks,
       interveningPrescriptionLabel,
     };
