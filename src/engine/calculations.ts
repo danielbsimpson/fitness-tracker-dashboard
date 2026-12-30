@@ -1,3 +1,4 @@
+import { fmtLb, fmtNum } from './format';
 import {
   DAYS_ORDER,
   EXERCISE_TEMPLATES,
@@ -255,14 +256,9 @@ export function isAllPlannedLogged(ep: ComputedExercisePlan): boolean {
 }
 
 /** Keeps a weight at or under a limit; a null limit means none applies. */
-function fmtLoadCompact(lb: number | null): string {
-  if (lb === null || !Number.isFinite(lb)) return '—';
-  return lb % 1 === 0 ? String(lb) : lb.toFixed(1);
-}
-
 export function formatTargetLabel(loadMode: LoadMode, lb: number | null, reps: number): string {
   if (loadMode === 'Bodyweight') return `BW × ${reps}`;
-  return lb !== null ? `${fmtLoadCompact(lb)} lb × ${reps}` : `${reps} reps`;
+  return lb !== null ? `${fmtLb(lb)} lb × ${reps}` : `${reps} reps`;
 }
 
 function getGoalWeightForExercise(
@@ -688,13 +684,13 @@ function computeSetComparisonDelta(params: {
 
   const parts: string[] = [];
   if (loadDeltaLb !== null && Math.abs(loadDeltaLb) > 1e-6) {
-    parts.push(`${loadDeltaLb > 0 ? '+' : ''}${fmtLoadCompact(loadDeltaLb)} lb`);
+    parts.push(`${loadDeltaLb > 0 ? '+' : ''}${fmtLb(loadDeltaLb)} lb`);
   }
   if (repsDelta !== 0) {
     parts.push(`${repsDelta > 0 ? '+' : ''}${repsDelta} ${Math.abs(repsDelta) === 1 ? 'rep' : 'reps'}`);
   }
   if (rpeDelta !== null && Math.abs(rpeDelta) > 1e-6) {
-    parts.push(`${rpeDelta > 0 ? '+' : ''}${fmtLoadCompact(rpeDelta)} RPE`);
+    parts.push(`${rpeDelta > 0 ? '+' : ''}${fmtNum(rpeDelta, 2)} RPE`);
   }
 
   return {
@@ -1546,29 +1542,29 @@ export function computeWorkbook(
             nextTargetFinalReps = effectiveTargetFinalReps;
             const pct = Math.round(assumptions.reduceLoadFraction * 100);
             if (stepDown.roundedToSame) {
-              decisionReason = `${pct}% rounded to ${fmtLoadCompact(finalLb)} lb — stepping down to loadable ${fmtLoadCompact(stepDown.loadLb)} lb.`;
+              decisionReason = `${pct}% rounded to ${fmtLb(finalLb)} lb — stepping down to loadable ${fmtLb(stepDown.loadLb)} lb.`;
             } else if (
               finalEquipmentCap.kind === 'apt-db' &&
               finalLb === APT_DB_MAX_LB &&
               stepDown.loadLb === APT_DB_GAP_LOW_LB
             ) {
-              decisionReason = `55–70 lb DBs unavailable — stepping down to ${fmtLoadCompact(stepDown.loadLb)} lb.`;
+              decisionReason = `55–70 lb DBs unavailable — stepping down to ${fmtLb(stepDown.loadLb)} lb.`;
             } else {
               decisionReason =
                 finalReps! < effectiveTargetFinalReps
-                  ? `Missed ${effectiveTargetFinalReps}-rep target (${finalReps} reps) — reducing to ${fmtLoadCompact(stepDown.loadLb)} lb.`
-                  : `Hit confirmed RPE ${finalRpe} — reducing to ${fmtLoadCompact(stepDown.loadLb)} lb.`;
+                  ? `Missed ${effectiveTargetFinalReps}-rep target (${finalReps} reps) — reducing to ${fmtLb(stepDown.loadLb)} lb.`
+                  : `Hit confirmed RPE ${finalRpe} — reducing to ${fmtLb(stepDown.loadLb)} lb.`;
             }
           } else if (effectiveTargetFinalReps > 1) {
             action = 'Reduce reps';
             nextBaseLb = finalLb;
             nextTargetFinalReps = effectiveTargetFinalReps - 1;
-            decisionReason = `At minimum ${fmtLoadCompact(inc)} lb load — reducing target to ${nextTargetFinalReps} reps.`;
+            decisionReason = `At minimum ${fmtLb(inc)} lb load — reducing target to ${nextTargetFinalReps} reps.`;
           } else {
             action = 'Repeat';
             nextBaseLb = finalLb;
             nextTargetFinalReps = 1;
-            decisionReason = `At minimum ${fmtLoadCompact(inc)} lb load and 1-rep floor — repeat ${fmtLoadCompact(finalLb)} lb × 1.`;
+            decisionReason = `At minimum ${fmtLb(inc)} lb load and 1-rep floor — repeat ${fmtLb(finalLb)} lb × 1.`;
           }
         }
       } else if (meetsMaintenance) {
@@ -1576,7 +1572,7 @@ export function computeWorkbook(
         nextBaseLb = goalWeightLb;
         nextTargetFinalReps = effectiveTargetFinalReps;
         maintenanceReachedByEx.add(ex.id);
-        decisionReason = `Maintaining goal (${fmtLoadCompact(goalWeightLb)} lb × ${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps).`;
+        decisionReason = `Maintaining goal (${fmtLb(goalWeightLb)} lb × ${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps).`;
       } else if (
         finalReps !== null &&
         finalRpe !== null &&
@@ -1613,13 +1609,13 @@ export function computeWorkbook(
           if (raised !== null) {
             action = 'Increase';
             nextBaseLb = raised;
-            decisionReason = `Hit ${finalReps} reps @ RPE ${finalRpe} (≤ ${ceiling}) — earning ${fmtLoadCompact(raised)} lb.`;
+            decisionReason = `Hit ${finalReps} reps @ RPE ${finalRpe} (≤ ${ceiling}) — earning ${fmtLb(raised)} lb.`;
           } else {
             action = 'Build reps';
             nextBaseLb = clampToEquipmentCap(finalLb, finalEquipmentCap);
             nextTargetFinalReps = effectiveTargetFinalReps + 1;
             const capLabel = finalEquipmentCap.reason ?? 'equipment limit';
-            decisionReason = `At ${capLabel} — building to ${nextTargetFinalReps} reps at ${fmtLoadCompact(nextBaseLb)} lb.`;
+            decisionReason = `At ${capLabel} — building to ${nextTargetFinalReps} reps at ${fmtLb(nextBaseLb)} lb.`;
           }
         }
       } else {
@@ -1681,7 +1677,7 @@ export function computeWorkbook(
       let increaseThresholdLabel: string | null = null;
       if (!isSessionSwap && isRegularWeek) {
         if (inMaintenanceMode && goalWeightLb !== null) {
-          increaseThresholdLabel = `Maintenance goal (${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps @ ${fmtLoadCompact(goalWeightLb)} lb)`;
+          increaseThresholdLabel = `Maintenance goal (${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps} reps @ ${fmtLb(goalWeightLb)} lb)`;
         } else if (isBodyweight) {
           increaseThresholdLabel = `Earn BW × ${effectiveTargetFinalReps + 1}: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
         } else if (planTopLb !== null && inc && inc > 0) {
@@ -1692,12 +1688,12 @@ export function computeWorkbook(
             effectiveTracksE1rm ? goalWeightLb : null
           );
           if (previewUp !== null) {
-            increaseThresholdLabel = `Earn ${fmtLoadCompact(previewUp)} lb: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
+            increaseThresholdLabel = `Earn ${fmtLb(previewUp)} lb: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
           } else {
             increaseThresholdLabel = `At ${effectiveEquipmentCap.reason ?? 'equipment limit'} — earn ${effectiveTargetFinalReps + 1} reps: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
           }
         } else {
-          increaseThresholdLabel = `Earn +${fmtLoadCompact(inc)} lb: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
+          increaseThresholdLabel = `Earn +${fmtLb(inc)} lb: ${effectiveTargetFinalReps + 1}+ reps @ confirmed RPE ≤ ${ceiling}`;
         }
       }
 
@@ -1725,7 +1721,7 @@ export function computeWorkbook(
                 ? `BW × ${firstUnfinishedPlanned.planReps ?? '?'}`
                 : `${
                     firstUnfinishedPlanned.planLb !== null
-                      ? `${fmtLoadCompact(firstUnfinishedPlanned.planLb)} lb`
+                      ? `${fmtLb(firstUnfinishedPlanned.planLb)} lb`
                       : 'Set load'
                   } × ${firstUnfinishedPlanned.planReps ?? '?'}`
             }`
@@ -1769,7 +1765,7 @@ export function computeWorkbook(
                   exerciseId: ex.id,
                   exerciseName: resolvedVar.name,
                   setNumber: bestWtSet.setNumber,
-                  label: `PR Weight: ${fmtLoadCompact(bestWtSet.actualLb)} lb`,
+                  label: `PR Weight: ${fmtLb(bestWtSet.actualLb)} lb`,
                   value: bestWtSet.actualLb,
                   previousValue: prevWt,
                   unit: 'lb',
@@ -1826,7 +1822,7 @@ export function computeWorkbook(
           }
           if (bestRepPr) {
             const loadDesc =
-              bestRepPr.loadLb !== null ? ` @ ${fmtLoadCompact(bestRepPr.loadLb)} lb` : ' (BW)';
+              bestRepPr.loadLb !== null ? ` @ ${fmtLb(bestRepPr.loadLb)} lb` : ' (BW)';
             records.push({
               kind: 'reps',
               exerciseId: ex.id,
@@ -2043,7 +2039,7 @@ export function computeWorkbook(
           const prevWk = previousComparable.blockName
             ? `${previousComparable.blockName} · ${weekLabel(previousComparable.week)}`
             : weekLabel(previousComparable.week);
-          const loadLabel = isBodyweight ? 'BW' : `${fmtLoadCompact(finalLb)} lb`;
+          const loadLabel = isBodyweight ? 'BW' : `${fmtLb(finalLb)} lb`;
           const eff: EffortEfficiencyProgress = {
             previousRpe: previousComparable.finalRpe,
             currentRpe: finalRpe,
@@ -2935,7 +2931,7 @@ export function computeWorkbook(
 
       const deltaParts: string[] = [];
       if (loadDeltaLb !== null && Math.abs(loadDeltaLb) > 1e-6) {
-        deltaParts.push(`${loadDeltaLb > 0 ? '+' : ''}${fmtLoadCompact(loadDeltaLb)} lb`);
+        deltaParts.push(`${loadDeltaLb > 0 ? '+' : ''}${fmtLb(loadDeltaLb)} lb`);
       }
       if (repsDelta !== null && repsDelta !== 0) {
         deltaParts.push(
@@ -2943,7 +2939,7 @@ export function computeWorkbook(
         );
       }
       if (rpeDelta !== null && Math.abs(rpeDelta) > 1e-6) {
-        deltaParts.push(`${rpeDelta > 0 ? '+' : ''}${fmtLoadCompact(rpeDelta)} RPE`);
+        deltaParts.push(`${rpeDelta > 0 ? '+' : ''}${fmtNum(rpeDelta, 2)} RPE`);
       }
 
       exerciseComparisons.push({
@@ -3208,7 +3204,7 @@ export function computeWorkbook(
         medianDeltaLb: null,
         estimatedSessions: null,
         assumptions: baseAssumptions,
-        reason: `Maintaining ${fmtLoadCompact(goalLb)} lb goal (${ms.maintenanceRepRange}).`,
+        reason: `Maintaining ${fmtLb(goalLb)} lb goal (${ms.maintenanceRepRange}).`,
       };
     }
 
@@ -3257,12 +3253,12 @@ export function computeWorkbook(
         estimatedSessions: null,
         assumptions: baseAssumptions,
         reason: activeVarNoRack
-          ? `Current variation (${activeEp?.exerciseName}) is a no-rack lift and does not track toward the ${fmtLoadCompact(goalLb)} lb goal.`
+          ? `Current variation (${activeEp?.exerciseName}) is a no-rack lift and does not track toward the ${fmtLb(goalLb)} lb goal.`
           : cappedBelowGoal
-            ? `Active equipment limit (${activeCap.reason ?? `${fmtLoadCompact(activeCap.limitLb)} lb cap`}) is below the ${fmtLoadCompact(goalLb)} lb goal.`
+            ? `Active equipment limit (${activeCap.reason ?? `${fmtLb(activeCap.limitLb)} lb cap`}) is below the ${fmtLb(goalLb)} lb goal.`
             : goalLb <= 0
               ? 'Set a positive goal weight to enable trend forecasting.'
-              : `Current variation does not track toward the ${fmtLoadCompact(goalLb)} lb barbell goal.`,
+              : `Current variation does not track toward the ${fmtLb(goalLb)} lb barbell goal.`,
       };
     }
 
@@ -3318,7 +3314,7 @@ export function computeWorkbook(
         medianDeltaLb,
         estimatedSessions: null,
         assumptions: baseAssumptions,
-        reason: `Latest load (${fmtLoadCompact(currentLoadLb)} lb) meets or exceeds ${fmtLoadCompact(goalLb)} lb, but needs ${assumptions.strengthMaintenanceMinReps}+ reps (RPE < 10) to mark Goal met.`,
+        reason: `Latest load (${fmtLb(currentLoadLb)} lb) meets or exceeds ${fmtLb(goalLb)} lb, but needs ${assumptions.strengthMaintenanceMinReps}+ reps (RPE < 10) to mark Goal met.`,
       };
     }
 
@@ -3342,7 +3338,7 @@ export function computeWorkbook(
         reason:
           medianDeltaLb === 0
             ? 'Median consecutive change is flat (0 lb/session) across the last 4 qualifying workouts.'
-            : `Median consecutive change is negative (${fmtLoadCompact(medianDeltaLb)} lb/session) across the last 4 qualifying workouts.`,
+            : `Median consecutive change is negative (${fmtLb(medianDeltaLb)} lb/session) across the last 4 qualifying workouts.`,
       };
     }
 
@@ -3363,10 +3359,10 @@ export function computeWorkbook(
       medianDeltaLb,
       estimatedSessions,
       assumptions: [
-        `Assumes steady median gain of +${fmtLoadCompact(medianDeltaLb)} lb per comparable session toward ${fmtLoadCompact(goalLb)} lb.`,
+        `Assumes steady median gain of +${fmtLb(medianDeltaLb)} lb per comparable session toward ${fmtLb(goalLb)} lb.`,
         ...baseAssumptions,
       ],
-      reason: `${fmtLoadCompact(remainingLb)} lb remaining at median +${fmtLoadCompact(medianDeltaLb)} lb/session.`,
+      reason: `${fmtLb(remainingLb)} lb remaining at median +${fmtLb(medianDeltaLb)} lb/session.`,
     };
   });
 

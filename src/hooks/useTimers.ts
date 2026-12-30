@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { clampRestSeconds } from '../engine/restTimer';
 import { createCountdownCue } from '../engine/timerCues';
 import type { IntervalProtocol } from '../engine/types';
+import { triggerHaptic } from './feedback';
 import { playTimerSound, unlockTimerAudio } from './timerAudio';
 
 export interface RestTimerState {
@@ -25,7 +26,7 @@ export interface IntervalTimerState {
   completed: boolean;
 }
 
-export function useTimers(soundEnabled: boolean) {
+export function useTimers(soundEnabled: boolean, hapticsEnabled = false) {
   const [rest, setRest] = useState<RestTimerState>({
     running: false,
     totalSec: 90,
@@ -47,6 +48,8 @@ export function useTimers(soundEnabled: boolean) {
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
+  const hapticsRef = useRef(hapticsEnabled);
+  hapticsRef.current = hapticsEnabled;
   const [restCue] = useState(createCountdownCue);
   const [intervalCue] = useState(createCountdownCue);
 
@@ -61,6 +64,7 @@ export function useTimers(soundEnabled: boolean) {
         if (restCue.shouldDing(rem)) playTimerSound('countdown', soundRef.current);
         if (rem <= 0) {
           playTimerSound('done', soundRef.current);
+          triggerHaptic('complete', hapticsRef.current);
           setRest((prev) => ({
             ...prev,
             running: false,
@@ -79,6 +83,7 @@ export function useTimers(soundEnabled: boolean) {
           const nextIdx = intervalState.stepIndex + 1;
           if (nextIdx >= intervalState.protocol.steps.length) {
             playTimerSound('done', soundRef.current);
+            triggerHaptic('complete', hapticsRef.current);
             setIntervalState((prev) => ({
               ...prev,
               running: false,
@@ -89,6 +94,7 @@ export function useTimers(soundEnabled: boolean) {
           } else {
             const nextStep = intervalState.protocol.steps[nextIdx];
             playTimerSound('step', soundRef.current);
+            triggerHaptic('tap', hapticsRef.current);
             setIntervalState((prev) => ({
               ...prev,
               stepIndex: nextIdx,
@@ -196,6 +202,7 @@ export function useTimers(soundEnabled: boolean) {
       const nextIdx = prev.stepIndex + 1;
       if (nextIdx >= prev.protocol.steps.length) {
         playTimerSound('done', soundRef.current);
+        triggerHaptic('complete', hapticsRef.current);
         return {
           ...prev,
           running: false,

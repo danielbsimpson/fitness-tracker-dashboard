@@ -29,28 +29,40 @@ export const SETTINGS_KEY = 'hybrid_training_12w_prefs_v1';
 export interface AppPreferences {
   autoStartRestTimer: boolean;
   timerSoundEnabled: boolean;
+  hapticsEnabled: boolean;
+  focusModeEnabled: boolean;
+  onboardingDismissed: boolean;
 }
 
 export const DEFAULT_PREFS: AppPreferences = {
   autoStartRestTimer: true,
   timerSoundEnabled: true,
+  hapticsEnabled: true,
+  focusModeEnabled: false,
+  onboardingDismissed: false,
 };
+
+export function normalizePreferences(raw: unknown): AppPreferences {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_PREFS };
+  }
+  const parsed = raw as Record<string, unknown>;
+  const readBool = (key: keyof AppPreferences): boolean =>
+    typeof parsed[key] === 'boolean' ? parsed[key] : DEFAULT_PREFS[key];
+  return {
+    autoStartRestTimer: readBool('autoStartRestTimer'),
+    timerSoundEnabled: readBool('timerSoundEnabled'),
+    hapticsEnabled: readBool('hapticsEnabled'),
+    focusModeEnabled: readBool('focusModeEnabled'),
+    onboardingDismissed: readBool('onboardingDismissed'),
+  };
+}
 
 export function loadPreferences(): AppPreferences {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_PREFS };
-    const parsed = JSON.parse(raw) as Partial<AppPreferences>;
-    return {
-      autoStartRestTimer:
-        typeof parsed.autoStartRestTimer === 'boolean'
-          ? parsed.autoStartRestTimer
-          : DEFAULT_PREFS.autoStartRestTimer,
-      timerSoundEnabled:
-        typeof parsed.timerSoundEnabled === 'boolean'
-          ? parsed.timerSoundEnabled
-          : DEFAULT_PREFS.timerSoundEnabled,
-    };
+    return normalizePreferences(JSON.parse(raw));
   } catch {
     return { ...DEFAULT_PREFS };
   }

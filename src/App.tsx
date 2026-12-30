@@ -7,7 +7,7 @@ import {
 } from './components/ExerciseSwapModal';
 import { GymTimerDrawer } from './components/GymTimerDrawer';
 import type { RestTimerControls } from './components/InlineRestTimer';
-import { NavShell, type NavTab } from './components/NavShell';
+import { NavShell, parseNavTabFromHash, type NavTab } from './components/NavShell';
 import { NextBlockDraftModal } from './components/NextBlockDraftModal';
 import { createSampleTrainingState } from './data/sampleData';
 import { EXERCISE_TEMPLATES } from './data/templateData';
@@ -86,6 +86,7 @@ import type {
   TrainingState,
   TreadmillTestInput,
 } from './engine/types';
+import { preferredScrollBehavior } from './hooks/feedback';
 import { useCloudSync } from './hooks/useCloudSync';
 import { formatMmSs, useTimers } from './hooks/useTimers';
 import { DashboardView } from './views/DashboardView';
@@ -94,13 +95,6 @@ import { PlanView } from './views/PlanView';
 import { TodayView } from './views/TodayView';
 import { TrackView } from './views/TrackView';
 import { VacationWeekView } from './views/VacationWeekView';
-
-const VALID_TABS: NavTab[] = ['today', 'dashboard', 'plan', 'track', 'more'];
-
-function readHashTab(): NavTab {
-  const hash = window.location.hash.replace('#', '') as NavTab;
-  return VALID_TABS.includes(hash) ? hash : 'today';
-}
 
 export default function App() {
   const [workbookStore, setWorkbookStore] = useState<MultiBlockWorkbookState>(() =>
@@ -111,7 +105,7 @@ export default function App() {
   );
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [prefs, setPrefs] = useState<AppPreferences>(() => loadPreferences());
-  const [activeTab, setActiveTab] = useState<NavTab>(() => readHashTab());
+  const [activeTab, setActiveTab] = useState<NavTab>(() => parseNavTabFromHash(window.location.hash));
 
   const currentBlock =
     getBlockById(workbookStore, viewedBlockId) ?? getActiveBlock(workbookStore);
@@ -155,7 +149,7 @@ export default function App() {
     }
   });
 
-  const timers = useTimers(prefs.timerSoundEnabled);
+  const timers = useTimers(prefs.timerSoundEnabled, prefs.hapticsEnabled);
 
   const handleApplyRemoteStore = useCallback((next: MultiBlockWorkbookState) => {
     setWorkbookStore(next);
@@ -189,7 +183,7 @@ export default function App() {
 
   // Sync URL hash for zero-404 GitHub Pages navigation
   useEffect(() => {
-    const onHashChange = () => setActiveTab(readHashTab());
+    const onHashChange = () => setActiveTab(parseNavTabFromHash(window.location.hash));
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -199,7 +193,7 @@ export default function App() {
     if (window.location.hash !== `#${tab}`) {
       window.location.hash = `#${tab}`;
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
   }, []);
 
   // Persist real store (skip overwriting user data while in Demo Mode)

@@ -1,5 +1,6 @@
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   CalendarRange,
   CheckCircle2,
@@ -19,13 +20,20 @@ import { CountdownFlash } from './CountdownFlash';
 
 export type NavTab = 'today' | 'dashboard' | 'plan' | 'track' | 'more';
 
-const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Dumbbell }> = [
+export const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Dumbbell }> = [
   { id: 'today', label: 'Today', icon: Dumbbell },
-  { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-  { id: 'plan', label: 'Plan', icon: CalendarRange },
-  { id: 'track', label: 'Track', icon: Activity },
+  { id: 'dashboard', label: 'Progress', icon: BarChart3 },
+  { id: 'plan', label: 'Program', icon: CalendarRange },
+  { id: 'track', label: 'Recovery', icon: Activity },
   { id: 'more', label: 'More', icon: SlidersHorizontal },
 ];
+
+const VALID_NAV_TABS: readonly NavTab[] = NAV_ITEMS.map((item) => item.id);
+
+export function parseNavTabFromHash(hash: string): NavTab {
+  const cleaned = hash.replace(/^#/, '') as NavTab;
+  return VALID_NAV_TABS.includes(cleaned) ? cleaned : 'today';
+}
 
 interface NavShellProps {
   activeTab: NavTab;
@@ -52,6 +60,48 @@ interface NavShellProps {
   onSelectViewedBlock?: (blockId: string) => void;
   children: ReactNode;
 }
+
+const SYNC_STATUS_META: Record<
+  SyncStatus,
+  { text: string; cls: string; Icon: typeof CloudOff; iconCls: string }
+> = {
+  synced: {
+    text: 'Synced',
+    cls: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
+    Icon: CheckCircle2,
+    iconCls: 'w-4 h-4 text-lime-300 shrink-0',
+  },
+  syncing: {
+    text: 'Syncing',
+    cls: 'bg-cyan-500/15 text-cyan-100 border-cyan-400/65',
+    Icon: Loader2,
+    iconCls: 'w-4 h-4 animate-spin text-cyan-200 shrink-0',
+  },
+  connecting: {
+    text: 'Connecting',
+    cls: 'bg-cyan-500/15 text-cyan-100 border-cyan-400/65',
+    Icon: Loader2,
+    iconCls: 'w-4 h-4 animate-spin text-cyan-200 shrink-0',
+  },
+  offline: {
+    text: 'Offline',
+    cls: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
+    Icon: CloudOff,
+    iconCls: 'w-4 h-4 text-amber-300 shrink-0',
+  },
+  error: {
+    text: 'Sync err',
+    cls: 'bg-rose-500/15 text-rose-200 border-rose-400/75',
+    Icon: AlertTriangle,
+    iconCls: 'w-4 h-4 text-rose-300 shrink-0',
+  },
+  'signed-out': {
+    text: 'Sign in',
+    cls: 'bg-[#0F1420] text-slate-200 border-slate-500 hover:bg-[#161D2E]',
+    Icon: CloudOff,
+    iconCls: 'w-4 h-4 text-slate-300 shrink-0',
+  },
+};
 
 export function NavShell({
   activeTab,
@@ -84,8 +134,9 @@ export function NavShell({
     showBlockSwitcher && viewedBlockId && activeBlockId && viewedBlockId !== activeBlockId
   );
 
-  const renderBlockSelect = (ariaLabel: string, className: string) => (
+  const renderBlockSelect = (ariaLabel: string, className: string, id?: string) => (
     <select
+      id={id}
       aria-label={ariaLabel}
       value={viewedBlockId}
       onChange={(e) => onSelectViewedBlock!(e.target.value)}
@@ -99,54 +150,10 @@ export function NavShell({
       ))}
     </select>
   );
-  const syncPillMeta = (() => {
-    switch (syncStatus) {
-      case 'synced':
-        return {
-          text: 'Synced',
-          cls: 'bg-lime-500/15 text-lime-200 border-lime-400/30',
-          dot: 'bg-lime-400',
-        };
-      case 'syncing':
-      case 'connecting':
-        return {
-          text: syncStatus === 'connecting' ? 'Connecting' : 'Syncing',
-          cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/35',
-          dot: null,
-        };
-      case 'offline':
-        return {
-          text: 'Offline',
-          cls: 'bg-amber-500/15 text-amber-200 border-amber-400/35',
-          dot: 'bg-amber-400',
-        };
-      case 'error':
-        return {
-          text: 'Sync err',
-          cls: 'bg-rose-500/15 text-rose-200 border-rose-400/35',
-          dot: 'bg-rose-400',
-        };
-      default:
-        return {
-          text: 'Sign in',
-          cls: 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10',
-          dot: null,
-        };
-    }
-  })();
 
-  const renderSyncIcon = () => {
-    if (syncStatus === 'syncing' || syncStatus === 'connecting') {
-      return <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-300" />;
-    }
-    if (syncStatus === 'signed-out') {
-      return <CloudOff className="w-3.5 h-3.5 text-slate-400" />;
-    }
-    if (syncPillMeta.dot) {
-      return <span className={`w-2 h-2 rounded-full ${syncPillMeta.dot}`} />;
-    }
-    return <Cloud className="w-3.5 h-3.5" />;
-  };
+  const syncMeta = SYNC_STATUS_META[syncStatus];
+  const SyncIcon = syncMeta.Icon;
+  const mobileTimerText = timerBadgeText ?? formatMmSs(90);
 
   const timerFlash = timerRemainingSec !== null && (
     <CountdownFlash running remainingSec={timerRemainingSec} className="rounded-xl" />
@@ -155,19 +162,19 @@ export function NavShell({
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-white/8 bg-[#080B13]/90 backdrop-blur-xl sticky top-0 h-screen">
-        <div className="px-5 pt-6 pb-5 border-b border-white/8">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-500/35 bg-[#080B13] sticky top-0 h-screen">
+        <div className="px-5 pt-6 pb-5 border-b border-slate-500/35">
           <div className="flex items-center gap-3">
             <img
               src="./icon.svg"
               alt="Dan's Fitness"
-              className="w-10 h-10 rounded-xl ring-1 ring-cyan-400/25 shadow-[0_0_20px_rgba(34,211,238,0.18)]"
+              className="w-10 h-10 rounded-xl ring-1 ring-cyan-400/40 shrink-0"
             />
-            <div>
-              <h1 className="font-display text-lg font-bold tracking-tight text-white leading-none">
+            <div className="min-w-0">
+              <h1 className="font-display text-lg font-bold tracking-tight text-white leading-none truncate">
                 Dan&apos;s Fitness
               </h1>
-              <p className="text-[11px] font-medium text-cyan-300/80 mt-1 tracking-wider uppercase">
+              <p className="text-xs font-medium text-cyan-200 mt-1 tracking-wide truncate">
                 P{activeMacroPhase} · {activeWeekLabel} · {activePhase}
               </p>
             </div>
@@ -175,71 +182,85 @@ export function NavShell({
         </div>
 
         {showBlockSwitcher && (
-          <div className="px-4 py-2.5 border-b border-white/8">
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+          <div className="px-4 py-3 border-b border-slate-500/35">
+            <label
+              htmlFor="desktop-block-select"
+              className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5"
+            >
               Training Block
             </label>
             {renderBlockSelect(
               'Switch viewed training block',
-              'w-full h-9 px-2.5 rounded-lg bg-[#0B0F1A] border border-white/12 text-xs font-semibold text-slate-100 cursor-pointer'
+              'w-full min-h-[44px] px-2.5 rounded-xl bg-[#090D16] border border-slate-500 text-base font-medium text-slate-100 cursor-pointer',
+              'desktop-block-select'
             )}
           </div>
         )}
 
-        <nav className="flex-1 p-3 space-y-1">
+        <nav aria-label="Sidebar navigation" className="flex-1 p-3 space-y-1">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
                 key={id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onTabChange(id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold completion-transition cursor-pointer ${
                   active
-                    ? 'bg-gradient-to-r from-cyan-500/20 to-lime-500/10 text-white border border-cyan-400/35 shadow-[0_0_18px_rgba(34,211,238,0.14)]'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent'
+                    ? 'bg-cyan-400/15 text-white border border-cyan-400/65'
+                    : 'text-slate-300 hover:text-white hover:bg-[#161D2E] border border-transparent'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${active ? 'text-cyan-300' : 'text-slate-500'}`} />
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${active ? 'text-cyan-200' : 'text-slate-400'}`}
+                  aria-hidden="true"
+                />
                 {label}
               </button>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/8 space-y-2.5">
+        <div className="p-4 border-t border-slate-500/35 space-y-2.5">
           <button
             type="button"
             onClick={onOpenAuth}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${syncPillMeta.cls}`}
+            className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold border completion-transition cursor-pointer ${syncMeta.cls}`}
           >
             <span className="flex items-center gap-2 min-w-0">
-              {renderSyncIcon()}
+              <SyncIcon className={syncMeta.iconCls} aria-hidden="true" />
               <span className="truncate">
                 {userEmail ? userEmail.split('@')[0] : 'Sign in to Sync'}
               </span>
             </span>
-            <span className="text-[10px] uppercase tracking-wider opacity-85 shrink-0 ml-1">
-              {syncStatus === 'signed-out' ? '' : syncPillMeta.text}
-            </span>
+            {syncStatus !== 'signed-out' && (
+              <span className="text-xs uppercase tracking-wider shrink-0 ml-1">
+                {syncMeta.text}
+              </span>
+            )}
           </button>
 
           <button
             type="button"
             onClick={onOpenTimer}
-            className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
+            aria-label="Open gym timers"
+            className={`relative w-full min-h-[44px] flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-semibold border completion-transition cursor-pointer ${
               timerActive
-                ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45 shadow-[0_0_20px_rgba(34,211,238,0.2)]'
-                : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
+                ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/65'
+                : 'bg-[#0F1420] text-slate-200 border-slate-500 hover:bg-[#161D2E]'
             }`}
           >
             {timerFlash}
             <span className="flex items-center gap-2.5">
-              <Timer className={`w-4 h-4 ${timerActive ? 'text-cyan-300 animate-pulse' : 'text-slate-400'}`} />
+              <Timer
+                className={`w-4 h-4 shrink-0 ${timerActive ? 'text-cyan-200' : 'text-slate-300'}`}
+                aria-hidden="true"
+              />
               Timers
             </span>
             {timerBadgeText && (
-              <span className="font-tabular text-xs px-2 py-0.5 rounded-md bg-cyan-400/20 text-cyan-200">
+              <span className="font-tabular text-xs px-2 py-0.5 rounded-md bg-cyan-400/20 text-cyan-100 border border-cyan-400/65">
                 {timerBadgeText}
               </span>
             )}
@@ -248,9 +269,9 @@ export function NavShell({
           <button
             type="button"
             onClick={onExportXlsx}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-all cursor-pointer"
+            className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0F1420] hover:bg-[#161D2E] text-slate-200 border border-slate-500 completion-transition cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
             Export Excel (.xlsx)
           </button>
         </div>
@@ -259,9 +280,9 @@ export function NavShell({
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {isDemoMode && (
-          <div className="bg-amber-500/15 border-b border-amber-400/35 px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
-            <div className="flex items-center gap-2 text-amber-200 font-medium">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-amber-300" />
+          <div className="bg-amber-500/15 border-b border-amber-400/65 px-4 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 text-amber-100 font-medium min-w-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
               <span>
                 <strong>Sample Data Preview</strong> — your real logs are safely stashed.
               </span>
@@ -269,18 +290,18 @@ export function NavShell({
             <button
               type="button"
               onClick={onExitDemo}
-              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-semibold border border-amber-400/40 cursor-pointer"
+              className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-semibold border border-amber-400/65 cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" aria-hidden="true" />
               Exit Preview
             </button>
           </div>
         )}
 
         {showSignInHint && syncStatus === 'signed-out' && !isDemoMode && (
-          <div className="bg-cyan-500/12 border-b border-cyan-400/25 px-4 py-2 flex items-center justify-between gap-2 text-xs">
+          <div className="bg-cyan-500/12 border-b border-cyan-400/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 text-cyan-100 min-w-0">
-              <Cloud className="w-4 h-4 shrink-0 text-cyan-300" />
+              <Cloud className="w-4 h-4 shrink-0 text-cyan-200" aria-hidden="true" />
               <span className="truncate sm:whitespace-normal">
                 Sign in to auto-save &amp; sync workouts across phone &amp; desktop.
               </span>
@@ -289,7 +310,7 @@ export function NavShell({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-bold text-[11px] hover:bg-cyan-300 cursor-pointer"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs hover:bg-cyan-300 cursor-pointer"
               >
                 Sign in
               </button>
@@ -297,27 +318,27 @@ export function NavShell({
                 type="button"
                 onClick={onDismissSignInHint}
                 aria-label="Dismiss sign-in hint"
-                className="p-1 rounded-lg text-cyan-200/70 hover:text-white cursor-pointer"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-cyan-100 hover:bg-[#161D2E] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
         )}
 
         {/* Mobile Sticky Top Header */}
-        <header className="lg:hidden sticky top-0 z-30 glass-nav border-b border-white/8 px-3 safe-pt pb-2.5 flex items-center justify-between gap-2">
+        <header className="lg:hidden sticky top-0 z-30 glass-nav border-b border-slate-500/35 px-3 safe-pt pb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <img
               src="./icon.svg"
               alt="Dan's Fitness"
-              className="w-8 h-8 rounded-lg ring-1 ring-cyan-400/25 shrink-0"
+              className="w-8 h-8 rounded-lg ring-1 ring-cyan-400/40 shrink-0"
             />
             <div className="min-w-0">
               <div className="font-display text-sm font-bold tracking-tight text-white truncate leading-tight">
                 Dan&apos;s Fitness
               </div>
-              <div className="text-[10px] font-semibold text-cyan-300/85 tracking-wider uppercase truncate">
+              <div className="text-xs font-medium text-cyan-200 tracking-wide truncate">
                 P{activeMacroPhase} · {activeWeekLabel} · {activePhase}
               </div>
             </div>
@@ -327,44 +348,47 @@ export function NavShell({
             <button
               type="button"
               onClick={onOpenAuth}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer ${syncPillMeta.cls}`}
+              aria-label={`Sync status: ${syncMeta.text}`}
+              className={`min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border completion-transition cursor-pointer ${syncMeta.cls}`}
             >
-              {renderSyncIcon()}
-              <span>{syncPillMeta.text}</span>
+              <SyncIcon className={syncMeta.iconCls} aria-hidden="true" />
+              <span>{syncMeta.text}</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenTimer}
-              className={`relative inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer shrink-0 ${
+              aria-label={`Open gym timers (${mobileTimerText})`}
+              className={`relative min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border completion-transition cursor-pointer shrink-0 ${
                 timerActive
-                  ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/45 shadow-[0_0_16px_rgba(34,211,238,0.22)]'
-                  : 'bg-white/5 text-slate-200 border-white/10'
+                  ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/65'
+                  : 'bg-[#0F1420] text-slate-200 border-slate-500'
               }`}
             >
               {timerFlash}
-              <Timer className={`w-3.5 h-3.5 ${timerActive ? 'text-cyan-300 animate-pulse' : ''}`} />
-              <span className="font-tabular">
-                {timerBadgeText ?? formatMmSs(90)}
-              </span>
+              <Timer
+                className={`w-4 h-4 shrink-0 ${timerActive ? 'text-cyan-200' : 'text-slate-300'}`}
+                aria-hidden="true"
+              />
+              <span className="font-tabular">{mobileTimerText}</span>
             </button>
           </div>
         </header>
 
         {showBlockSwitcher && (
-          <div className="lg:hidden px-3 py-2 border-b border-white/8 bg-[#080B13]/90 flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">
+          <div className="lg:hidden px-3 py-2 border-b border-slate-500/35 bg-[#080B13] flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300 shrink-0">
               Block
             </span>
             {renderBlockSelect(
               'Switch viewed training block (mobile)',
-              'flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#0B0F1A] border border-white/12 text-xs font-semibold text-slate-100 cursor-pointer'
+              'flex-1 min-w-0 min-h-[44px] px-2.5 rounded-xl bg-[#090D16] border border-slate-500 text-base font-medium text-slate-100 cursor-pointer'
             )}
           </div>
         )}
 
         {isViewingHistory && (
-          <div className="bg-violet-500/15 border-b border-violet-400/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="bg-violet-500/15 border-b border-violet-400/75 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-violet-100">
               Viewing history: <strong>{viewedBlockName}</strong> · Active:{' '}
               <strong>{activeBlockName}</strong>
@@ -372,7 +396,7 @@ export function NavShell({
             <button
               type="button"
               onClick={() => onSelectViewedBlock!(activeBlockId!)}
-              className="px-2.5 py-1 rounded-lg bg-violet-400/25 hover:bg-violet-400/35 text-violet-50 border border-violet-300/40 font-semibold cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-violet-400/25 hover:bg-violet-400/35 text-violet-50 border border-violet-300/75 font-semibold cursor-pointer"
             >
               Return to Active Block
             </button>
@@ -380,7 +404,7 @@ export function NavShell({
         )}
 
         {/* Scrollable Content */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-28 lg:pb-12">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 safe-main-pb lg:pb-12">
           {children}
         </main>
       </div>
@@ -388,7 +412,7 @@ export function NavShell({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Primary navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-nav border-t border-white/10 safe-pb pt-1.5 px-2"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-nav border-t border-slate-500/40 safe-pb pt-1.5 px-2"
       >
         <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -397,13 +421,16 @@ export function NavShell({
               <button
                 key={id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onTabChange(id)}
-                className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl min-h-[48px] transition-all cursor-pointer ${
-                  active ? 'text-cyan-300 bg-cyan-400/10' : 'text-slate-400'
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl min-h-[48px] border completion-transition cursor-pointer ${
+                  active
+                    ? 'text-cyan-100 bg-cyan-400/15 border-cyan-400/65'
+                    : 'text-slate-300 border-transparent hover:text-white'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-semibold tracking-wide">
+                <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="text-xs font-semibold leading-tight whitespace-nowrap">
                   {label}
                 </span>
               </button>

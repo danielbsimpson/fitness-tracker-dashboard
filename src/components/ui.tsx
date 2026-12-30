@@ -1,17 +1,19 @@
+import { Check } from 'lucide-react';
+import { fmtLb } from '../engine/format';
 import type { Phase, ProgressionAction } from '../engine/types';
 
 export function PhaseBadge({ phase }: { phase: Phase }) {
   const styles: Record<Phase, string> = {
-    Vacation: 'bg-orange-500/15 text-orange-200 border-orange-400/35',
-    'Warm-up': 'bg-teal-500/15 text-teal-300 border-teal-400/35',
-    Introduce: 'bg-sky-500/15 text-sky-300 border-sky-400/30',
-    Build: 'bg-lime-500/15 text-lime-300 border-lime-400/30',
-    Deload: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
-    Reassess: 'bg-violet-500/15 text-violet-300 border-violet-400/30',
+    Vacation: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
+    'Warm-up': 'bg-cyan-500/15 text-cyan-200 border-cyan-400/65',
+    Introduce: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/65',
+    Build: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
+    Deload: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
+    Reassess: 'bg-violet-500/15 text-violet-200 border-violet-400/75',
   };
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border tracking-wide ${styles[phase]}`}
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border tracking-wide whitespace-nowrap ${styles[phase]}`}
     >
       {phase}
     </span>
@@ -27,59 +29,61 @@ export function ActionBadge({
 }) {
   if (!action) {
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800/80 text-slate-400 border border-white/5">
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800/90 text-slate-300 border border-slate-500 whitespace-nowrap">
         Pending
       </span>
     );
   }
-  const map: Record<Exclude<ProgressionAction, ''>, { cls: string; text: string }> = {
+  const map: Record<Exclude<ProgressionAction, ''>, { cls: string; text: string; check?: boolean }> = {
     'Warm-up': {
-      cls: 'bg-teal-500/15 text-teal-300 border-teal-400/35',
+      cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/65',
       text: 'Warm-up',
     },
     Increase: {
-      cls: 'bg-lime-500/15 text-lime-300 border-lime-400/35',
-      text: incrementLb ? `+${incrementLb} lb` : 'Increase',
+      cls: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
+      text: incrementLb ? `+${fmtLb(incrementLb)} lb` : 'Increase',
     },
     Maintain: {
-      cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40',
-      text: 'Maintain ✓',
+      cls: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
+      text: 'Maintain',
+      check: true,
     },
     'Build reps': {
-      cls: 'bg-lime-500/15 text-lime-300 border-lime-400/35',
+      cls: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
       text: 'Build reps',
     },
     Repeat: {
-      cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30',
+      cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/65',
       text: 'Repeat',
     },
     Reduce: {
-      cls: 'bg-rose-500/15 text-rose-300 border-rose-400/35',
+      cls: 'bg-rose-500/15 text-rose-200 border-rose-400/75',
       text: 'Reduce',
     },
     'Reduce reps': {
-      cls: 'bg-rose-500/15 text-rose-300 border-rose-400/35',
+      cls: 'bg-rose-500/15 text-rose-200 border-rose-400/75',
       text: 'Reduce reps',
     },
     Deload: {
-      cls: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
+      cls: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
       text: 'Deload',
     },
     'Log all sets': {
-      cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30',
+      cls: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
       text: 'Log all sets',
     },
     'Session swap': {
-      cls: 'bg-violet-500/15 text-violet-200 border-violet-400/35',
+      cls: 'bg-violet-500/15 text-violet-200 border-violet-400/75',
       text: 'Session swap',
     },
   };
   const info = map[action];
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${info.cls}`}
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${info.cls}`}
     >
       {info.text}
+      {info.check && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
     </span>
   );
 }
@@ -92,30 +96,7 @@ export const CHART_TOOLTIP_STYLE = {
   fontSize: '12px',
 };
 
-export function fmtNum(
-  val: number | null | undefined,
-  digits = 1,
-  fallback = '—'
-): string {
-  if (val === null || val === undefined || !Number.isFinite(val)) return fallback;
-  return val.toFixed(digits);
-}
-
-export function fmtInt(val: number | null | undefined, fallback = '—'): string {
-  if (val === null || val === undefined || !Number.isFinite(val)) return fallback;
-  return Math.round(val).toLocaleString();
-}
-
-export function fmtLb(lb: number | null): string {
-  return lb === null ? '—' : fmtNum(lb, lb % 1 === 0 ? 0 : 1);
-}
-
-export function parseNullableNumber(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') return null;
-  const n = Number(trimmed);
-  return Number.isFinite(n) ? n : null;
-}
+export { fmtInt, fmtLb, fmtNum, parseNullableNumber } from '../engine/format';
 
 export function SegmentedTabs<T extends string>({
   options,
@@ -128,7 +109,7 @@ export function SegmentedTabs<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-[#0C111C] border border-white/8 overflow-x-auto no-scrollbar">
+    <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-[#090D16] border border-slate-500 overflow-x-auto no-scrollbar">
       {options.map((opt) => {
         const active = opt.id === value;
         return (
@@ -137,10 +118,10 @@ export function SegmentedTabs<T extends string>({
             type="button"
             onClick={() => onChange(opt.id)}
             aria-pressed={active}
-            className={`flex-1 sm:flex-initial px-2 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-initial min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap completion-transition cursor-pointer ${
               active
-                ? 'bg-cyan-400/15 text-cyan-200 border border-cyan-400/35 shadow-[0_0_16px_rgba(34,211,238,0.16)]'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                ? 'bg-cyan-400/15 text-cyan-100 border border-cyan-400/65'
+                : 'text-slate-300 hover:text-white border border-transparent'
             }`}
           >
             {opt.label}
