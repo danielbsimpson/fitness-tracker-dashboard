@@ -774,6 +774,7 @@ export interface ComputedWeeklyMetric {
 }
 
 export interface StrengthMilestone {
+  qualifyingWeeks:number[];
   id: 'bench' | 'squat' | 'deadlift';
   label: string;
   plateLabel: string;

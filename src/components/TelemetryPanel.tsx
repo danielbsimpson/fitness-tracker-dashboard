@@ -1,19 +1,7 @@
 import { useEffect, useState } from 'react';
+import {TrendCharts} from './TrendCharts';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
-  Activity,
+
   Calendar,
   CheckCircle2,
   Circle,
@@ -31,19 +19,9 @@ import {
   computeTimeHorizonProgress,
   type DashboardScope,
 } from '../engine/dashboardProgress';
-import { weekLabel } from '../engine/schedule';
 import type { ComputedWorkbook, DayOfWeek, GlobalAssumptions } from '../engine/types';
 import { ProgressRing } from './ProgressRing';
-import { CHART_TOOLTIP_STYLE, SegmentedTabs, fmtNum } from './ui';
-
-function EmptyChartNote({ text }: { text: string }) {
-  return (
-    <div className="h-[220px] flex flex-col items-center justify-center text-center px-6 border border-dashed border-white/10 rounded-xl bg-white/[0.015]">
-      <Activity className="w-6 h-6 text-slate-600 mb-2" />
-      <p className="text-xs text-slate-400 max-w-xs">{text}</p>
-    </div>
-  );
-}
+import {SegmentedTabs,fmtNum} from './ui';
 
 interface TelemetryPanelProps {
   computed: ComputedWorkbook;
@@ -92,47 +70,7 @@ export function TelemetryPanel({
         ? horizon.month.label
         : horizon.phase.label;
 
-  const { weeklyMetrics } = computed;
   const { vo2, rhr, treadmill, strength } = goals;
-  const rhrGoal = rhr.phaseTarget;
-  const vo2Goal = vo2.phaseTarget;
-
-  const hasAnyE1rm = weeklyMetrics.some(
-    (w) => w.benchE1rm !== null || w.squatE1rm !== null || w.deadliftE1rm !== null,
-  );
-  const hasAnyRhr = weeklyMetrics.some((w) => w.rhr7dEnd !== null);
-  const hasAnyVo2 = weeklyMetrics.some((w) => w.vo2Mean !== null);
-  const hasAnyTreadmill = weeklyMetrics.some((w) => w.testHr !== null);
-
-  const e1rmData = weeklyMetrics.map((w) => ({
-    name: weekLabel(w.week),
-    Bench: w.benchE1rm !== null ? Number(w.benchE1rm.toFixed(1)) : null,
-    Squat: w.squatE1rm !== null ? Number(w.squatE1rm.toFixed(1)) : null,
-    Deadlift: w.deadliftE1rm !== null ? Number(w.deadliftE1rm.toFixed(1)) : null,
-  }));
-
-  const cardioData = weeklyMetrics.map((w) => ({
-    name: weekLabel(w.week),
-    Planned: w.planMin,
-    Actual: w.actualMin ?? 0,
-  }));
-
-  const rhrData = weeklyMetrics.map((w) => ({
-    name: weekLabel(w.week),
-    '7d Avg': w.rhr7dEnd !== null ? Number(w.rhr7dEnd.toFixed(1)) : null,
-    '28d Avg': w.rhr28dEnd !== null ? Number(w.rhr28dEnd.toFixed(1)) : null,
-  }));
-
-  const vo2Data = weeklyMetrics.map((w) => ({
-    name: weekLabel(w.week),
-    'VO2 Max': w.vo2Mean !== null ? Number(w.vo2Mean.toFixed(1)) : null,
-  }));
-
-  const treadmillData = computed.treadmillTests.map((t) => ({
-    name: weekLabel(t.week),
-    'Final 5m HR': t.matchedSettings === 'Yes' ? t.final5mHr : null,
-  }));
-
   const horizonCards: Array<{
     id: DashboardScope;
     title: string;
@@ -870,204 +808,7 @@ export function TelemetryPanel({
       </section>
 
       </details>
-      {/* 5. All 5 Trend Charts */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* 1. Weekly VO2 Max */}
-        <div className="glass-card rounded-2xl p-4 sm:p-5 border border-lime-400/20">
-          <h4 className="font-display font-bold text-white text-sm sm:text-base mb-0.5">
-            Weekly VO2 max (ml/kg/min)
-          </h4>
-          <p className="text-[11px] text-slate-400 mb-3">
-            Mean Garmin VO2 max readings vs {fmtNum(vo2Goal, 1)} phase target
-          </p>
-          {hasAnyVo2 ? (
-            <div className="h-[230px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={vo2Data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                  <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
-                  <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                  <ReferenceLine
-                    y={vo2Goal}
-                    stroke="#A3E635"
-                    strokeDasharray="4 4"
-                    strokeOpacity={0.7}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="VO2 Max"
-                    stroke="#A3E635"
-                    strokeWidth={2.5}
-                    dot={{ r: 4 }}
-                    connectNulls
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyChartNote text="Record Garmin VO2 max estimates whenever they update to plot your aerobic trend." />
-          )}
-        </div>
-
-        {/* 2. Resting HR Rolling Averages */}
-        <div className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-400/15">
-          <h4 className="font-display font-bold text-white text-sm sm:text-base mb-0.5">
-            Resting HR rolling averages (bpm)
-          </h4>
-          <p className="text-[11px] text-slate-400 mb-3">
-            Trailing 7-day &amp; 28-day week-end averages vs {rhrGoal} bpm target
-          </p>
-          {hasAnyRhr ? (
-            <div className="h-[230px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={rhrData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                  <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
-                  <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <ReferenceLine
-                    y={rhrGoal}
-                    stroke="#22D3EE"
-                    strokeDasharray="4 4"
-                    strokeOpacity={0.65}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="7d Avg"
-                    stroke="#22D3EE"
-                    strokeWidth={2.5}
-                    dot={{ r: 3 }}
-                    connectNulls
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="28d Avg"
-                    stroke="#FBBF24"
-                    strokeWidth={2}
-                    dot={{ r: 2.5 }}
-                    connectNulls
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyChartNote text="Enter daily resting HR in Recovery → Garmin Daily to chart 7-day and 28-day rolling averages." />
-          )}
-        </div>
-
-        {/* 3. Cardio Minutes by Week */}
-        <div className="glass-card rounded-2xl p-4 sm:p-5">
-          <h4 className="font-display font-bold text-white text-sm sm:text-base mb-0.5">
-            Cardio minutes by week
-          </h4>
-          <p className="text-[11px] text-slate-400 mb-3">
-            Planned vs actual logged minutes, week by week
-          </p>
-          <div className="h-[220px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={cardioData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
-                <YAxis stroke="#64748B" fontSize={11} />
-                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: '12px' }} />
-                <Bar dataKey="Planned" fill="#334155" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Actual" fill="#22D3EE" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* 4. Fixed-Workload Treadmill HR */}
-        <div className="glass-card rounded-2xl p-4 sm:p-5">
-          <h4 className="font-display font-bold text-white text-sm sm:text-base mb-0.5">
-            Fixed-workload treadmill HR (bpm)
-          </h4>
-          <p className="text-[11px] text-slate-400 mb-3">
-            Final 5-min mean HR for matched tests (W1, 2, 4, 6, 8, 10, 12)
-          </p>
-          {hasAnyTreadmill ? (
-            <div className="h-[220px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                  data={treadmillData}
-                  margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                  <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
-                  <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                  <Line
-                    type="monotone"
-                    dataKey="Final 5m HR"
-                    stroke="#FB7185"
-                    strokeWidth={2.5}
-                    dot={{ r: 4 }}
-                    connectNulls
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyChartNote text="Complete a matched treadmill test in Recovery → Treadmill Tests to chart cardiac drift over time." />
-          )}
-        </div>
-
-        {/* 5. Estimated 1RM by Week */}
-        <div className="glass-card rounded-2xl p-4 sm:p-5 lg:col-span-2">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <h4 className="font-display font-bold text-white text-sm sm:text-base">
-                Estimated 1RM by week (lb)
-              </h4>
-              <p className="text-[11px] text-slate-400">
-                Final scheduled working set on main barbell lifts
-              </p>
-            </div>
-          </div>
-          {hasAnyE1rm ? (
-            <div className="h-[250px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={e1rmData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                  <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
-                  <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Line
-                    type="monotone"
-                    dataKey="Bench"
-                    stroke="#22D3EE"
-                    strokeWidth={2.5}
-                    dot={{ r: 3.5 }}
-                    connectNulls
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="Squat"
-                    stroke="#A3E635"
-                    strokeWidth={2.5}
-                    dot={{ r: 3.5 }}
-                    connectNulls
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="Deadlift"
-                    stroke="#818CF8"
-                    strokeWidth={2.5}
-                    dot={{ r: 3.5 }}
-                    connectNulls
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyChartNote text="Log your final set on Bench Press, Deadlift, or Back Squat to populate weekly e1RM curves." />
-          )}
-        </div>
-      </section>
+      <TrendCharts computed={computed} vo2={vo2.phaseTarget} rhr={rhr.phaseTarget} treadmill={treadmill.target}/>
 
       <p className="text-[11px] text-slate-500 text-center pt-1">
         Actual charts populate as training is logged. e1RM is an estimate, not a tested maximum.

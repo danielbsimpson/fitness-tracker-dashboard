@@ -2803,6 +2803,7 @@ export function computeWorkbook(
   const setsDoneTotal = weeklyMetrics.reduce((a, w) => a + w.loggedSets, 0);
   const setsPlannedTotal = weeklyMetrics.reduce((a, w) => a + w.plannedSets, 0);
 
+  const qualifyingWeeks = new Map<string,Set<number>>();
   const findBestWorkingSet = (
     exerciseId: string,
     minGoalLb?: number
@@ -2827,6 +2828,8 @@ export function computeWorkbook(
         ) {
           continue;
         }
+        if (!qualifyingWeeks.has(exerciseId)) qualifyingWeeks.set(exerciseId,new Set());
+        qualifyingWeeks.get(exerciseId)!.add(sl.week);
       }
       if (
         !best ||
@@ -2857,6 +2860,7 @@ export function computeWorkbook(
         reportedE1rm: benchReported,
         bestLoggedE1rm: benchBest,
         bestWorkingSetOverall: benchBestOverall,
+        qualifyingWeeks:Array.from(qualifyingWeeks.get('bench-press') ?? []),
         bestWorkingSetAtGoal: benchBestAtGoal,
         isMaintaining: benchBestAtGoal !== null,
         goalLb: assumptions.benchGoalLb,
@@ -2875,6 +2879,7 @@ export function computeWorkbook(
         reportedE1rm: squatReported,
         bestLoggedE1rm: squatBest,
         bestWorkingSetOverall: squatBestOverall,
+        qualifyingWeeks:Array.from(qualifyingWeeks.get('back-squat') ?? []),
         bestWorkingSetAtGoal: squatBestAtGoal,
         isMaintaining: squatBestAtGoal !== null,
         goalLb: assumptions.squatGoalLb,
@@ -2893,6 +2898,7 @@ export function computeWorkbook(
         reportedE1rm: deadliftReported,
         bestLoggedE1rm: deadliftBest,
         bestWorkingSetOverall: deadliftBestOverall,
+        qualifyingWeeks:Array.from(qualifyingWeeks.get('deadlift') ?? []),
         bestWorkingSetAtGoal: deadliftBestAtGoal,
         isMaintaining: deadliftBestAtGoal !== null,
         goalLb: assumptions.deadliftGoalLb,
