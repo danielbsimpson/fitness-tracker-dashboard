@@ -337,7 +337,7 @@ function getVariationNoRackLift(exerciseId: string, activeVariationId: string) {
   return getVariationsForSlot(exerciseId).find((v) => v.id === activeVariationId)?.noRackLift;
 }
 
-function computeSuggestedLighterOverride(params: {
+export function computeSuggestedLighterOverride(params: {
   targetEp: ComputedExercisePlan;
   refLoadLb: number | null;
   refReps: number;
@@ -1142,13 +1142,20 @@ export function computeWorkbook(
         : (lastComparableByTrack.get(comparableTrackKey) ?? null);
 
       const isRegularWeek = kind === 'training' && (phase === 'Introduce' || phase === 'Build');
+      const configBaseFinalReps =
+        typeof config.targetFinalReps === 'number' &&
+        Number.isInteger(config.targetFinalReps) &&
+        config.targetFinalReps >= 1 &&
+        config.targetFinalReps <= 50
+          ? config.targetFinalReps
+          : ex.targetFinalReps;
       const carriedRepTarget = isSessionSwap
         ? ex.targetFinalReps
-        : (carriedRepTargetByTrack.get(comparableTrackKey) ?? ex.targetFinalReps);
+        : (carriedRepTargetByTrack.get(comparableTrackKey) ?? configBaseFinalReps);
       const calculatedTargetFinalReps =
         isRegularWeek && !isSessionSwap
           ? carriedRepTarget
-          : (reps[planSets - 1] ?? ex.targetFinalReps);
+          : (reps[planSets - 1] ?? configBaseFinalReps);
 
       const calculatedBaseTopLb: number | null =
         isBodyweight

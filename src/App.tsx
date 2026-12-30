@@ -8,6 +8,7 @@ import {
 import { GymTimerDrawer } from './components/GymTimerDrawer';
 import type { RestTimerControls } from './components/InlineRestTimer';
 import { NavShell, type NavTab } from './components/NavShell';
+import { NextBlockDraftModal } from './components/NextBlockDraftModal';
 import { createSampleTrainingState } from './data/sampleData';
 import { EXERCISE_TEMPLATES } from './data/templateData';
 import { addSet, removeAddedSet } from './engine/addedSets';
@@ -40,6 +41,7 @@ import {
   setTargetOverride,
 } from './engine/targetOverrides';
 import { exportWorkbookToXlsx } from './engine/excelExport';
+import { confirmNextBlockDraft, generateNextBlockDraft } from './engine/nextBlockDraft';
 import {
   mergeGarminDaily,
   parseIntervalsWellnessCsv,
@@ -77,6 +79,7 @@ import type {
   GlobalAssumptions,
   GymLocation,
   MultiBlockWorkbookState,
+  NextBlockDraft,
   NextTargetOverride,
   SessionLogInput,
   SetLogInput,
@@ -143,6 +146,7 @@ export default function App() {
     week?: number;
     day?: DayOfWeek;
   } | null>(null);
+  const [nextBlockDraft, setNextBlockDraft] = useState<NextBlockDraft | null>(null);
   const [showSignInHint, setShowSignInHint] = useState(() => {
     try {
       return localStorage.getItem('hybrid_training_hide_signin_hint') !== '1';
@@ -568,6 +572,29 @@ export default function App() {
     [workbookStore, currentBlock]
   );
 
+  const newerBlock = useMemo(() => {
+    const ordered = [...workbookStore.blocks].sort((a, b) => a.blockNumber - b.blockNumber);
+    const idx = ordered.findIndex((b) => b.id === currentBlock.id);
+    return idx !== -1 && idx < ordered.length - 1 ? ordered[idx + 1] : null;
+  }, [workbookStore.blocks, currentBlock.id]);
+
+  const handleOpenNextBlockDraft = useCallback(() => {
+    setNextBlockDraft(generateNextBlockDraft(workbookStore, currentBlock.id));
+  }, [workbookStore, currentBlock.id]);
+
+  const handleConfirmNextBlockDraft = useCallback(
+    (editedDraft: NextBlockDraft) => {
+      const { nextStore, createdBlock } = confirmNextBlockDraft(workbookStore, editedDraft);
+      setWorkbookStore(nextStore);
+      setViewedBlockId(createdBlock.id);
+      setPickedWeek(1);
+      setSelectedDay('Monday');
+      setNextBlockDraft(null);
+      handleTabChange('today');
+    },
+    [workbookStore, handleTabChange]
+  );
+
   const handleJumpToToday = useCallback(() => {
     const info = detectTodayWeekAndDay(state.assumptions);
     setPickedWeek(info.week);
@@ -711,6 +738,12 @@ export default function App() {
             noRackSquatLimitLb: state.assumptions.noRackSquatLimitLb,
           }}
           autoStartRest={prefs.autoStartRestTimer}
+          currentBlockName={currentBlock.name}
+          onOpenNextBlockDraft={handleOpenNextBlockDraft}
+          newerBlockName={newerBlock?.name ?? null}
+          onJumpToNewerBlock={
+            newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined
+          }
         />
       )}
 
@@ -721,6 +754,12 @@ export default function App() {
           onUpdateAssumptions={handleUpdateAssumptions}
           isDemoMode={isDemoMode}
           onEnableDemo={handleEnableDemo}
+          currentBlockName={currentBlock.name}
+          onOpenNextBlockDraft={handleOpenNextBlockDraft}
+          newerBlockName={newerBlock?.name ?? null}
+          onJumpToNewerBlock={
+            newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined
+          }
         />
       )}
 
@@ -780,6 +819,12 @@ export default function App() {
           onExportBlockXlsx={handleExportBlockXlsx}
         />
       )}
+
+      <NextBlockDraftModal
+        draft={nextBlockDraft}
+        onClose={() => setNextBlockDraft(null)}
+        onConfirm={handleConfirmNextBlockDraft}
+      />
 
       <ExerciseSwapModal
         context={swapModalContext}

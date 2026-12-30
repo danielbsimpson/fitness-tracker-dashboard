@@ -136,6 +136,8 @@ export interface ExerciseConfigOverride {
   scheduledChanges?: ScheduledVariationChange[];
   /** Custom between-set rest; absent means the smart default applies. */
   restSecOverride?: number;
+  /** Optional baseline final-set rep target carried from a prior block; absent uses the template default. */
+  targetFinalReps?: number;
 }
 
 /** Which no-rack weight limit a barbell lift follows at the apartment. */
@@ -949,6 +951,45 @@ export interface ComputedReassessReview {
     strengthMilestones: StrengthMilestone[];
     recoveryMilestones: RecoveryMilestone[];
   };
+}
+
+export interface DraftExerciseSeed {
+  exerciseId: string;
+  exerciseName: string;
+  baseExerciseName: string;
+  day: DayOfWeek;
+  gym: GymLocation;
+  category: ExerciseCategory;
+  activeVariationId: string;
+  customVariationName?: string;
+  loadMode: LoadMode;
+  incrementLb: number | null;
+  startingTopLoadLb: number | null;
+  startingFinalReps: number;
+  priorTargetLabel: string;
+  hasUnresolvedDifficulty: boolean;
+  hasUnresolvedPlateau: boolean;
+  alreadyReduced: boolean;
+  adjustmentNote: string | null;
+}
+
+export interface NextBlockDraft {
+  draftBlockId: string;
+  sourceBlockId: string;
+  sourceBlockName: string;
+  blockNumber: number;
+  name: string;
+  week1Monday: string;
+  activeMacroPhase: 1 | 2 | 3 | 4;
+  benchGoalLb: number;
+  squatGoalLb: number;
+  deadliftGoalLb: number;
+  rhrAspiration: number;
+  noRackPressLimitLb: number;
+  noRackSquatLimitLb: number;
+  focusSuggestions: string[];
+  exercises: DraftExerciseSeed[];
+  alreadyGeneratedBlockId: string | null;
 }
 
 export interface ComputedWorkbook {

@@ -262,6 +262,12 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
         ...(typeof candidate.restSecOverride === 'number' && Number.isFinite(candidate.restSecOverride)
           ? { restSecOverride: clampRestSeconds(candidate.restSecOverride) }
           : {}),
+        ...(typeof candidate.targetFinalReps === 'number' &&
+        Number.isInteger(candidate.targetFinalReps) &&
+        candidate.targetFinalReps >= 1 &&
+        candidate.targetFinalReps <= 50
+          ? { targetFinalReps: candidate.targetFinalReps }
+          : {}),
       };
     }
   }
