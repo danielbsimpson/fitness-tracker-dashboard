@@ -131,7 +131,7 @@ export function SetRow({
             Set {set.setNumber}
           </span>
           <span className="flex-1 min-w-0">
-            <span className="block truncate font-tabular text-xs text-slate-200">
+            <span className="block break-words font-tabular text-xs text-slate-200">
               {isBw ? 'BW' : `${fmtLb(set.actualLb)} lb`} × {set.actualReps}
               {set.actualReps === 0 && (
                 <span className="ml-1 text-rose-300 font-semibold">(missed)</span>
@@ -141,7 +141,7 @@ export function SetRow({
                 @ {set.isRpeEstimated ? `Est. RPE ${set.rpe}` : `RPE ${set.rpe}`}
               </span>
             </span>
-            {renderDeltaAndPrev('block truncate font-tabular text-[10px] text-slate-400')}
+            {renderDeltaAndPrev('block break-words font-tabular text-[10px] text-slate-400')}
           </span>
           <Pencil className="w-3 h-3 shrink-0 text-slate-500" />
         </button>
@@ -216,6 +216,8 @@ export function SetRow({
       onFocusCapture={() => {
         cancelSettle();
         setIsEditing(true);
+        const input = rowRef.current?.querySelector(':focus');
+        if(input?.matches('input')) requestAnimationFrame(()=>input.scrollIntoView({block:'center'}));
       }}
       onPointerDownCapture={cancelSettle}
       onBlurCapture={(e) => {
@@ -229,24 +231,16 @@ export function SetRow({
             : ''
       }`}
     >
-      <div className="flex items-center gap-2 sm:gap-3">
-        <div className="w-11 shrink-0 text-center">
-          <div className="text-[10px] font-semibold uppercase text-slate-500">
-            Set {set.setNumber}
-          </div>
-          <div className="font-tabular text-[11px] text-slate-300 leading-tight">
-            {isBw ? `×${set.planReps}` : `${fmtLb(set.planLb)}×${set.planReps}`}
-          </div>
-          {isNextSet && !set.isLogged && (
-            <span className="mt-0.5 inline-block px-1.5 py-px rounded bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 text-[9px] font-bold uppercase tracking-wider">
-              Next
-            </span>
-          )}
+      <div className="set-entry">
+        <div className="flex items-center justify-between gap-2">
+          <strong className={isNextSet ? 'text-cyan-200' : 'text-slate-200'}>
+            Set {set.setNumber} {isNextSet && '· Next'}
+          </strong>
+          <span className="font-tabular">{isBw ? 'Bodyweight' : fmtLb(set.planLb)+' lb'} × {set.planReps}</span>
         </div>
-
         <div className={`flex-1 grid gap-2 ${isBw ? 'grid-cols-2' : 'grid-cols-3'}`}>
           {!isBw && (
-            <input
+            <label>Weight (lb)<input step="any"
               type="number"
               inputMode="decimal"
               aria-label={`${label} weight`}
@@ -255,19 +249,19 @@ export function SetRow({
               value={set.actualLb ?? ''}
               onChange={(e) => typeInto({ actualLb: parseNullableNumber(e.target.value) })}
               className={set.validationErrors.actualLb ? invalidInputCls : inputCls}
-            />
+            /></label>
           )}
-          <input
+          <label>Reps<input
             type="number"
             inputMode="numeric"
             aria-label={`${label} reps`}
             aria-invalid={Boolean(set.validationErrors.actualReps)}
-            placeholder={set.planReps !== null ? `${set.planReps} reps` : 'reps'}
+            placeholder={set.planReps !== null ? String(set.planReps) : 'reps'}
             value={set.actualReps ?? ''}
             onChange={(e) => typeInto({ actualReps: parseNullableNumber(e.target.value) })}
             className={set.validationErrors.actualReps ? invalidInputCls : inputCls}
-          />
-          <input
+          /></label>
+          <label>RPE<input
             type="number"
             inputMode="decimal"
             step="0.5"
@@ -282,12 +276,12 @@ export function SetRow({
               typeInto({ rpe: val, rpeSource: val === null ? undefined : 'confirmed' });
             }}
             className={set.validationErrors.rpe ? invalidInputCls : inputCls}
-          />
+          /></label>
         </div>
 
         <button
           type="button"
-          onClick={() => handleComplete()}
+          onClick={() => handleComplete(set.rpe ?? undefined)}
           disabled={set.hasValidationError}
           aria-label={set.isLogged ? `Complete ${label}` : `Log ${label}`}
           title={
@@ -297,7 +291,7 @@ export function SetRow({
                 ? 'Done — collapse set'
                 : 'Log set'
           }
-          className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all ${
+          className={`w-full gap-2 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all ${
             set.hasValidationError
               ? 'bg-rose-500/15 text-rose-300 border-rose-400/45 cursor-not-allowed'
               : set.isLogged
@@ -305,14 +299,14 @@ export function SetRow({
                 : 'bg-white/5 hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-200 border-white/10 cursor-pointer'
           }`}
         >
-          <Check className="w-5 h-5" />
+          <Check className="w-5 h-5" /> {set.isLogged ? "Save set" : "Log set"}
         </button>
       </div>
 
-      {renderDeltaAndPrev('block pl-13 font-tabular text-[11px] text-slate-400 truncate')}
+      {renderDeltaAndPrev('block font-tabular text-[11px] text-slate-400 break-words')}
 
       {errorMessages.length > 0 && (
-        <div role="alert" className="pl-13 space-y-0.5 text-[11px] font-medium text-rose-300">
+        <div role="alert" className="space-y-0.5 text-[11px] font-medium text-rose-300">
           {errorMessages.map((msg) => (
             <p key={msg}>{msg}</p>
           ))}
@@ -320,7 +314,7 @@ export function SetRow({
       )}
 
       {confirmingRemove && onRemove ? (
-        <div className="flex items-center justify-between pl-13 gap-2">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] text-slate-200">Remove set {set.setNumber}?</span>
           <div className="flex items-center gap-1.5">
             <button
@@ -344,14 +338,14 @@ export function SetRow({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between pl-13 gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[10px] text-slate-500 mr-1">RPE:</span>
-            {RPE_CHIPS.map((r) => (
+            {(isNextSet || isEditing) && <span className="text-xs text-slate-300">RPE</span>}
+            {(isNextSet || isEditing) && RPE_CHIPS.map((r) => (
               <button
                 key={r}
                 type="button"
-                onClick={() => handleRpeChip(r)}
+                aria-label={label+" RPE "+r} aria-pressed={set.rpe===r} onClick={() => handleRpeChip(r)}
                 className={`px-2 py-0.5 rounded-md font-tabular text-[11px] font-semibold cursor-pointer border transition-colors ${
                   set.rpe === r
                     ? set.isRpeEstimated

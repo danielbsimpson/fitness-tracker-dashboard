@@ -1,3 +1,4 @@
+import {triggerHaptic} from '../hooks/feedback';
 import {elapsedSeconds} from '../engine/workout';
 import {formatMmSs} from '../hooks/useTimers';
 import {
@@ -98,6 +99,7 @@ interface TodayViewProps {
   ) => void;
   onClearTargetOverride: (week: number, day: DayOfWeek, exerciseId: string) => void;
   noRackLimits: Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
+  haptics?: boolean;
   focusMode?: boolean;
   onToggleFocus?: ()=>void;
   autoStartRest: boolean;
@@ -170,7 +172,7 @@ export function TodayView({
   onSetTargetOverride,
   onClearTargetOverride,
   noRackLimits,
-  focusMode, onToggleFocus, autoStartRest,
+  haptics, focusMode, onToggleFocus, autoStartRest,
   currentBlockName,
   onOpenNextBlockDraft,
   newerBlockName,
@@ -532,6 +534,7 @@ export function TodayView({
   };
 
   const startRestAfterSet = (ep: ComputedExercisePlan, lastRpe: number | null) => {
+    triggerHaptic('complete', !!haptics);
     if (!autoStartRest) return;
     const restSec = resolveRestSeconds(exerciseConfigs[ep.exerciseId]?.restSecOverride, {
       category: ep.category,
@@ -1400,6 +1403,7 @@ export function TodayView({
         {dayExercises.map((ep) => {
           const isBw = ep.loadMode === 'Bodyweight';
           const isComplete = isExerciseComplete(ep);
+          const activeSet = ep.sets.find(s=>s.planActive && !s.isLogged);
           const canAddSet = ep.totalSets < MAX_SETS_PER_EXERCISE;
           const noteOpen = Boolean(expandedNotes[ep.key]) || ep.notes.length > 0;
           if(inWorkout && focusMode && ep!==current) return null;
@@ -1662,7 +1666,7 @@ export function TodayView({
                         )
                       )}
                     </div>
-                    <h4 className="font-display font-bold text-white text-base leading-snug break-words">
+                    <h4 className="font-display font-bold text-white text-lg leading-snug break-words">
                       {ep.exerciseName}
                     </h4>
                     {ep.effortEfficiencyProgress && (
@@ -1786,7 +1790,9 @@ export function TodayView({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <details className="w-full">
+                    <summary className="text-cyan-200">Exercise options</summary>
+                    <div className="flex flex-wrap items-center gap-2">
                     {ep.isSessionSwap && (
                       <button
                         type="button"
@@ -1813,7 +1819,15 @@ export function TodayView({
                       <Sparkles className="w-3 h-3" />
                       Fill Plan
                     </button>
-                  </div>
+                    </div>
+                    <label className="flex flex-wrap gap-2 items-center text-sm mt-2">Rest duration
+                      <select className="control-input" value={exerciseConfigs[ep.exerciseId]?.restSecOverride ?? ''}
+                        onChange={e=>onUpdateRestOverride(ep.exerciseId,Number(e.target.value)||null)}>
+                        <option value="">Smart rest</option>
+                        {Array.from(new Set([45,60,90,120,180,210,exerciseConfigs[ep.exerciseId]?.restSecOverride])).filter(Boolean).map(sec=><option key={sec} value={sec}>{sec} seconds</option>)}
+                      </select>
+                    </label>
+                  </details>
                 </div>
 
                 {ep.decisionReason && ep.action && (
@@ -1909,16 +1923,22 @@ export function TodayView({
                 )}
               </div>
 
+              {activeSet && <div className="px-4 py-3 bg-cyan-400/10 text-sm">
+                Current set {activeSet.setNumber} · {ep.loadMode}
+                <strong className="block text-2xl text-cyan-100">{formatTargetLabel(ep.loadMode,activeSet.planLb,activeSet.planReps ?? 0)}</strong>
+                <div>Final goal · {formatTargetLabel(ep.loadMode,ep.planTopLb,ep.targetFinalReps)}</div>
+                <div className="text-slate-300">Previous · {activeSet.previousSet ? formatTargetLabel(ep.loadMode,activeSet.previousSet.actualLb,activeSet.previousSet.actualReps) : 'No comparable set'}</div>
+              </div>}
               {/* Set Rows */}
               <div className="divide-y divide-white/5">
                 {ep.sets.filter((sl) => sl.planActive).map((sl) => (
                   <SetRow
                     key={sl.isAdded ? `${sl.key}-${removedSets}` : sl.key}
                     rowId={`set-row-${sl.key}`}
-                    isNextSet={ep.liveFeedback.nextSetKey === sl.key}
+                    isNextSet={activeSet===sl}
                     exerciseName={ep.exerciseName}
                     set={sl}
-                    onUpdate={(patch) => {setWorking(activeSession.key); onUpdateSet(sl.key, patch)}}
+                    onUpdate={(patch) => {setManualExpanded({[ep.key]:true});setWorking(activeSession.key); onUpdateSet(sl.key, patch)}}
                     onLogSet={(rpe, confirmRpe) => handleQuickLogSet(ep, sl, rpe, confirmRpe)}
                     onTypedSetLogged={(collapseCard) => handleTypedSetLogged(ep, sl.rpe, collapseCard)}
                     onConfirmRpe={() => handleConfirmSetRpe(sl)}

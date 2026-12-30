@@ -10,3 +10,8 @@ it('offers Start and workout options on a scheduled day',()=>{
  expect(html.includes('Start Workout')).toBe(true)
  expect(html).toContain('Workout options')
 })
+it('labels the current prescription and separates exercise options from set entry',()=>{
+ const computed=computeWorkbook(createDefaultTrainingState())
+ const html=renderToStaticMarkup(<TodayView {...{computed,week:1,day:'Monday',breakSlots:[],exerciseConfigs:{},rest:{}} as unknown as React.ComponentProps<typeof TodayView>}/>)
+ for (const label of ['Exercise options','Weight','Reps','RPE','Current set']) expect(html.includes(label)).toBe(true)
+})

@@ -734,6 +734,7 @@ export default function App() {
             noRackSquatLimitLb: state.assumptions.noRackSquatLimitLb,
           }}
           autoStartRest={prefs.autoStartRestTimer}
+          haptics={prefs.hapticsEnabled}
           focusMode={prefs.focusModeEnabled}
           onToggleFocus={()=>setPrefs(p=>({...p, focusModeEnabled:!p.focusModeEnabled}))}
           currentBlockName={currentBlock.name}
