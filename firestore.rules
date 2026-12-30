@@ -60,6 +60,25 @@ rules_version = '2';
 // (beyond `activeBlockId in data.blockOrder` and list size) are also not
 // individually type/pattern checked because CEL has no list iteration.
 //
+// 3. Wellness Sync Integration Document
+// Collection path: /users/{userId}/workbooks/{workbookId}/integrations/{integrationId}
+// Allowed parent document ID: 'hybrid12' only
+// Allowed document ID: 'wellnessSync' only
+// Access pattern: Authenticated owner only (get, create, update).
+//   list and delete are explicitly denied.
+//
+// Wellness sync document fields (exact keys required; no extra fields permitted):
+//   - version: int (required, must equal 1) - config schema version
+//   - enabled: bool (required) - opt-in flag for scheduled daily wellness sync
+//   - mergeMode: string (required, 'overwrite-biometrics' | 'fill-empty')
+//   - updatedAt: int (required, > 0) - client update timestamp (e.g., epoch ms)
+//   - lastSyncAt: int (> 0) or null (required) - timestamp of last sync run
+//   - lastStatus: string (required, 'never' | 'success' | 'no-change' | 'disabled' | 'error')
+//   - lastSummary: string (required, size <= 240) - human-readable run summary
+//   - lastError: string (size <= 240) or null (required) - sanitized error message
+//   - lastDaysUpdated: int (required, 0 <= n <= 280) - days updated in last run
+//   - lastFieldsUpdated: int (required, 0 <= n <= 1400) - fields updated in last run
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -87,6 +106,11 @@ service cloud.firestore {
     // Restrict block IDs to safe URL/path identifier characters and length.
     function isValidBlockId(blockId) {
       return blockId is string && blockId.matches('^[a-zA-Z0-9_-]{1,64}$');
+    }
+
+    // Restrict integration config access strictly to the wellnessSync singleton doc.
+    function isWellnessSyncDoc(integrationId) {
+      return integrationId == 'wellnessSync';
     }
 
     // Verify a value is a map containing all required keys and no extra keys.
@@ -189,6 +213,42 @@ service cloud.firestore {
         isValidWorkbookState(data.state);
     }
 
+    // Validate the /users/{userId}/workbooks/hybrid12/integrations/wellnessSync doc.
+    function isValidWellnessSyncConfig(data) {
+      let requiredKeys = [
+        'version',
+        'enabled',
+        'mergeMode',
+        'updatedAt',
+        'lastSyncAt',
+        'lastStatus',
+        'lastSummary',
+        'lastError',
+        'lastDaysUpdated',
+        'lastFieldsUpdated'
+      ];
+      return hasExactKeys(data, requiredKeys) &&
+        data.version is int &&
+        data.version == 1 &&
+        data.enabled is bool &&
+        data.mergeMode is string &&
+        (data.mergeMode == 'overwrite-biometrics' || data.mergeMode == 'fill-empty') &&
+        data.updatedAt is int &&
+        data.updatedAt > 0 &&
+        (data.lastSyncAt == null || (data.lastSyncAt is int && data.lastSyncAt > 0)) &&
+        data.lastStatus is string &&
+        data.lastStatus in ['never', 'success', 'no-change', 'disabled', 'error'] &&
+        data.lastSummary is string &&
+        data.lastSummary.size() <= 240 &&
+        (data.lastError == null || (data.lastError is string && data.lastError.size() <= 240)) &&
+        data.lastDaysUpdated is int &&
+        data.lastDaysUpdated >= 0 &&
+        data.lastDaysUpdated <= 280 &&
+        data.lastFieldsUpdated is int &&
+        data.lastFieldsUpdated >= 0 &&
+        data.lastFieldsUpdated <= 1400;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -207,6 +267,17 @@ service cloud.firestore {
           isValidBlockId(blockId) &&
           isValidBlockDoc(request.resource.data, blockId);
         allow delete: if false;
+      }
+
+      match /integrations/{integrationId} {
+        allow get: if isOwner(userId) &&
+          isHybridWorkbook(workbookId) &&
+          isWellnessSyncDoc(integrationId);
+        allow create, update: if isOwner(userId) &&
+          isHybridWorkbook(workbookId) &&
+          isWellnessSyncDoc(integrationId) &&
+          isValidWellnessSyncConfig(request.resource.data);
+        allow list, delete: if false;
       }
     }
 

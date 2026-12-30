@@ -1,0 +1,54 @@
+name: Sync Garmin Wellness
+
+on:
+  schedule:
+    # 13:00 UTC (~8:00 AM EST / 9:00 AM EDT) after morning watch sync
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Log aggregate counts without writing to Firestore'
+        type: boolean
+        default: false
+      mode:
+        description: 'Merge mode for existing Garmin fields'
+        type: choice
+        options:
+          - overwrite-biometrics
+          - fill-empty
+        default: overwrite-biometrics
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garmin-wellness-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install firebase-admin
+        run: npm install --no-save firebase-admin
+
+      - name: Run wellness sync
+        env:
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_USER_UID: ${{ secrets.FIREBASE_USER_UID }}
+          SYNC_MODE: ${{ github.event.inputs.mode || 'overwrite-biometrics' }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            node scripts/sync-intervals-garmin.mjs --dry-run
+          else
+            node scripts/sync-intervals-garmin.mjs
+          fi

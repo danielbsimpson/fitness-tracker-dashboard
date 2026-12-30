@@ -221,6 +221,42 @@ export interface DifficultySessionEvidence {
   summary: string;
 }
 
+export interface EffortEfficiencyProgress {
+  previousRpe: number;
+  currentRpe: number;
+  rpeDrop: number;
+  loadLb: number | null;
+  reps: number;
+  previousDateLabel: string;
+  previousWeekLabel: string;
+  label: string;
+}
+
+export interface PlateauSessionEvidence {
+  blockId?: string;
+  blockName?: string;
+  week: number;
+  weekLabel: string;
+  dateIso: string;
+  dateLabel: string;
+  finalLb: number | null;
+  finalReps: number;
+  finalRpe: number;
+  finalRpeSource: RpeSource;
+  summary: string;
+}
+
+export interface PlateauReview {
+  sessions: [PlateauSessionEvidence, PlateauSessionEvidence, PlateauSessionEvidence];
+  suggestedOverride: NextTargetOverride | null;
+  suggestedLabel: string | null;
+  targetWeek: number | null;
+  targetWeekLabel: string | null;
+  canAdjust: boolean;
+  isApplied: boolean;
+  reason: string;
+}
+
 export interface RepeatedDifficultyReview {
   sessions: [DifficultySessionEvidence, DifficultySessionEvidence];
   alreadyReduced: boolean;
@@ -256,6 +292,21 @@ export interface SetLogInput {
   rpe: number | null;
   rpeSource?: Exclude<RpeSource, 'legacy'>;
   notes: string;
+}
+
+export type WellnessSyncStatus = 'never' | 'success' | 'no-change' | 'disabled' | 'error';
+
+export interface WellnessSyncConfig {
+  version: 1;
+  enabled: boolean;
+  mergeMode: 'overwrite-biometrics' | 'fill-empty';
+  updatedAt: number;
+  lastSyncAt: number | null;
+  lastStatus: WellnessSyncStatus;
+  lastSummary: string;
+  lastError: string | null;
+  lastDaysUpdated: number;
+  lastFieldsUpdated: number;
 }
 
 export interface GarminDailyInput {
@@ -636,6 +687,8 @@ export interface ComputedExercisePlan {
   earlierSetIssues: string[];
   heldByEarlierSet: boolean;
   repeatedDifficultyReview: RepeatedDifficultyReview | null;
+  effortEfficiencyProgress: EffortEfficiencyProgress | null;
+  plateauReview: PlateauReview | null;
   incrementLb: number | null;
   setRangeLabel: string;
   notes: string;

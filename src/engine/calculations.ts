@@ -51,6 +51,7 @@ import type {
   ComputedWorkbook,
   DayOfWeek,
   DifficultySessionEvidence,
+  EffortEfficiencyProgress,
   ExerciseLiveFeedback,
   ExerciseTemplate,
   GlobalAssumptions,
@@ -63,6 +64,8 @@ import type {
   NextTargetSummary,
   PersonalRecord,
   Phase,
+  PlateauReview,
+  PlateauSessionEvidence,
   PreviousComparableExercise,
   ProgressionAction,
   RecoveryMetricSnapshot,
@@ -378,6 +381,208 @@ function computeSuggestedLighterOverride(params: {
     limits: assumptions,
   });
   return check.valid ? check.normalized : null;
+}
+
+function buildComparableSessionEvidence(params: {
+  blockId?: string;
+  blockName?: string;
+  week: number;
+  dateIso: string;
+  dateLabel: string;
+  loadMode: LoadMode;
+  finalLb: number | null;
+  finalReps: number;
+  finalRpe: number;
+  finalRpeSource: RpeSource;
+  issues: string[];
+}): DifficultySessionEvidence {
+  const {
+    blockId,
+    blockName,
+    week,
+    dateIso,
+    dateLabel,
+    loadMode,
+    finalLb,
+    finalReps,
+    finalRpe,
+    finalRpeSource,
+    issues,
+  } = params;
+  const isBw = loadMode === 'Bodyweight';
+  const wkLabel = blockName ? `${blockName} · ${weekLabel(week)}` : weekLabel(week);
+  const finalSummaryLabel = formatTargetLabel(loadMode, isBw ? null : finalLb, finalReps);
+  return {
+    ...(blockId ? { blockId } : {}),
+    ...(blockName ? { blockName } : {}),
+    week,
+    weekLabel: wkLabel,
+    dateIso,
+    dateLabel,
+    finalLb: isBw ? null : finalLb,
+    finalReps,
+    finalRpe,
+    finalRpeSource,
+    issues,
+    summary: `${wkLabel} (${dateLabel}): ${finalSummaryLabel} @ RPE ${finalRpe}${issues.length > 0 ? ` · ${issues.join(', ')}` : ''}`,
+  };
+}
+
+function hasProgressBetween(
+  prev: DifficultySessionEvidence,
+  curr: DifficultySessionEvidence,
+  isBodyweight: boolean
+): boolean {
+  const sameLoad =
+    isBodyweight ||
+    (prev.finalLb !== null &&
+      curr.finalLb !== null &&
+      Math.abs(curr.finalLb - prev.finalLb) < 1e-6);
+
+  // 1. Higher load at equal or higher reps
+  if (
+    !isBodyweight &&
+    prev.finalLb !== null &&
+    curr.finalLb !== null &&
+    curr.finalLb > prev.finalLb + 1e-6 &&
+    curr.finalReps >= prev.finalReps
+  ) {
+    return true;
+  }
+  // 2. More reps at equal load
+  if (sameLoad && curr.finalReps > prev.finalReps) {
+    return true;
+  }
+  // 3. Lower confirmed RPE at equal load and >= reps
+  if (
+    sameLoad &&
+    curr.finalReps >= prev.finalReps &&
+    prev.finalRpeSource !== 'estimated' &&
+    curr.finalRpeSource !== 'estimated' &&
+    curr.finalRpe < prev.finalRpe - 1e-6
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function buildPlateauReview(params: {
+  history: ComparableDifficultyRecord[];
+  isBodyweight: boolean;
+  inMaintenanceMode: boolean;
+  hasActiveRepeatedDifficulty: boolean;
+  targetEp: ComputedExercisePlan | undefined;
+  assumptions: GlobalAssumptions;
+}): PlateauReview | null {
+  const {
+    history,
+    isBodyweight,
+    inMaintenanceMode,
+    hasActiveRepeatedDifficulty,
+    targetEp,
+    assumptions,
+  } = params;
+  if (inMaintenanceMode || hasActiveRepeatedDifficulty || history.length < 3) {
+    return null;
+  }
+  const last3 = [
+    history[history.length - 3].evidence,
+    history[history.length - 2].evidence,
+    history[history.length - 1].evidence,
+  ] as [DifficultySessionEvidence, DifficultySessionEvidence, DifficultySessionEvidence];
+
+  // Missing evidence (estimated RPE or null load on weighted lift) suppresses plateau review
+  if (
+    last3.some(
+      (s) => s.finalRpeSource === 'estimated' || (!isBodyweight && s.finalLb === null)
+    )
+  ) {
+    return null;
+  }
+
+  // Any load, rep, or confirmed effort-efficiency improvement clears the plateau
+  if (
+    hasProgressBetween(last3[0], last3[1], isBodyweight) ||
+    hasProgressBetween(last3[1], last3[2], isBodyweight) ||
+    hasProgressBetween(last3[0], last3[2], isBodyweight)
+  ) {
+    return null;
+  }
+
+  const sessions: [PlateauSessionEvidence, PlateauSessionEvidence, PlateauSessionEvidence] = [
+    {
+      ...(last3[0].blockId ? { blockId: last3[0].blockId } : {}),
+      ...(last3[0].blockName ? { blockName: last3[0].blockName } : {}),
+      week: last3[0].week,
+      weekLabel: last3[0].weekLabel,
+      dateIso: last3[0].dateIso,
+      dateLabel: last3[0].dateLabel,
+      finalLb: last3[0].finalLb,
+      finalReps: last3[0].finalReps,
+      finalRpe: last3[0].finalRpe,
+      finalRpeSource: last3[0].finalRpeSource,
+      summary: last3[0].summary,
+    },
+    {
+      ...(last3[1].blockId ? { blockId: last3[1].blockId } : {}),
+      ...(last3[1].blockName ? { blockName: last3[1].blockName } : {}),
+      week: last3[1].week,
+      weekLabel: last3[1].weekLabel,
+      dateIso: last3[1].dateIso,
+      dateLabel: last3[1].dateLabel,
+      finalLb: last3[1].finalLb,
+      finalReps: last3[1].finalReps,
+      finalRpe: last3[1].finalRpe,
+      finalRpeSource: last3[1].finalRpeSource,
+      summary: last3[1].summary,
+    },
+    {
+      ...(last3[2].blockId ? { blockId: last3[2].blockId } : {}),
+      ...(last3[2].blockName ? { blockName: last3[2].blockName } : {}),
+      week: last3[2].week,
+      weekLabel: last3[2].weekLabel,
+      dateIso: last3[2].dateIso,
+      dateLabel: last3[2].dateLabel,
+      finalLb: last3[2].finalLb,
+      finalReps: last3[2].finalReps,
+      finalRpe: last3[2].finalRpe,
+      finalRpeSource: last3[2].finalRpeSource,
+      summary: last3[2].summary,
+    },
+  ];
+
+  const refLoadLb = targetEp
+    ? targetEp.loadMode === 'Bodyweight'
+      ? null
+      : (targetEp.calculatedBaseTopLb ?? targetEp.baseTopLb)
+    : null;
+  const refReps = targetEp ? targetEp.calculatedTargetFinalReps : last3[2].finalReps;
+  const suggestedOverride = targetEp
+    ? computeSuggestedLighterOverride({ targetEp, refLoadLb, refReps, assumptions })
+    : null;
+  const suggestedLabel =
+    suggestedOverride && targetEp
+      ? formatTargetLabel(targetEp.loadMode, suggestedOverride.loadLb, suggestedOverride.reps)
+      : null;
+  const isApplied = Boolean(
+    targetEp?.isTargetOverridden &&
+      isSameTargetOverride(targetEp.targetOverride, suggestedOverride)
+  );
+  const canAdjust = Boolean(targetEp && targetEp.completedSets === 0);
+  const targetWeek = targetEp?.week ?? null;
+  const targetWeekLabel = targetEp ? weekLabel(targetEp.week) : null;
+  const reason = `No load, rep, or confirmed RPE improvement across ${sessions[0].weekLabel}, ${sessions[1].weekLabel}, and ${sessions[2].weekLabel} — consider adjusting your next target.`;
+
+  return {
+    sessions,
+    suggestedOverride,
+    suggestedLabel,
+    targetWeek,
+    targetWeekLabel,
+    canAdjust,
+    isApplied,
+    reason,
+  };
 }
 
 function buildRepeatedDifficultyReview(params: {
@@ -757,26 +962,20 @@ export function computeWorkbook(
           if (ep.finalRpe >= 9 && ep.finalRpeSource !== 'estimated') {
             sessionIssues.push(`Final RPE ${ep.finalRpe}`);
           }
-          const finalSummaryLabel = formatTargetLabel(
-            ep.loadMode,
-            isBw ? null : ep.finalLb,
-            ep.finalReps
-          );
           const dateLabel = formatDayMonthLabel(parseUtcDate(ep.dateIso));
-          const evidence: DifficultySessionEvidence = {
+          const evidence = buildComparableSessionEvidence({
             blockId: priorBlock.id,
             blockName: priorBlock.name,
             week: ep.week,
-            weekLabel: `${priorBlock.name} · ${weekLabel(ep.week)}`,
             dateIso: ep.dateIso,
             dateLabel,
+            loadMode: ep.loadMode,
             finalLb: isBw ? null : ep.finalLb,
             finalReps: ep.finalReps,
             finalRpe: ep.finalRpe,
             finalRpeSource: ep.finalRpeSource,
             issues: sessionIssues,
-            summary: `${priorBlock.name} · ${weekLabel(ep.week)} (${dateLabel}): ${finalSummaryLabel} @ RPE ${ep.finalRpe}${sessionIssues.length > 0 ? ` · ${sessionIssues.join(', ')}` : ''}`,
-          };
+          });
           const history = comparableHistoryByTrack.get(ep.comparableTrackKey) ?? [];
           history.push({
             hasDifficulty: sessionIssues.length > 0,
@@ -1744,6 +1943,8 @@ export function computeWorkbook(
         earlierSetIssues,
         heldByEarlierSet,
         repeatedDifficultyReview: null,
+        effortEfficiencyProgress: null,
+        plateauReview: null,
         incrementLb: inc,
         setRangeLabel: `${firstGlobalSet}–${lastGlobalSet}`,
         notes: state.exerciseNotes[epKey] ?? '',
@@ -1790,6 +1991,36 @@ export function computeWorkbook(
           sets: snapshots,
         });
 
+        // Effort-efficiency progress: lower confirmed RPE at equal load and >= reps
+        if (
+          previousComparable &&
+          finalRpeSource !== 'estimated' &&
+          previousComparable.finalRpeSource !== 'estimated' &&
+          finalReps >= previousComparable.finalReps &&
+          finalRpe < previousComparable.finalRpe - 1e-6 &&
+          (isBodyweight ||
+            (finalLb !== null &&
+              previousComparable.finalLb !== null &&
+              Math.abs(finalLb - previousComparable.finalLb) < 1e-6))
+        ) {
+          const rpeDrop = excelRound(previousComparable.finalRpe - finalRpe, 1);
+          const prevWk = previousComparable.blockName
+            ? `${previousComparable.blockName} · ${weekLabel(previousComparable.week)}`
+            : weekLabel(previousComparable.week);
+          const loadLabel = isBodyweight ? 'BW' : `${fmtLoadCompact(finalLb)} lb`;
+          const eff: EffortEfficiencyProgress = {
+            previousRpe: previousComparable.finalRpe,
+            currentRpe: finalRpe,
+            rpeDrop,
+            loadLb: isBodyweight ? null : finalLb,
+            reps: finalReps,
+            previousDateLabel: previousComparable.dateLabel,
+            previousWeekLabel: prevWk,
+            label: `Easier effort: ${loadLabel} × ${finalReps} @ RPE ${finalRpe} (-${rpeDrop} RPE vs ${prevWk})`,
+          };
+          computedEp.effortEfficiencyProgress = eff;
+        }
+
         const sessionIssues: string[] = [...earlierSetIssues];
         if (finalReps < effectiveTargetFinalReps) {
           sessionIssues.push(`Final: ${finalReps}/${effectiveTargetFinalReps} reps`);
@@ -1799,21 +2030,19 @@ export function computeWorkbook(
         }
         const hasDifficulty = sessionIssues.length > 0;
         const autoReduced = action === 'Reduce' || action === 'Reduce reps';
-        const finalSummaryLabel = formatTargetLabel(loadMode, isBodyweight ? null : finalLb, finalReps);
-        const evidence: DifficultySessionEvidence = {
-          ...(options?.currentBlockId ? { blockId: options.currentBlockId } : {}),
-          ...(options?.currentBlockName ? { blockName: options.currentBlockName } : {}),
+        const evidence = buildComparableSessionEvidence({
+          blockId: options?.currentBlockId,
+          blockName: options?.currentBlockName,
           week,
-          weekLabel: weekLabel(week),
           dateIso,
           dateLabel: formatDayMonthLabel(dt),
+          loadMode,
           finalLb: isBodyweight ? null : finalLb,
           finalReps,
           finalRpe,
           finalRpeSource,
           issues: sessionIssues,
-          summary: `${options?.currentBlockName ? `${options.currentBlockName} · ` : ''}${weekLabel(week)} (${formatDayMonthLabel(dt)}): ${finalSummaryLabel} @ RPE ${finalRpe}${sessionIssues.length > 0 ? ` · ${sessionIssues.join(', ')}` : ''}`,
-        };
+        });
         const history = comparableHistoryByTrack.get(comparableTrackKey) ?? [];
         const prevRecord = history.length > 0 ? history[history.length - 1] : null;
         history.push({ hasDifficulty, autoReduced, evidence });
@@ -1827,6 +2056,15 @@ export function computeWorkbook(
             assumptions,
           });
         }
+
+        computedEp.plateauReview = buildPlateauReview({
+          history,
+          isBodyweight,
+          inMaintenanceMode,
+          hasActiveRepeatedDifficulty: Boolean(computedEp.repeatedDifficultyReview),
+          targetEp: undefined,
+          assumptions,
+        });
       } else if (isRegularWeek && !isSessionSwap && completedPlannedSets < planSets) {
         const history = comparableHistoryByTrack.get(comparableTrackKey) ?? [];
         if (history.length >= 2) {
@@ -1841,6 +2079,14 @@ export function computeWorkbook(
             });
           }
         }
+        computedEp.plateauReview = buildPlateauReview({
+          history,
+          isBodyweight,
+          inMaintenanceMode,
+          hasActiveRepeatedDifficulty: Boolean(computedEp.repeatedDifficultyReview),
+          targetEp: computedEp,
+          assumptions,
+        });
       }
     }
   }
@@ -1937,6 +2183,46 @@ export function computeWorkbook(
         targetEp: nextRegularEp,
         assumptions,
       });
+    }
+
+    if (
+      ep.plateauReview &&
+      ep.completedSets >= ep.planSets &&
+      ep.nextRegularTarget.week !== null &&
+      nextRegularEp &&
+      matchedNextWeek
+    ) {
+      const refLoadLb =
+        nextRegularEp.loadMode === 'Bodyweight'
+          ? null
+          : (nextRegularEp.calculatedBaseTopLb ?? nextRegularEp.baseTopLb);
+      const refReps = nextRegularEp.calculatedTargetFinalReps;
+      const suggestedOverride = computeSuggestedLighterOverride({
+        targetEp: nextRegularEp,
+        refLoadLb,
+        refReps,
+        assumptions,
+      });
+      const suggestedLabel = suggestedOverride
+        ? formatTargetLabel(
+            nextRegularEp.loadMode,
+            suggestedOverride.loadLb,
+            suggestedOverride.reps
+          )
+        : null;
+      const isApplied = Boolean(
+        nextRegularEp.isTargetOverridden &&
+          isSameTargetOverride(nextRegularEp.targetOverride, suggestedOverride)
+      );
+      ep.plateauReview = {
+        ...ep.plateauReview,
+        suggestedOverride,
+        suggestedLabel,
+        targetWeek: nextRegularEp.week,
+        targetWeekLabel: weekLabel(nextRegularEp.week),
+        canAdjust: nextRegularEp.completedSets === 0,
+        isApplied,
+      };
     }
   }
 

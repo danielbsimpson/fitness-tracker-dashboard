@@ -9,14 +9,17 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import type { MultiBlockWorkbookState } from '../engine/types';
+import type { MultiBlockWorkbookState, WellnessSyncConfig } from '../engine/types';
 import { auth, googleProvider, isFirebaseConfigured } from '../firebase/config';
 import {
+  defaultWellnessSyncConfig,
   fetchCloudMultiBlockWorkbook,
   hasUserLoggedMultiBlockData,
   mergeConcurrentMultiBlockStores,
   saveCloudMultiBlockWorkbook,
+  saveWellnessSyncConfig,
   subscribeCloudMultiBlockWorkbook,
+  subscribeWellnessSyncConfig,
   summarizeMultiBlockState,
   type CloudMultiBlockWorkbookDoc,
   type DataSummary,
@@ -81,6 +84,8 @@ export function useCloudSync({
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [pendingConflict, setPendingConflict] = useState<SyncConflict | null>(null);
+  const [wellnessSyncConfig, setWellnessSyncConfig] = useState<WellnessSyncConfig | null>(null);
+  const [wellnessSyncBusy, setWellnessSyncBusy] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -174,12 +179,17 @@ export function useCloudSync({
     }
 
     let unsubSnapshot: (() => void) | null = null;
+    let unsubWellness: (() => void) | null = null;
     let active = true;
 
     const unsubAuth = onAuthStateChanged(auth, async (nextUser) => {
       if (unsubSnapshot) {
         unsubSnapshot();
         unsubSnapshot = null;
+      }
+      if (unsubWellness) {
+        unsubWellness();
+        unsubWellness = null;
       }
       if (!active) return;
 
@@ -193,6 +203,7 @@ export function useCloudSync({
         setSyncStatus('signed-out');
         setLastSyncedAt(null);
         setSyncError(null);
+        setWellnessSyncConfig(null);
         return;
       }
 
@@ -273,6 +284,17 @@ export function useCloudSync({
             setSyncStatus(navigator.onLine ? 'error' : 'offline');
           }
         );
+
+        unsubWellness = subscribeWellnessSyncConfig(
+          nextUser.uid,
+          (cfg) => {
+            if (!active) return;
+            setWellnessSyncConfig(cfg);
+          },
+          () => {
+            // Keep existing config UI state on transient offline listener errors
+          }
+        );
       } catch (err) {
         if (!active) return;
         setSyncError(err instanceof Error ? err.message : 'Unable to connect to Firestore.');
@@ -284,6 +306,7 @@ export function useCloudSync({
       active = false;
       unsubAuth();
       if (unsubSnapshot) unsubSnapshot();
+      if (unsubWellness) unsubWellness();
     };
   }, [performUpload]);
 
@@ -433,6 +456,31 @@ export function useCloudSync({
     await performUpload(user.uid, storeRef.current, true);
   }, [user, pendingConflict, performUpload]);
 
+  const updateWellnessSync = useCallback(
+    async (patch: Partial<Pick<WellnessSyncConfig, 'enabled' | 'mergeMode'>>) => {
+      if (!user || isDemoRef.current || !navigator.onLine) return false;
+      setWellnessSyncBusy(true);
+      try {
+        const base = wellnessSyncConfig ?? defaultWellnessSyncConfig();
+        const next: WellnessSyncConfig = {
+          ...base,
+          ...patch,
+          lastStatus:
+            patch.enabled === false ? 'disabled' : base.lastStatus,
+        };
+        const saved = await saveWellnessSyncConfig(user.uid, next);
+        setWellnessSyncConfig(saved);
+        return true;
+      } catch (err) {
+        setSyncError(err instanceof Error ? err.message : 'Failed to update wellness sync setting.');
+        return false;
+      } finally {
+        setWellnessSyncBusy(false);
+      }
+    },
+    [user, wellnessSyncConfig]
+  );
+
   return {
     isConfigured: isFirebaseConfigured,
     user,
@@ -443,6 +491,10 @@ export function useCloudSync({
     lastSyncedAt,
     syncError,
     pendingConflict,
+    wellnessSyncConfig,
+    wellnessSyncBusy,
+    updateWellnessSync,
+    isOnline,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,

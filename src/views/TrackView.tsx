@@ -1,4 +1,4 @@
-import { Check, Flame, HeartPulse, Play, Upload, X } from 'lucide-react';
+import { Check, Cloud, Flame, HeartPulse, Play, Upload, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { detectTodayWeekAndDay } from '../engine/calculations';
 import type {
@@ -13,6 +13,7 @@ import type {
   GarminDailyInput,
   GlobalAssumptions,
   TreadmillTestInput,
+  WellnessSyncConfig,
 } from '../engine/types';
 import {
   PhaseBadge,
@@ -31,6 +32,14 @@ interface TrackViewProps {
   onImportGarminCsv: (csvText: string, mode: GarminMergeMode) => GarminImportResult;
   onUpdateTreadmill: (week: number, patch: Partial<TreadmillTestInput>) => void;
   onLaunchTreadmillTimer: () => void;
+  cloudSignedIn?: boolean;
+  cloudOnline?: boolean;
+  wellnessSyncConfig?: WellnessSyncConfig | null;
+  wellnessSyncBusy?: boolean;
+  onUpdateWellnessSync?: (
+    patch: Partial<Pick<WellnessSyncConfig, 'enabled' | 'mergeMode'>>
+  ) => Promise<boolean>;
+  onOpenAuth?: () => void;
 }
 
 function formatImportCounts(summary: GarminImportSummary): string {
@@ -54,6 +63,12 @@ export function TrackView({
   onImportGarminCsv,
   onUpdateTreadmill,
   onLaunchTreadmillTimer,
+  cloudSignedIn = false,
+  cloudOnline = true,
+  wellnessSyncConfig = null,
+  wellnessSyncBusy = false,
+  onUpdateWellnessSync,
+  onOpenAuth,
 }: TrackViewProps) {
   const [subTab, setSubTab] = useState<TrackSubTab>('garmin');
   const [weekFilter, setWeekFilter] = useState<string>('all');
@@ -234,6 +249,122 @@ export function TrackView({
                 />
               </label>
             </div>
+          </div>
+
+          {/* Opt-in Scheduled Daily Wellness Sync (Firebase) */}
+          <div className="glass-card rounded-2xl p-4 border border-white/10 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Cloud className="w-4 h-4 text-cyan-300" />
+                <h3 className="font-display font-bold text-white text-sm">
+                  Scheduled Daily Wellness Sync
+                </h3>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                    !cloudSignedIn
+                      ? 'bg-white/5 text-slate-400 border-white/10'
+                      : wellnessSyncConfig?.lastStatus === 'error'
+                        ? 'bg-rose-500/15 text-rose-200 border-rose-400/35'
+                        : wellnessSyncConfig?.enabled
+                          ? 'bg-lime-500/15 text-lime-200 border-lime-400/35'
+                          : 'bg-white/5 text-slate-300 border-white/10'
+                  }`}
+                >
+                  {!cloudSignedIn
+                    ? 'Signed out'
+                    : wellnessSyncConfig?.enabled
+                      ? wellnessSyncConfig.lastStatus === 'error'
+                        ? 'Error'
+                        : 'Enabled'
+                      : 'Disabled'}
+                </span>
+              </div>
+
+              {cloudSignedIn && onUpdateWellnessSync ? (
+                <button
+                  type="button"
+                  disabled={wellnessSyncBusy || !cloudOnline}
+                  onClick={() =>
+                    void onUpdateWellnessSync({
+                      enabled: !(wellnessSyncConfig?.enabled === true),
+                    })
+                  }
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    wellnessSyncConfig?.enabled
+                      ? 'bg-white/8 hover:bg-white/14 text-slate-100 border-white/15'
+                      : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 border-cyan-300'
+                  }`}
+                >
+                  {wellnessSyncConfig?.enabled ? 'Disable Daily Sync' : 'Enable Daily Sync'}
+                </button>
+              ) : (
+                onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="min-h-[34px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/12 text-xs font-semibold cursor-pointer"
+                  >
+                    Sign in to enable
+                  </button>
+                )
+              )}
+            </div>
+
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Opt-in server-side sync via Intervals.icu merges valid RHR, HRV, VO2, sleep, and body weight into your active block daily — preserving manual fatigue, notes, workouts, and tests. Manual entry and offline CSV import always work without this.
+            </p>
+
+            {cloudSignedIn && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="text-slate-300 font-tabular space-x-2">
+                  <span>
+                    Last sync:{' '}
+                    <strong className="text-white">
+                      {wellnessSyncConfig?.lastSyncAt
+                        ? new Date(wellnessSyncConfig.lastSyncAt).toLocaleString([], {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })
+                        : 'Never'}
+                    </strong>
+                  </span>
+                  {wellnessSyncConfig?.lastSummary && (
+                    <span className="text-slate-400">· {wellnessSyncConfig.lastSummary}</span>
+                  )}
+                </div>
+
+                {wellnessSyncConfig?.enabled && onUpdateWellnessSync && (
+                  <select
+                    aria-label="Scheduled sync merge mode"
+                    disabled={wellnessSyncBusy || !cloudOnline}
+                    value={wellnessSyncConfig.mergeMode}
+                    onChange={(e) =>
+                      void onUpdateWellnessSync({
+                        mergeMode: e.target.value as 'overwrite-biometrics' | 'fill-empty',
+                      })
+                    }
+                    className="h-8 px-2 rounded-lg bg-[#0A0E18] border border-white/12 text-[11px] text-slate-200 cursor-pointer disabled:opacity-45"
+                  >
+                    <option value="overwrite-biometrics">Update Garmin metrics</option>
+                    <option value="fill-empty">Fill blanks only</option>
+                  </select>
+                )}
+              </div>
+            )}
+
+            {cloudSignedIn && !cloudOnline && (
+              <p className="text-[11px] text-amber-200">
+                Offline — scheduled sync settings can be changed when reconnected.
+              </p>
+            )}
+
+            {wellnessSyncConfig?.lastError && (
+              <p role="alert" className="text-[11px] text-rose-300">
+                {wellnessSyncConfig.lastError}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">

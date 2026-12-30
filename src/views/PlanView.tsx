@@ -526,6 +526,11 @@ export function PlanView({
                     </td>
                     <td className="px-3 py-2 max-w-[260px] whitespace-normal text-[11px] leading-snug text-slate-300">
                       <div>{ep.decisionReason || '—'}</div>
+                      {ep.effortEfficiencyProgress && (
+                        <div className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-teal-500/18 text-teal-200 border border-teal-400/35 text-[10px] font-semibold">
+                          {ep.effortEfficiencyProgress.label}
+                        </div>
+                      )}
                       {ep.repeatedDifficultyReview && (
                         <div className="mt-1 p-1.5 rounded-lg bg-amber-500/12 border border-amber-400/30 text-[10px] text-amber-100 space-y-1">
                           <div className="flex flex-wrap items-center justify-between gap-1">
@@ -561,6 +566,44 @@ export function PlanView({
                           </div>
                           <ul className="space-y-0.5 text-slate-200/90">
                             {ep.repeatedDifficultyReview.sessions.map((s) => (
+                              <li key={`${s.blockId ?? 'cur'}-${s.week}`}>• {s.summary}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {ep.plateauReview && (
+                        <div className="mt-1 p-1.5 rounded-lg bg-sky-500/12 border border-sky-400/30 text-[10px] text-sky-100 space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-bold uppercase tracking-wider text-sky-200">
+                              Plateau
+                            </span>
+                            {ep.plateauReview.isApplied ? (
+                              <span className="text-lime-200 font-semibold">
+                                Applied ({ep.plateauReview.suggestedLabel})
+                              </span>
+                            ) : (
+                              ep.plateauReview.canAdjust &&
+                              ep.plateauReview.suggestedOverride &&
+                              ep.plateauReview.targetWeek !== null && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onSetTargetOverride(
+                                      ep.plateauReview!.targetWeek!,
+                                      ep.day,
+                                      ep.exerciseId,
+                                      ep.plateauReview!.suggestedOverride!
+                                    )
+                                  }
+                                  className="px-1.5 py-0.5 rounded bg-sky-400/25 hover:bg-sky-400/35 text-sky-50 font-bold border border-sky-400/45 cursor-pointer"
+                                >
+                                  Apply {ep.plateauReview.suggestedLabel}
+                                </button>
+                              )
+                            )}
+                          </div>
+                          <ul className="space-y-0.5 text-slate-200/90">
+                            {ep.plateauReview.sessions.map((s) => (
                               <li key={`${s.blockId ?? 'cur'}-${s.week}`}>• {s.summary}</li>
                             ))}
                           </ul>

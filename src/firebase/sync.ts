@@ -17,11 +17,15 @@ import type {
   MultiBlockWorkbookState,
   TrainingBlock,
   TrainingState,
+  WellnessSyncConfig,
+  WellnessSyncStatus,
 } from '../engine/types';
 import { db } from './config';
 
 export const WORKBOOK_DOC_ID = 'hybrid12';
 export const BLOCKS_SUBCOLLECTION = 'blocks';
+export const INTEGRATIONS_SUBCOLLECTION = 'integrations';
+export const WELLNESS_SYNC_DOC_ID = 'wellnessSync';
 
 export interface CloudWorkbookDoc {
   version: 1;
@@ -464,6 +468,154 @@ export function subscribeCloudMultiBlockWorkbook(
     unsubRoot();
     unsubBlocks();
   };
+}
+
+const VALID_WELLNESS_SYNC_STATUSES: WellnessSyncStatus[] = [
+  'never',
+  'success',
+  'no-change',
+  'disabled',
+  'error',
+];
+
+export function defaultWellnessSyncConfig(now = Date.now()): WellnessSyncConfig {
+  return {
+    version: 1,
+    enabled: false,
+    mergeMode: 'overwrite-biometrics',
+    updatedAt: Math.max(1, Math.round(now)),
+    lastSyncAt: null,
+    lastStatus: 'never',
+    lastSummary: '',
+    lastError: null,
+    lastDaysUpdated: 0,
+    lastFieldsUpdated: 0,
+  };
+}
+
+export function normalizeWellnessSyncConfig(
+  raw: unknown,
+  fallbackNow = Date.now()
+): WellnessSyncConfig {
+  const base = defaultWellnessSyncConfig(fallbackNow);
+  if (!raw || typeof raw !== 'object') return base;
+  const obj = raw as Record<string, unknown>;
+  const mergeMode =
+    obj.mergeMode === 'fill-empty' ? 'fill-empty' : 'overwrite-biometrics';
+  const lastStatus = VALID_WELLNESS_SYNC_STATUSES.includes(
+    obj.lastStatus as WellnessSyncStatus
+  )
+    ? (obj.lastStatus as WellnessSyncStatus)
+    : 'never';
+  const lastSyncAt =
+    typeof obj.lastSyncAt === 'number' && Number.isFinite(obj.lastSyncAt) && obj.lastSyncAt > 0
+      ? Math.round(obj.lastSyncAt)
+      : null;
+  const updatedAt =
+    typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
+      ? Math.round(obj.updatedAt)
+      : base.updatedAt;
+  const lastDaysUpdated =
+    typeof obj.lastDaysUpdated === 'number' &&
+    Number.isInteger(obj.lastDaysUpdated) &&
+    obj.lastDaysUpdated >= 0 &&
+    obj.lastDaysUpdated <= 280
+      ? obj.lastDaysUpdated
+      : 0;
+  const lastFieldsUpdated =
+    typeof obj.lastFieldsUpdated === 'number' &&
+    Number.isInteger(obj.lastFieldsUpdated) &&
+    obj.lastFieldsUpdated >= 0 &&
+    obj.lastFieldsUpdated <= 1400
+      ? obj.lastFieldsUpdated
+      : 0;
+  return {
+    version: 1,
+    enabled: obj.enabled === true,
+    mergeMode,
+    updatedAt,
+    lastSyncAt,
+    lastStatus,
+    lastSummary: typeof obj.lastSummary === 'string' ? obj.lastSummary.slice(0, 240) : '',
+    lastError:
+      typeof obj.lastError === 'string' && obj.lastError.trim()
+        ? obj.lastError.slice(0, 240)
+        : null,
+    lastDaysUpdated,
+    lastFieldsUpdated,
+  };
+}
+
+export function serializeWellnessSyncConfig(
+  config: WellnessSyncConfig,
+  updatedAt = Date.now()
+): WellnessSyncConfig {
+  const normalized = normalizeWellnessSyncConfig(config, updatedAt);
+  return {
+    version: 1,
+    enabled: normalized.enabled,
+    mergeMode: normalized.mergeMode,
+    updatedAt: Math.max(1, Math.round(updatedAt)),
+    lastSyncAt: normalized.lastSyncAt,
+    lastStatus: normalized.lastStatus,
+    lastSummary: normalized.lastSummary.slice(0, 240),
+    lastError: normalized.lastError ? normalized.lastError.slice(0, 240) : null,
+    lastDaysUpdated: normalized.lastDaysUpdated,
+    lastFieldsUpdated: normalized.lastFieldsUpdated,
+  };
+}
+
+function wellnessSyncRef(uid: string) {
+  if (!db) {
+    throw new Error('Cloud sync is not configured.');
+  }
+  return doc(
+    db,
+    'users',
+    uid,
+    'workbooks',
+    WORKBOOK_DOC_ID,
+    INTEGRATIONS_SUBCOLLECTION,
+    WELLNESS_SYNC_DOC_ID
+  );
+}
+
+export async function fetchWellnessSyncConfig(
+  uid: string
+): Promise<WellnessSyncConfig | null> {
+  if (!db) return null;
+  const snap = await getDoc(wellnessSyncRef(uid));
+  if (!snap.exists()) return null;
+  return normalizeWellnessSyncConfig(snap.data());
+}
+
+export async function saveWellnessSyncConfig(
+  uid: string,
+  config: WellnessSyncConfig
+): Promise<WellnessSyncConfig> {
+  if (!db) {
+    throw new Error('Cloud sync is not configured.');
+  }
+  const payload = serializeWellnessSyncConfig(config);
+  await setDoc(wellnessSyncRef(uid), payload);
+  return payload;
+}
+
+export function subscribeWellnessSyncConfig(
+  uid: string,
+  onRemote: (config: WellnessSyncConfig) => void,
+  onError: (err: Error) => void
+): Unsubscribe {
+  if (!db) return () => {};
+  return onSnapshot(
+    wellnessSyncRef(uid),
+    (snapshot) => {
+      if (snapshot.metadata.hasPendingWrites) return;
+      if (!snapshot.exists()) return;
+      onRemote(normalizeWellnessSyncConfig(snapshot.data()));
+    },
+    (err) => onError(err)
+  );
 }
 
 function workbookRef(uid: string) {

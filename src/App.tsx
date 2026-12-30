@@ -745,6 +745,12 @@ export default function App() {
           onImportGarminCsv={handleImportGarminCsv}
           onUpdateTreadmill={handleUpdateTreadmill}
           onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
+          cloudSignedIn={Boolean(cloudSync.user)}
+          cloudOnline={cloudSync.isOnline}
+          wellnessSyncConfig={cloudSync.wellnessSyncConfig}
+          wellnessSyncBusy={cloudSync.wellnessSyncBusy}
+          onUpdateWellnessSync={cloudSync.updateWellnessSync}
+          onOpenAuth={() => setAuthModalOpen(true)}
         />
       )}
 

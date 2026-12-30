@@ -160,6 +160,7 @@ export function TodayView({
   const [cardioManualOpen, setCardioManualOpen] = useState<boolean | null>(null);
   const [cardioFocused, setCardioFocused] = useState(false);
   const [editingOverrideKey, setEditingOverrideKey] = useState<string | null>(null);
+  const [editingOverrideScope, setEditingOverrideScope] = useState<'next' | 'current'>('next');
   const [overrideLoadInput, setOverrideLoadInput] = useState('');
   const [overrideRepsInput, setOverrideRepsInput] = useState('');
   const [recapOpen, setRecapOpen] = useState(false);
@@ -195,10 +196,20 @@ export function TodayView({
     setPendingScrollSetKey(resumeTarget.setKey);
   };
 
-  const openOverrideEditor = (ep: ComputedExercisePlan) => {
+  const openOverrideEditor = (ep: ComputedExercisePlan, scope: 'next' | 'current' = 'next') => {
+    if (scope === 'current') {
+      setEditingOverrideKey(ep.key);
+      setEditingOverrideScope('current');
+      setOverrideLoadInput(
+        ep.loadMode === 'Bodyweight' || ep.planTopLb === null ? '' : String(ep.planTopLb)
+      );
+      setOverrideRepsInput(String(ep.targetFinalReps));
+      return;
+    }
     const next = ep.nextRegularTarget;
     if (!next || next.week === null) return;
     setEditingOverrideKey(ep.key);
+    setEditingOverrideScope('next');
     setOverrideLoadInput(
       ep.loadMode === 'Bodyweight' || next.loadLb === null ? '' : String(next.loadLb)
     );
@@ -207,6 +218,7 @@ export function TodayView({
 
   const closeOverrideEditor = () => {
     setEditingOverrideKey(null);
+    setEditingOverrideScope('next');
     setOverrideLoadInput('');
     setOverrideRepsInput('');
   };
@@ -240,11 +252,21 @@ export function TodayView({
   };
 
   const renderNextTargetOverrideEditor = (ep: ComputedExercisePlan) => {
+    if (editingOverrideKey !== ep.key) return null;
+    const isCurrent = editingOverrideScope === 'current';
     const next = ep.nextRegularTarget;
-    if (!next || next.week === null || editingOverrideKey !== ep.key) return null;
-    const targetEp = computed.exercisePlans.find(
-      (row) => row.week === next.week && row.day === ep.day && row.exerciseId === ep.exerciseId
-    );
+    const targetWeek = isCurrent ? ep.week : (next?.week ?? null);
+    if (targetWeek === null) return null;
+    const targetWeekLabel = isCurrent ? weekLabel(ep.week) : (next?.weekLabel ?? 'next');
+    const calcLabel = isCurrent
+      ? formatTargetLabel(ep.loadMode, ep.calculatedBaseTopLb, ep.calculatedTargetFinalReps)
+      : (next?.calculatedLabel ?? '');
+    const isTargetOverridden = isCurrent ? ep.isTargetOverridden : Boolean(next?.isOverridden);
+    const targetEp = isCurrent
+      ? ep
+      : computed.exercisePlans.find(
+          (row) => row.week === targetWeek && row.day === ep.day && row.exerciseId === ep.exerciseId
+        );
     const isBwTarget = (targetEp?.loadMode ?? ep.loadMode) === 'Bodyweight';
     const parsedLoad = isBwTarget ? null : parseNullableNumber(overrideLoadInput);
     const parsedReps = parseNullableNumber(overrideRepsInput);
@@ -263,9 +285,9 @@ export function TodayView({
       <div className="mt-2 p-2.5 rounded-xl bg-[#070B14]/85 border border-cyan-400/30 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-300">
           <span className="font-semibold text-cyan-200">
-            Adjust {next.weekLabel ?? 'next'} target
+            Adjust {targetWeekLabel} target
           </span>
-          <span className="font-tabular text-slate-400">Calc: {next.calculatedLabel}</span>
+          <span className="font-tabular text-slate-400">Calc: {calcLabel}</span>
         </div>
         <div className={`grid gap-2 ${isBwTarget ? 'grid-cols-1' : 'grid-cols-2'}`}>
           {!isBwTarget && (
@@ -313,8 +335,8 @@ export function TodayView({
             type="button"
             disabled={!validation.valid || !validation.normalized}
             onClick={() => {
-              if (!validation.normalized || next.week === null) return;
-              onSetTargetOverride(next.week, ep.day, ep.exerciseId, validation.normalized);
+              if (!validation.normalized) return;
+              onSetTargetOverride(targetWeek, ep.day, ep.exerciseId, validation.normalized);
               closeOverrideEditor();
             }}
             className="min-h-[38px] px-3 rounded-lg bg-cyan-400 text-slate-950 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -328,12 +350,11 @@ export function TodayView({
           >
             Cancel
           </button>
-          {next.isOverridden && (
+          {isTargetOverridden && (
             <button
               type="button"
               onClick={() => {
-                if (next.week === null) return;
-                onClearTargetOverride(next.week, ep.day, ep.exerciseId);
+                onClearTargetOverride(targetWeek, ep.day, ep.exerciseId);
                 closeOverrideEditor();
               }}
               className="min-h-[38px] px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 text-xs font-semibold cursor-pointer"
@@ -585,6 +606,65 @@ export function TodayView({
           )}
         </div>
         <p className="text-amber-100/95 leading-snug">{review.reason}</p>
+        <ul className="space-y-0.5 text-[10px] font-tabular text-slate-200/90">
+          {review.sessions.map((s) => (
+            <li key={`${s.blockId ?? 'cur'}-${s.week}`}>• {s.summary}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+
+  const renderPlateauBanner = (ep: ComputedExercisePlan, className: string) => {
+    const review = ep.plateauReview;
+    if (!review) return null;
+    const targetsCurrent = review.targetWeek === ep.week;
+    return (
+      <div
+        className={`${className} px-3 py-2.5 rounded-xl bg-sky-500/12 border border-sky-400/35 space-y-1.5 text-[11px] text-sky-100`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[10px] text-sky-200">
+            <AlertTriangle className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+            Plateau review (3 sessions)
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {review.isApplied ? (
+              <span className="px-2 py-0.5 rounded bg-lime-500/20 text-lime-200 border border-lime-400/35 text-[10px] font-bold">
+                Applied ({review.suggestedLabel})
+              </span>
+            ) : (
+              review.canAdjust &&
+              review.suggestedOverride &&
+              review.targetWeek !== null && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSetTargetOverride(
+                      review.targetWeek!,
+                      ep.day,
+                      ep.exerciseId,
+                      review.suggestedOverride!
+                    )
+                  }
+                  className="min-h-[30px] px-2.5 rounded-lg bg-sky-400/25 hover:bg-sky-400/35 text-sky-50 font-bold border border-sky-400/45 cursor-pointer"
+                >
+                  Try {review.suggestedLabel}
+                </button>
+              )
+            )}
+            {review.canAdjust && (
+              <button
+                type="button"
+                onClick={() => openOverrideEditor(ep, targetsCurrent ? 'current' : 'next')}
+                className="min-h-[30px] px-2.5 rounded-lg bg-white/8 hover:bg-white/14 text-slate-100 border border-white/12 font-semibold cursor-pointer"
+              >
+                Adjust target
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="text-sky-100/95 leading-snug">{review.reason}</p>
         <ul className="space-y-0.5 text-[10px] font-tabular text-slate-200/90">
           {review.sessions.map((s) => (
             <li key={`${s.blockId ?? 'cur'}-${s.week}`}>• {s.summary}</li>
@@ -1311,6 +1391,11 @@ export function TodayView({
                       <div className="min-w-0">
                         <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
                           <span>{ep.exerciseName}</span>
+                          {ep.effortEfficiencyProgress && (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-200 border border-teal-400/35">
+                              Easier (-{ep.effortEfficiencyProgress.rpeDrop} RPE)
+                            </span>
+                          )}
                           {ep.records.map((r) => (
                             <span
                               key={r.kind}
@@ -1455,6 +1540,7 @@ export function TodayView({
                 )}
                 {renderRpeConfirmBanner(ep, 'mx-3 mb-3')}
                 {renderRepeatedDifficultyBanner(ep, 'mx-3 mb-3')}
+                {renderPlateauBanner(ep, 'mx-3 mb-3')}
                 {rest.ownerKey === ep.key && (
                   <div className="px-3 pb-3">{renderRestTimer(ep)}</div>
                 )}
@@ -1547,6 +1633,11 @@ export function TodayView({
                     <h4 className="font-display font-bold text-white text-base leading-snug break-words">
                       {ep.exerciseName}
                     </h4>
+                    {ep.effortEfficiencyProgress && (
+                      <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-teal-500/18 text-teal-100 border border-teal-400/35 text-[10px] font-semibold font-tabular">
+                        {ep.effortEfficiencyProgress.label}
+                      </div>
+                    )}
                     {ep.records.length > 0 && (
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         {ep.records.map((r) => (
@@ -1706,7 +1797,9 @@ export function TodayView({
                   </div>
                 )}
 
-                {shouldShowNextTarget(ep) && renderNextTargetOverrideEditor(ep)}
+                {editingOverrideKey === ep.key &&
+                  (editingOverrideScope === 'current' || shouldShowNextTarget(ep)) &&
+                  renderNextTargetOverrideEditor(ep)}
 
                 {ep.liveFeedback.isProvisional && (
                   <div className="mt-1 px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
@@ -1748,6 +1841,7 @@ export function TodayView({
 
                 {renderRpeConfirmBanner(ep, 'mt-1')}
                 {renderRepeatedDifficultyBanner(ep, 'mt-1')}
+                {renderPlateauBanner(ep, 'mt-1')}
 
                 {ep.noRackNote && (
                   <div className="mt-1 px-3 py-2 rounded-xl bg-cyan-500/8 border border-cyan-400/25 flex items-start gap-1.5 text-[11px] text-cyan-100">
