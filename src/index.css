@@ -213,3 +213,11 @@
     opacity: 0.45;
   }
 }
+summary {cursor:pointer; min-height:44px; padding-block:11px; font-weight:600; font-size:.875rem}
+main :is(button,select,input:not([type=checkbox]),textarea) {min-height:44px;max-width:100%}
+main :is(input,select,textarea) {font-size:1rem;min-width:0}
+main button {min-width:44px;cursor:pointer}
+.primary,.secondary {border-radius:.75rem;padding:.6rem .85rem;font-size:.875rem;font-weight:700}
+.primary {background:#22d3ee;color:#07101e}
+.secondary {background:#1b293e;border:1px solid #64748b}
+main :focus {scroll-margin-block: 12rem}

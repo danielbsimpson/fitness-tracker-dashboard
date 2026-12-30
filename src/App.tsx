@@ -674,13 +674,13 @@ export default function App() {
       onSelectViewedBlock={handleSelectViewedBlock}
     >
       {activeTab === 'today' && (
-        <div className="mb-5">
+        <details className="mb-2 text-sm text-slate-300"><summary>Phase details</summary>
           <ActivePhaseBanner
             assumptions={state.assumptions}
             week={selectedWeek}
             vo2Milestone={computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')}
           />
-        </div>
+        </details>
       )}
 
       {activeTab === 'today' && selectedWeekInfo.kind === 'vacation' && (

@@ -13,8 +13,8 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
-  Trophy,
+  Sparkles, Trophy,
+
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
@@ -27,7 +27,7 @@ import {
   sessionKey,
 } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
-import { WEEKEND_BUFFER_DAYS, describeWeek, weekLabel } from '../engine/schedule';
+import { CALENDAR_DAYS, WEEKEND_BUFFER_DAYS, describeWeek, weekLabel } from '../engine/schedule';
 import { validateTargetOverride } from '../engine/targetOverrides';
 import type {
   CalendarDay,
@@ -167,7 +167,6 @@ export function TodayView({
   const [focusedEpKey, setFocusedEpKey] = useState<string | null>(null);
   const [pendingCollapse, setPendingCollapse] = useState<Record<string, boolean>>({});
   const [cardioManualOpen, setCardioManualOpen] = useState<boolean | null>(null);
-  const [cardioFocused, setCardioFocused] = useState(false);
   const [editingOverrideKey, setEditingOverrideKey] = useState<string | null>(null);
   const [editingOverrideScope, setEditingOverrideScope] = useState<'next' | 'current'>('next');
   const [overrideLoadInput, setOverrideLoadInput] = useState('');
@@ -186,7 +185,7 @@ export function TodayView({
     const timerId = window.setTimeout(() => {
       const el = document.getElementById(`set-row-${pendingScrollSetKey}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: 'instant', block: 'center' });
         const input = el.querySelector<HTMLInputElement>('input');
         if (input) input.focus({ preventScroll: true });
       }
@@ -382,7 +381,6 @@ export function TodayView({
 
   useEffect(() => {
     setCardioManualOpen(null);
-    setCardioFocused(false);
     setRecapOpen(false);
   }, [activeSession.key]);
 
@@ -450,11 +448,19 @@ export function TodayView({
       ? computed.sessions.filter((s) => s.week === week && s.calendarDay !== null).at(-1)
       : undefined;
 
-  const cardioComplete =
-    (activeSession.actualMin !== null && activeSession.actualMin > 0) ||
-    activeSession.status === 'Done';
-  const isCardioExpanded =
-    cardioFocused || (cardioManualOpen !== null ? cardioManualOpen : !cardioComplete);
+  const cardioComplete = (activeSession.actualMin ?? 0) > 0;
+  const isCardioExpanded = cardioManualOpen;
+  const begin = (cardio = false) => {
+    onUpdateSession(activeSession.key, {status:'In progress'});
+    const next = dayExercises.flatMap(ep=>ep.sets).find(row=>row.planActive && !row.isLogged);
+    if (!cardio && next) {
+      setManualExpanded({[next.exercisePlanKey]:true});
+      setPendingScrollSetKey(next.key);
+    } else {
+      setCardioManualOpen(true);
+      requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#cardio input')?.focus());
+    }
+  };
 
   const hrZoneColor =
     activeSession.hrZoneType === 'interval'
@@ -750,7 +756,7 @@ export function TodayView({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <WeekDayPicker
         computed={computed}
         week={week}
@@ -759,7 +765,6 @@ export function TodayView({
         onSelectWeekDay={onSelectWeekDay}
         onJumpToToday={onJumpToToday}
         onRemoveBreakDay={onRemoveBreakDay}
-        onTakeVacation={onTakeVacation}
       />
 
       {/* Session Hero Card */}
@@ -821,29 +826,21 @@ export function TodayView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => handleStatusToggle('Done')}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer min-h-[44px] ${
-                activeSession.status === 'Done'
-                  ? 'bg-lime-400 text-slate-950 border-lime-300 shadow-[0_0_22px_rgba(163,230,53,0.35)]'
-                  : 'bg-cyan-400/15 hover:bg-cyan-400/25 text-cyan-100 border-cyan-400/40'
-              }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              {activeSession.status === 'Done' ? 'Completed' : 'Mark Done'}
-            </button>
-
-            {activeSession.status === 'Done' && (
-              <button
-                type="button"
-                onClick={() => setRecapOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-violet-500/15 hover:bg-violet-500/25 text-violet-100 border border-violet-400/35 cursor-pointer min-h-[44px]"
-              >
-                <Trophy className="w-3.5 h-3.5" />
-                View Recap
-              </button>
-            )}
+            {!isDropped && activeSession.status !== 'Done' && activeSession.status !== 'Skipped' ? <>
+              <button className="primary" onClick={()=>begin()}>{activeSession.status || totalSetsDone || cardioComplete ? 'Resume Workout':'Start Workout'}</button>
+              {!!dayExercises.length && <button className="secondary" onClick={()=>begin(true)}>Cardio first</button>}
+              <button className="secondary" onClick={()=>handleStatusToggle('Done')}>Finish</button>
+            </> : activeSession.status === 'Done' ? <button className="secondary text-lime-300" onClick={()=>setRecapOpen(true)}>Completed · View Recap</button> : <strong>{isDropped?'Dropped':'Skipped'}</strong>}
+          </div>
+        </div>
+        <details className="mt-2 text-sm">
+          <summary>Workout options</summary>
+          <div className="flex flex-wrap gap-2">
+            {onTakeVacation && <button className="secondary" onClick={onTakeVacation}>Take vacation week</button>}
+            {breakSlots.map(slot=>{
+              const name=CALENDAR_DAYS[slot];
+              return <button key={slot} className="secondary" onClick={()=>onRemoveBreakDay(week,name)}>Undo {name} break</button>
+            })}
 
             <select
               aria-label="Session status"
@@ -877,7 +874,6 @@ export function TodayView({
               </button>
             )}
           </div>
-        </div>
         {!onMarkBreakDay && !isDropped && activeSession.status !== 'Done' && (
           <p className="mt-3 text-[11px] text-slate-400 relative">
             Break Day is off because a later workout this week is already done.
@@ -888,9 +884,10 @@ export function TodayView({
             The weekend is full: another break day drops “{lostToNextBreak.trainingFocus}”.
           </p>
         )}
+        </details>
       </div>
 
-      {resumeTarget && (
+      {resumeTarget && !resumeTarget.isCurrentSession && (
         <div className="rounded-2xl px-4 py-3 bg-gradient-to-r from-cyan-500/15 via-sky-500/10 to-transparent border border-cyan-400/35 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0 space-y-0.5">
             <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">
@@ -950,7 +947,8 @@ export function TodayView({
         const unappliedOptions = rec.suggestedAdjustments.filter((o) => !o.isAlreadyApplied);
 
         return (
-          <div className="glass-card rounded-2xl p-4 border border-white/10 space-y-3">
+          <details open={showHighFatiguePrompt || undefined} className="glass-card rounded-2xl px-4 space-y-3">
+            <summary>Recovery {showHighFatiguePrompt ? '· High fatigue' : '· Daily check-in'}</summary>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                 <HeartPulse className="w-4 h-4 text-cyan-300" />
@@ -1136,7 +1134,7 @@ export function TodayView({
                 )}
               </div>
             )}
-          </div>
+          </details>
         );
       })()}
 
@@ -1175,14 +1173,9 @@ export function TodayView({
 
       {/* Cardio & Heart Rate Zone Card (Collapsible once logged) */}
       <div
-        onFocusCapture={() => setCardioFocused(true)}
-        onBlurCapture={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-            setCardioFocused(false);
-          }
-        }}
+        id="cardio"
         className={`rounded-2xl bg-gradient-to-br border ${
-          !isCardioExpanded
+          !isCardioExpanded && cardioComplete
             ? 'border-lime-400/35 from-lime-500/10 via-transparent to-transparent'
             : hrZoneColor
         } bg-[#0D1320] overflow-hidden transition-all`}
@@ -1194,7 +1187,7 @@ export function TodayView({
             className="w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03]"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" />
+              {cardioComplete ? <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" /> : <HeartPulse className="shrink-0" />}
               <div className="min-w-0">
                 <div className="font-display font-bold text-sm text-white truncate">
                   {activeSession.actualMode || activeSession.plannedCardio}
@@ -1203,7 +1196,7 @@ export function TodayView({
                   <span>{activeSession.actualMin ?? activeSession.planMin} min</span>
                   {activeSession.avgHr !== null && <span>· Avg {activeSession.avgHr} bpm</span>}
                   {activeSession.hardMin !== null && <span>· {activeSession.hardMin}m hard</span>}
-                  <span className="text-lime-300 font-semibold">· Cardio logged</span>
+                  <span>{cardioComplete ? 'Cardio logged' : 'Log cardio'}</span>
                 </div>
               </div>
             </div>
@@ -1271,7 +1264,7 @@ export function TodayView({
                     Launch Test Timer
                   </button>
                 )}
-                {cardioComplete && (
+                {(
                   <button
                     type="button"
                     onClick={() => setCardioManualOpen(false)}

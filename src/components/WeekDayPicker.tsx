@@ -8,7 +8,7 @@ import {
 } from '../engine/schedule';
 import type {
   CalendarDay,
-  ComputedSession,
+
   ComputedWorkbook,
   DayOfWeek,
 } from '../engine/types';
@@ -24,10 +24,6 @@ interface WeekDayPickerProps {
   onRemoveBreakDay?: (week: number, breakDay: CalendarDay) => void;
   /** Given only when the selected week can still be turned into a vacation. */
   onTakeVacation?: () => void;
-}
-
-function gymLabel(session: ComputedSession): string {
-  return session.gym === 'Apartment' ? 'Apt' : 'Office';
 }
 
 export function WeekDayPicker({
@@ -57,6 +53,8 @@ export function WeekDayPicker({
 
   return (
     <div className="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <details>
+        <summary className="text-cyan-200">{weekName(week)} · Change week</summary>
       <div className="flex items-center justify-between gap-2">
         <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
           Select Workout
@@ -72,7 +70,7 @@ export function WeekDayPicker({
       </div>
 
       {/* Week pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex flex-wrap items-center gap-1.5 no-scrollbar pb-0.5">
         {computed.timeline.map(({ id: w, kind, phase }) => {
           const active = w === week;
           const isOff = kind === 'vacation';
@@ -117,11 +115,12 @@ export function WeekDayPicker({
         })}
       </div>
 
+      </details>
       {/* Day pills, on the calendar day each workout lands on */}
       {!isVacation && (
         <div
-          className="grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${calendar.length}, minmax(0, 1fr))` }}
+          className="grid gap-1"
+          style={{ gridTemplateColumns: `repeat(auto-fit, minmax(max(44px, calc((100% - 24px) / ${calendar.length})), 1fr))` }}
         >
           {calendar.map(({ calendarDay, isBreak, session }) => {
             if (isBreak) {
@@ -160,6 +159,8 @@ export function WeekDayPicker({
               <button
                 key={calendarDay}
                 type="button"
+                aria-label={session.dateLabel + ' ' + session.trainingFocus + ' ' + session.status}
+                aria-pressed={active}
                 onClick={() => onSelectWeekDay(week, session.day)}
                 className={`py-2.5 px-0.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
                   active
@@ -169,11 +170,11 @@ export function WeekDayPicker({
                       : 'bg-white/[0.03] text-slate-400 border-white/8 hover:text-slate-200'
                 }`}
               >
-                <span className="flex items-center gap-1">
+                <span className="flex flex-wrap justify-center items-center gap-1">
                   {calendarDay.slice(0, 3)}
                   {done && <CheckCircle2 className="w-3 h-3 text-lime-400" />}
                 </span>
-                <span className="text-[10px] font-normal opacity-75">{gymLabel(session)}</span>
+                <span className="text-[10px] font-normal opacity-75">{session.dateIso.slice(-2)}</span>
               </button>
             );
           })}
