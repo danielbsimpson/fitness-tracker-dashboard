@@ -37,6 +37,8 @@ export interface SessionExerciseSwap extends ExerciseSwapSelection {
   kind: 'session' | 'history-lock';
   /** On a history lock, the lighter weight its no-rack days had reached. */
   limitedTopLoadLb?: number;
+  /** True when created automatically by switching the session's gym location. */
+  autoGymSwap?: boolean;
 }
 
 /**
@@ -143,6 +145,20 @@ export interface ExerciseConfigOverride {
 /** Which no-rack weight limit a barbell lift follows at the apartment. */
 export type NoRackLift = 'press' | 'squat';
 
+export type MuscleGroup =
+  | 'quads'
+  | 'hamstrings'
+  | 'calves'
+  | 'core'
+  | 'chest'
+  | 'shoulders'
+  | 'rear-delts'
+  | 'triceps'
+  | 'lats'
+  | 'back'
+  | 'biceps'
+  | 'forearms';
+
 export interface ExerciseVariation {
   id: string;
   slotId: string;
@@ -153,6 +169,10 @@ export interface ExerciseVariation {
   gymFit: 'Apartment' | 'Office' | 'Both';
   cue: string;
   isDefault?: boolean;
+  /**
+   * Set on cross-category variations whose primary muscle group differs from the slot default.
+   */
+  muscleGroup?: MuscleGroup;
   /**
    * Set on barbell lifts that are weight-limited where there is no rack. At either gym they
    * are not a bench press or back squat, so they never count toward the Big 3 goals.

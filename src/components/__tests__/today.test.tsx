@@ -103,3 +103,22 @@ it('shows only one countdown when returning to a different exercise', () => {
   expect(html.match(/00:47/g)).toHaveLength(1);
   expect(html.match(/Add 15 seconds/g)).toHaveLength(1);
 });
+
+it('places the gym location swap pill in the main headline row outside Details', () => {
+  const html = renderToday({
+    week: 1,
+    day: 'Tuesday',
+    onMarkBreakDay: () => {},
+    onToggleSessionGym: () => {},
+  });
+  const detailsIdx = html.indexOf('data-workout-details');
+  const gymBtnIdx = html.indexOf('Switch gym from Office to Apartment');
+  const breakBtnIdx = html.indexOf('Break Day');
+  expect(detailsIdx).toBeGreaterThan(-1);
+  expect(gymBtnIdx).toBeGreaterThan(-1);
+  expect(breakBtnIdx).toBeGreaterThan(-1);
+  expect(gymBtnIdx).toBeLessThan(detailsIdx);
+  expect(breakBtnIdx).toBeLessThan(detailsIdx);
+  // Not duplicated inside Details
+  expect(html.match(/Switch gym from Office to Apartment/g)).toHaveLength(1);
+});

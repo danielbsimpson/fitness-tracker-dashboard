@@ -513,7 +513,7 @@ describe('Top-load recall, gym override, and Apartment DB rack warnings (Slice 4
     expect(recalledBw).toBeNull();
   });
 
-  it('toggles session gym override and flags exercises unavailable at the active gym', () => {
+  it('toggles session gym override, auto-swaps unavailable lifts, and reverts on toggle back', () => {
     let state = createDefaultTrainingState();
     state = setSessionGymOverride(state, 3, 'Friday', 'Apartment');
     let wb = computeWorkbook(state);
@@ -526,16 +526,37 @@ describe('Top-load recall, gym override, and Apartment DB rack warnings (Slice 4
     const squat = wb.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'back-squat')!;
     const lp = wb.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'leg-press')!;
     const bss = wb.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'bulgarian-split-squat')!;
-    expect(squat.isAvailableAtGym).toBe(false);
-    expect(lp.isAvailableAtGym).toBe(false);
+    expect(squat.exerciseName).toBe('Smith machine squat');
+    expect(squat.isAvailableAtGym).toBe(true);
+    expect(lp.isAvailableAtGym).toBe(true);
+    expect(lp.exerciseName).not.toBe('Standard leg press');
+    expect(bss.exerciseName).toBe('Bulgarian split squat');
     expect(bss.isAvailableAtGym).toBe(true);
 
-    // Toggle back to default Office clears gymOverride
+    // Toggle back to default Office clears gymOverride and reverts auto-swaps cleanly
     state = setSessionGymOverride(state, 3, 'Friday', 'Office');
     wb = computeWorkbook(state);
     const friBack = wb.sessions.find((s) => s.week === 3 && s.day === 'Friday')!;
     expect(friBack.gym).toBe('Office');
     expect(friBack.isGymOverridden).toBe(false);
+    expect(wb.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'back-squat')!.exerciseName).toBe(
+      'Barbell back squat'
+    );
+    expect(wb.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'leg-press')!.exerciseName).toBe(
+      'Standard leg press'
+    );
+
+    // Opting out of auto-swap still flags unavailable exercises
+    const manual = setSessionGymOverride(createDefaultTrainingState(), 3, 'Friday', 'Apartment', {
+      autoSwapUnavailable: false,
+    });
+    const wbManual = computeWorkbook(manual);
+    expect(wbManual.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'back-squat')!.isAvailableAtGym).toBe(
+      false
+    );
+    expect(wbManual.exercisePlans.find((e) => e.week === 3 && e.exerciseId === 'leg-press')!.isAvailableAtGym).toBe(
+      false
+    );
   });
 
   it('shows Apartment DB rack-gap warnings for 55–70 lb and >75 lb only at Apartment gym', () => {

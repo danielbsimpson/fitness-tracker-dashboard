@@ -156,6 +156,9 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
         if (typeof swapObj.limitedTopLoadLb === 'number' && Number.isFinite(swapObj.limitedTopLoadLb)) {
           swaps[slotId].limitedTopLoadLb = swapObj.limitedTopLoadLb;
         }
+        if (swapObj.kind === 'session' && swapObj.autoGymSwap === true) {
+          swaps[slotId].autoGymSwap = true;
+        }
       }
       if (Object.keys(swaps).length > 0) {
         normalized.exerciseSwaps = swaps;

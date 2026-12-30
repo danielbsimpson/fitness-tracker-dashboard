@@ -77,7 +77,7 @@ describe('Apartment barbell (no rack)', () => {
   it('keeps floor barbell lifts available when an office day moves to the apartment', () => {
     let state = createDefaultTrainingState();
     for (const day of ['Tuesday', 'Wednesday', 'Friday'] as const) {
-      state = setSessionGymOverride(state, 3, day, 'Apartment');
+      state = setSessionGymOverride(state, 3, day, 'Apartment', { autoSwapUnavailable: false });
     }
     const swapIn = (slotId: string, day: 'Wednesday' | 'Friday', variationId: string) => {
       const swapped = applyExerciseSwap(state, {

@@ -1,5 +1,6 @@
 import {
   VARIATION_PRESETS,
+  getVariationMuscleGroup,
   getVariationsForSlot,
   resolveVariationSelection,
 } from '../data/exerciseVariations';
@@ -16,9 +17,12 @@ import {
 } from './gymRules';
 import { describeWeek, getTimeline, getWeekSessionTemplates } from './schedule';
 import type {
+  ComputedExercisePlan,
   ComputedWorkbook,
   DayOfWeek,
   ExerciseSwapSelection,
+  ExerciseTemplate,
+  ExerciseVariation,
   GymLocation,
   LoadMode,
   ScheduledVariationChange,
@@ -213,18 +217,88 @@ export function findLastLoggedTopLoadForVariation(
     : null;
 }
 
+function selectAutoGymSwapVariation(params: {
+  slot: ExerciseTemplate;
+  currentEp: ComputedExercisePlan;
+  nextGym: GymLocation;
+  usedThisWeek: Set<string>;
+  usedPrevWeek: Set<string>;
+}): ExerciseVariation | null {
+  const { slot, currentEp, nextGym, usedThisWeek, usedPrevWeek } = params;
+  const allVars = getVariationsForSlot(slot.id);
+  const available = allVars.filter((v) => isVariationAvailableAtGym(v.gymFit, nextGym));
+  if (available.length === 0) return null;
+
+  // Big 3 stay on normal lift at Office or move to Smith machine alternate at Apartment
+  if (slot.tracksE1rm) {
+    if (nextGym === 'Apartment') {
+      return available.find((v) => /smith/i.test(`${v.name} ${v.equipment}`)) ?? available[0];
+    }
+    return available.find((v) => v.isDefault) ?? available[0];
+  }
+
+  const currentVar = allVars.find((v) => v.id === currentEp.activeVariationId);
+  const targetMuscle = getVariationMuscleGroup(slot.id, currentVar);
+  const sameMuscle = available.filter((v) => getVariationMuscleGroup(slot.id, v) === targetMuscle);
+  const pool = sameMuscle.length > 0 ? sameMuscle : available;
+
+  const tier1 = pool.filter(
+    (v) => !usedThisWeek.has(normalizeName(v.name)) && !usedPrevWeek.has(normalizeName(v.name))
+  );
+  const tier2 = pool.filter((v) => !usedThisWeek.has(normalizeName(v.name)));
+  const tier = tier1.length > 0 ? tier1 : tier2.length > 0 ? tier2 : pool;
+
+  const wantsPulley =
+    nextGym === 'Apartment' &&
+    /cable|pulldown|pushdown|face pull|crunch/i.test(
+      `${currentEp.exerciseName} ${currentEp.variationEquipment}`
+    );
+
+  let best: ExerciseVariation | null = null;
+  let bestScore = -Infinity;
+  let bestIdx = Infinity;
+
+  for (const v of tier) {
+    const idx = allVars.indexOf(v);
+    let score = 0;
+    if (currentEp.loadMode !== 'Bodyweight' && v.loadMode !== 'Bodyweight') {
+      score += 3;
+    }
+    if (wantsPulley && /home pulley/i.test(`${v.name} ${v.equipment}`)) {
+      score += 4;
+    }
+    if (nextGym === 'Office' && v.gymFit === 'Office') {
+      score += 2;
+    }
+    if (v.isDefault) {
+      score += 3;
+    }
+    if (v.noRackLift) {
+      score -= 2;
+    }
+    if (score > bestScore || (score === bestScore && idx < bestIdx)) {
+      best = v;
+      bestScore = score;
+      bestIdx = idx;
+    }
+  }
+
+  return best;
+}
+
 export function setSessionGymOverride(
   state: TrainingState,
   week: number,
   day: DayOfWeek,
-  nextGym: GymLocation
+  nextGym: GymLocation,
+  options?: { autoSwapUnavailable?: boolean }
 ): TrainingState {
   const tpl = getWeekSessionTemplates(week).find((s) => s.day === day);
   if (!tpl) return state;
 
   const sk = sessionKey(week, day);
   const existing = state.sessionLogs[sk] ?? emptySessionLog();
-  const nextSession: SessionLogInput = { ...existing };
+  let nextSession: SessionLogInput = { ...existing };
 
   if (nextGym === tpl.gym) {
     delete nextSession.gymOverride;
@@ -232,11 +306,126 @@ export function setSessionGymOverride(
     nextSession.gymOverride = nextGym;
   }
 
-  return {
+  if (options?.autoSwapUnavailable === false) {
+    return {
+      ...state,
+      sessionLogs: {
+        ...state.sessionLogs,
+        [sk]: nextSession,
+      },
+    };
+  }
+
+  const daySlots = EXERCISE_TEMPLATES.filter((e) => e.day === day);
+
+  // Revert any prior unlogged auto-generated gym swaps before evaluating the new gym
+  for (const slot of daySlots) {
+    const curSwap = nextSession.exerciseSwaps?.[slot.id];
+    if (
+      !hasAnySetInputForWeek(state, week, slot.id) &&
+      curSwap?.kind === 'session' &&
+      curSwap.autoGymSwap === true
+    ) {
+      nextSession = removeSessionSwap(nextSession, slot.id);
+    }
+  }
+
+  const baseState: TrainingState = {
     ...state,
     sessionLogs: {
       ...state.sessionLogs,
       [sk]: nextSession,
+    },
+  };
+
+  const wbBase = computeWorkbook(baseState);
+  const timelineIdx = wbBase.timeline.findIndex((w) => w.id === week);
+  let prevWeekId: number | null = null;
+  for (let i = timelineIdx - 1; i >= 0; i--) {
+    if (wbBase.timeline[i].kind !== 'vacation') {
+      prevWeekId = wbBase.timeline[i].id;
+      break;
+    }
+  }
+
+  const usedPrevWeek = new Set<string>();
+  if (prevWeekId !== null) {
+    for (const ep of wbBase.exercisePlans) {
+      if (ep.week === prevWeekId) {
+        usedPrevWeek.add(normalizeName(ep.exerciseName));
+      }
+    }
+  }
+
+  const usedThisWeek = new Set<string>();
+  for (const ep of wbBase.exercisePlans) {
+    if (ep.week === week && ep.day !== day) {
+      usedThisWeek.add(normalizeName(ep.exerciseName));
+    }
+  }
+
+  // Reserve exercises on this day that are logged or already available at nextGym
+  for (const slot of daySlots) {
+    const ep = wbBase.exercisePlans.find((row) => row.week === week && row.exerciseId === slot.id);
+    if (!ep) continue;
+    if (
+      hasAnySetInputForWeek(baseState, week, slot.id) ||
+      isVariationAvailableAtGym(ep.variationGymFit, nextGym)
+    ) {
+      usedThisWeek.add(normalizeName(ep.exerciseName));
+    }
+  }
+
+  let finalSession: SessionLogInput = nextSession;
+  for (const slot of daySlots) {
+    if (hasAnySetInputForWeek(baseState, week, slot.id)) continue;
+    const ep = wbBase.exercisePlans.find((row) => row.week === week && row.exerciseId === slot.id);
+    if (!ep) continue;
+    if (isVariationAvailableAtGym(ep.variationGymFit, nextGym)) continue;
+
+    const chosen = selectAutoGymSwapVariation({
+      slot,
+      currentEp: ep,
+      nextGym,
+      usedThisWeek,
+      usedPrevWeek,
+    });
+    if (!chosen) continue;
+
+    const recalled =
+      chosen.loadMode === 'Bodyweight'
+        ? null
+        : findLastLoggedTopLoadForVariation(wbBase, {
+            variationId: chosen.id,
+            name: chosen.name,
+            loadMode: chosen.loadMode,
+            beforeOrAtWeek: week,
+          });
+
+    const swapEntry: SessionExerciseSwap = {
+      kind: 'session',
+      autoGymSwap: true,
+      loadMode: chosen.loadMode,
+      incrementLb: chosen.loadMode === 'Bodyweight' ? null : chosen.incrementLb,
+      topLoadLb: chosen.loadMode === 'Bodyweight' ? null : (recalled?.topLoadLb ?? null),
+      ...(chosen.id !== slot.id ? { variationId: chosen.id } : {}),
+    };
+
+    finalSession = {
+      ...finalSession,
+      exerciseSwaps: {
+        ...(finalSession.exerciseSwaps ?? {}),
+        [slot.id]: swapEntry,
+      },
+    };
+    usedThisWeek.add(normalizeName(chosen.name));
+  }
+
+  return {
+    ...state,
+    sessionLogs: {
+      ...state.sessionLogs,
+      [sk]: finalSession,
     },
   };
 }

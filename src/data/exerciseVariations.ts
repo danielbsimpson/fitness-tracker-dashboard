@@ -2,6 +2,7 @@ import type {
   ExerciseConfigOverride,
   ExerciseTemplate,
   ExerciseVariation,
+  MuscleGroup,
   NoRackLift,
   VariationPreset,
 } from '../engine/types';
@@ -1837,6 +1838,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Home pulley + dual handles',
       gymFit: 'Apartment',
+      muscleGroup: 'lats',
       cue: 'Tall-kneeling or seated holding both single handles; smooth RPE 6–7 vertical pull.',
     },
     {
@@ -1847,6 +1849,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Home pulley + single handle',
       gymFit: 'Apartment',
+      muscleGroup: 'lats',
       cue: 'Full overhead reach, pull elbow to hip pocket without side-bending.',
     },
     {
@@ -1857,6 +1860,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Home pulley + dual handles',
       gymFit: 'Apartment',
+      muscleGroup: 'lats',
       cue: 'Light hinge holding both single handles; sweep stiff arms from overhead down to thighs for pure lat pump.',
     },
     {
@@ -1910,6 +1914,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Dumbbells',
       gymFit: 'Both',
+      muscleGroup: 'rear-delts',
       cue: 'Hinge to ~75° and sweep pinky side gently upward.',
     },
     {
@@ -1940,6 +1945,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Home pulley + dual handles',
       gymFit: 'Apartment',
+      muscleGroup: 'rear-delts',
       cue: 'Hold both single handles and pull toward forehead, externally rotating thumbs back for posture & cuff health.',
     },
     {
@@ -1950,6 +1956,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Home pulley + dual handles',
       gymFit: 'Apartment',
+      muscleGroup: 'triceps',
       cue: 'Elbows pinned to ribs holding both single handles; press cleanly down for RPE 7 triceps pump.',
     },
     {
@@ -1960,6 +1967,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Dumbbell + bench',
       gymFit: 'Both',
+      muscleGroup: 'rear-delts',
       cue: 'Pin elbow on ribs while lying sideways; crisp slow rotation for infraspinatus/teres minor.',
     },
   ],
@@ -1993,6 +2001,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Dumbbells + bench',
       gymFit: 'Both',
+      muscleGroup: 'shoulders',
       cue: 'Great shoulder-balancing swap if chest feels sore from Tuesday.',
     },
     {
@@ -2003,6 +2012,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Dumbbell + bench',
       gymFit: 'Both',
+      muscleGroup: 'lats',
       cue: 'Smooth rib-cage expansion hitting both lats and lower chest.',
     },
     {
@@ -2033,6 +2043,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Dumbbells + bench',
       gymFit: 'Both',
+      muscleGroup: 'triceps',
       cue: 'Neutral grip, lower bells past ears cleanly for supplementary triceps volume.',
     },
     {
@@ -2043,6 +2054,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Home pulley + dual handles',
       gymFit: 'Apartment',
+      muscleGroup: 'triceps',
       cue: 'Face away from high pulley holding both single handles; full elbow flexion behind head for long-head stretch.',
     },
     {
@@ -2053,6 +2065,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Dumbbell + incline bench',
       gymFit: 'Both',
+      muscleGroup: 'lats',
       cue: '30° bench extends shoulder stretch across lats and lower chest simultaneously.',
     },
     {
@@ -2073,6 +2086,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       incrementLb: 5,
       equipment: 'Dumbbells + decline bench',
       gymFit: 'Both',
+      muscleGroup: 'triceps',
       cue: 'Decline bench triceps finisher with neutral dumbbell grip.',
     },
   ],
@@ -2676,6 +2690,50 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
     },
   ],
 };
+
+export const SLOT_MUSCLE_GROUP: Record<string, MuscleGroup> = {
+  // Monday
+  'smith-squat': 'quads',
+  'db-rdl': 'hamstrings',
+  'db-calf-raise': 'calves',
+  'reverse-crunch': 'core',
+  // Tuesday
+  'bench-press': 'chest',
+  'incline-db-press': 'chest',
+  'seated-shoulder-press': 'shoulders',
+  'cable-chest-fly': 'chest',
+  'cable-lateral-raise': 'shoulders',
+  'rope-triceps-pushdown': 'triceps',
+  'overhead-cable-triceps': 'triceps',
+  // Wednesday
+  deadlift: 'hamstrings',
+  'lat-pulldown': 'lats',
+  'chest-supported-row': 'back',
+  'single-arm-cable-row': 'back',
+  'reverse-pec-deck': 'rear-delts',
+  'ez-bar-curl': 'biceps',
+  'hammer-curl': 'forearms',
+  // Thursday
+  'smith-bench': 'chest',
+  'single-arm-db-row': 'back',
+  'db-lateral-raise': 'shoulders',
+  'incline-db-press-apt': 'chest',
+  // Friday
+  'back-squat': 'quads',
+  'leg-press': 'quads',
+  'seated-hamstring-curl': 'hamstrings',
+  'bulgarian-split-squat': 'quads',
+  'leg-extension': 'quads',
+  'seated-calf-raise': 'calves',
+  'cable-crunch': 'core',
+};
+
+export function getVariationMuscleGroup(
+  slotId: string,
+  variation?: Pick<ExerciseVariation, 'muscleGroup'>
+): MuscleGroup {
+  return variation?.muscleGroup ?? SLOT_MUSCLE_GROUP[slotId] ?? 'chest';
+}
 
 export function getVariationsForSlot(slotId: string): ExerciseVariation[] {
   return EXERCISE_VARIATIONS[slotId] ?? [];

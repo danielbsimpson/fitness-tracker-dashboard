@@ -258,6 +258,7 @@ interface WorkoutHeadlineProps {
   picker: ReactNode;
   phase: ReactNode;
   children?: ReactNode;
+  gymControl?: ReactNode;
   onBreak?: () => void;
   warning?: string;
 }
@@ -267,6 +268,7 @@ export function WorkoutHeadline({
   picker,
   phase,
   children,
+  gymControl,
   onBreak,
   warning,
 }: WorkoutHeadlineProps) {
@@ -275,17 +277,22 @@ export function WorkoutHeadline({
       <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-snug">
         {title}
       </h2>
-      <div className="mt-2 relative">
-        {onBreak && (
-          <button
-            type="button"
-            onClick={onBreak}
-            className="absolute right-0 top-0 flex items-center gap-2 rounded-full px-4 text-sm font-semibold text-amber-200 bg-amber-400/10 border border-amber-400/40"
-          >
-            <Coffee className="size-4" />
-            Break Day
-          </button>
-        )}
+      {(gymControl || onBreak) && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          {gymControl}
+          {onBreak && (
+            <button
+              type="button"
+              onClick={onBreak}
+              className="inline-flex items-center gap-2 min-h-[38px] rounded-full px-3.5 text-xs sm:text-sm font-semibold text-amber-200 bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/40 cursor-pointer"
+            >
+              <Coffee className="size-4 shrink-0" />
+              Break Day
+            </button>
+          )}
+        </div>
+      )}
+      <div className="mt-2">
         <details data-workout-details>
           <summary className="text-cyan-200 w-fit pr-3">Details</summary>
           <div className="border-t border-slate-700 mt-2 divide-y divide-slate-700">

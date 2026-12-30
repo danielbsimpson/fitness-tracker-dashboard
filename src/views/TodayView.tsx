@@ -760,12 +760,34 @@ export function TodayView({
       : activeSession.recovery.isHighFatigue && !dismissedFatigueSessions[activeSession.key]
         ? 'High fatigue · Check Recovery in Details.'
         : undefined;
+  const nextGym: GymLocation = activeSession.gym === 'Apartment' ? 'Office' : 'Apartment';
+  const gymControl = !isDropped ? (
+    <button
+      type="button"
+      onClick={() => onToggleSessionGym?.(week, day, nextGym)}
+      aria-label={`Switch gym from ${activeSession.gym} to ${nextGym}`}
+      title="Switch gym location for this workout (auto-swaps unavailable exercises)"
+      className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-xs sm:text-sm font-semibold border transition-all cursor-pointer ${
+        activeSession.isGymOverridden
+          ? 'bg-amber-500/15 text-amber-200 border-amber-400/40 hover:bg-amber-500/25'
+          : 'bg-white/8 text-slate-100 border-white/15 hover:bg-white/14'
+      }`}
+    >
+      <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0" />
+      <span>{activeSession.gym}</span>
+      {activeSession.isGymOverridden && (
+        <span className="text-[10px] uppercase tracking-wider opacity-85">Switched</span>
+      )}
+      <ArrowLeftRight className="w-3 h-3 opacity-70 shrink-0" />
+    </button>
+  ) : undefined;
   return (
     <div className="space-y-3">
       <WorkoutHeadline
         title={title}
         picker={picker}
         phase={phaseDetails}
+        gymControl={gymControl}
         onBreak={onMarkBreakDay}
         warning={warning}
       >
@@ -780,29 +802,6 @@ export function TodayView({
               <span className="text-[11px] text-amber-200/90">Moved from {activeSession.day}</span>
             )}
             <PhaseBadge phase={activeSession.phase} />
-            <button
-              type="button"
-              onClick={() =>
-                onToggleSessionGym(
-                  week,
-                  day,
-                  activeSession.gym === 'Apartment' ? 'Office' : 'Apartment'
-                )
-              }
-              title="Switch gym location for this workout only"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
-                activeSession.isGymOverridden
-                  ? 'bg-amber-500/15 text-amber-200 border-amber-400/40 hover:bg-amber-500/25'
-                  : 'bg-white/8 text-slate-200 border-white/10 hover:bg-white/14'
-              }`}
-            >
-              <MapPin className="w-3 h-3 opacity-80" />
-              <span>{activeSession.gym}</span>
-              {activeSession.isGymOverridden && (
-                <span className="text-[9px] uppercase tracking-wider opacity-85">Switched</span>
-              )}
-              <ArrowLeftRight className="w-2.5 h-2.5 opacity-65" />
-            </button>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 pt-0.5">
             <span>
