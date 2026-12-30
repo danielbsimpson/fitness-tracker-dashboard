@@ -118,7 +118,7 @@ export function SegmentedTabs<T extends string>({
             type="button"
             onClick={() => onChange(opt.id)}
             aria-pressed={active}
-            className={`flex-1 sm:flex-initial min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap completion-transition cursor-pointer ${
+            className={`flex-auto min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap completion-transition cursor-pointer ${
               active
                 ? 'bg-cyan-400/15 text-cyan-100 border border-cyan-400/65'
                 : 'text-slate-300 hover:text-white border border-transparent'

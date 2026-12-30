@@ -9,10 +9,20 @@ export function elapsedSeconds(session: Timing, now: number) {
     : null;
 }
 
-export function updateSession(previous: SessionLogInput | undefined, patch: Partial<SessionLogInput>, now: number): SessionLogInput {
+export function updateSession(
+  previous: SessionLogInput | undefined,
+  patch: Partial<SessionLogInput>,
+  now: number
+): SessionLogInput {
   const next: SessionLogInput = {
-    actualMode:'', actualMin:null, hardMin:null, avgHr:null, notes:'', status:'',
-    ...previous, ...patch
+    actualMode: '',
+    actualMin: null,
+    hardMin: null,
+    avgHr: null,
+    notes: '',
+    status: '',
+    ...previous,
+    ...patch,
   };
   if (!next.status && (patch.actualMin ?? 0) > 0) next.status = 'In progress';
   if (next.status === 'In progress' && previous?.status !== next.status) {
@@ -28,5 +38,8 @@ export function updateSession(previous: SessionLogInput | undefined, patch: Part
 }
 
 export function nextSession(sessions: ComputedSession[], current: ComputedSession) {
-  return sessions.find(s => s.calendarDay && s.dateIso > current.dateIso && s.status !== 'Done' && s.status !== 'Skipped');
+  return sessions.find(
+    (s) =>
+      s.calendarDay && s.dateIso > current.dateIso && s.status !== 'Done' && s.status !== 'Skipped'
+  );
 }

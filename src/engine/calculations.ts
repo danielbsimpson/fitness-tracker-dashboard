@@ -2357,6 +2357,7 @@ export function computeWorkbook(
         hasRegression,
         isIncomplete: ep.completedSets < ep.totalSets,
         unloggedSetNumbers,
+        recommendation: ep.decisionReason,
         nextTargetLabel: next?.label ?? null,
         nextTargetWeekLabel: next?.weekLabel ?? null,
         isTargetOverridden: Boolean(next?.isOverridden),

@@ -1,3 +1,4 @@
+import { restoreRest } from '../../hooks/useTimers';
 import { describe, expect, it } from 'vitest';
 import { createDefaultTrainingState } from '../../data/templateData';
 import { getSmartRestSeconds, resolveRestSeconds } from '../restTimer';
@@ -49,4 +50,26 @@ describe('Rest override persistence', () => {
     expect('restSecOverride' in restored.exerciseConfigs['deadlift']).toBe(false);
     expect(restored.exerciseConfigs['back-squat'].restSecOverride).toBe(900);
   });
+});
+
+it('resumes a live rest by deadline and never replays an expired timer', () => {
+  const saved = {
+    running: true,
+    endAtMs: 92000,
+    remainingSec: 90,
+    totalSec: 90,
+    baseSec: 90,
+    label: 'Bench rest',
+    ownerKey: 'bench',
+  };
+  expect(restoreRest(saved, 42000)).toMatchObject({
+    running: true,
+    remainingSec: 50,
+    ownerKey: 'bench',
+  });
+  expect(restoreRest(saved, 93000).running).toBe(false);
+  expect(
+    restoreRest({ ...saved, running: false, endAtMs: null, remainingSec: 32 }, 93000).remainingSec
+  ).toBe(32);
+  expect(restoreRest({}, 42000).running).toBe(false);
 });

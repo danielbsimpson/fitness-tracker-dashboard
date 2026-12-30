@@ -414,6 +414,7 @@ export interface PersonalRecord {
 }
 
 export interface SessionRecapExerciseSummary {
+  recommendation: string;
   exerciseId: string;
   exerciseName: string;
   completedSets: number;

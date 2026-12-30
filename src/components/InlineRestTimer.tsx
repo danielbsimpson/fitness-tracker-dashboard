@@ -44,7 +44,7 @@ export function InlineRestTimer({
   const [seconds, setSeconds] = useState('');
 
   // The one shared rest timer belongs to whichever card started it last.
-  const isMine = rest.ownerKey === ownerKey;
+  const isMine = rest.ownerKey === ownerKey || rest.running || rest.remainingSec !== rest.totalSec;
   const isDone = isMine && !rest.running && rest.remainingSec === 0;
   const shownSec = isMine ? rest.remainingSec : effectiveSec;
   const progress = isMine && rest.totalSec > 0 ? rest.remainingSec / rest.totalSec : 0;
@@ -171,7 +171,7 @@ export function InlineRestTimer({
 
       {editing && (
         <div className="px-2.5 pb-2.5 pt-1.5 space-y-2 border-t border-white/8">
-          <div className="grid grid-cols-6 gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {PRESETS_SEC.map((sec) => (
               <button
                 key={sec}

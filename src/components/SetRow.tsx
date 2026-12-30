@@ -123,7 +123,10 @@ export function SetRow({
       >
         <button
           type="button"
-          onClick={() => setIsEditing(true)}
+          onClick={() => {
+            setIsEditing(true);
+            requestAnimationFrame(() => rowRef.current?.querySelector('input')?.focus());
+          }}
           aria-label={`Edit ${label}`}
           className="flex-1 min-w-0 flex items-center gap-2 sm:gap-3 text-left cursor-pointer"
         >
@@ -177,7 +180,13 @@ export function SetRow({
       const willBeLogged =
         (isBw || set.actualLb !== null || set.planLb !== null) &&
         (set.actualReps !== null || set.planReps !== null);
-      if (willBeLogged) isNewSet.current = false;
+      if (!willBeLogged) {
+        rowRef.current
+          ?.querySelector<HTMLInputElement>('input:not(:disabled):placeholder-shown')
+          ?.focus();
+        return;
+      }
+      isNewSet.current = false;
       onLogSet(rpe, true);
     }
     setIsEditing(false);
@@ -217,7 +226,8 @@ export function SetRow({
         cancelSettle();
         setIsEditing(true);
         const input = rowRef.current?.querySelector(':focus');
-        if(input?.matches('input')) requestAnimationFrame(()=>input.scrollIntoView({block:'center'}));
+        if (input?.matches('input'))
+          requestAnimationFrame(() => input.scrollIntoView({ block: 'center' }));
       }}
       onPointerDownCapture={cancelSettle}
       onBlurCapture={(e) => {
@@ -236,47 +246,59 @@ export function SetRow({
           <strong className={isNextSet ? 'text-cyan-200' : 'text-slate-200'}>
             Set {set.setNumber} {isNextSet && '· Next'}
           </strong>
-          <span className="font-tabular">{isBw ? 'Bodyweight' : fmtLb(set.planLb)+' lb'} × {set.planReps}</span>
+          <span className="font-tabular">
+            {isBw ? 'Bodyweight' : fmtLb(set.planLb) + ' lb'} × {set.planReps}
+          </span>
         </div>
         <div className={`flex-1 grid gap-2 ${isBw ? 'grid-cols-2' : 'grid-cols-3'}`}>
           {!isBw && (
-            <label>Weight (lb)<input step="any"
+            <label>
+              Weight (lb)
+              <input
+                step="any"
+                type="number"
+                inputMode="decimal"
+                aria-label={`${label} weight`}
+                aria-invalid={Boolean(set.validationErrors.actualLb)}
+                placeholder={set.planLb !== null ? fmtLb(set.planLb) : 'lb'}
+                value={set.actualLb ?? ''}
+                onChange={(e) => typeInto({ actualLb: parseNullableNumber(e.target.value) })}
+                className={set.validationErrors.actualLb ? invalidInputCls : inputCls}
+              />
+            </label>
+          )}
+          <label>
+            Reps
+            <input
+              type="number"
+              inputMode="numeric"
+              aria-label={`${label} reps`}
+              aria-invalid={Boolean(set.validationErrors.actualReps)}
+              placeholder={set.planReps !== null ? String(set.planReps) : 'reps'}
+              value={set.actualReps ?? ''}
+              onChange={(e) => typeInto({ actualReps: parseNullableNumber(e.target.value) })}
+              className={set.validationErrors.actualReps ? invalidInputCls : inputCls}
+            />
+          </label>
+          <label>
+            RPE
+            <input
               type="number"
               inputMode="decimal"
-              aria-label={`${label} weight`}
-              aria-invalid={Boolean(set.validationErrors.actualLb)}
-              placeholder={set.planLb !== null ? fmtLb(set.planLb) : 'lb'}
-              value={set.actualLb ?? ''}
-              onChange={(e) => typeInto({ actualLb: parseNullableNumber(e.target.value) })}
-              className={set.validationErrors.actualLb ? invalidInputCls : inputCls}
-            /></label>
-          )}
-          <label>Reps<input
-            type="number"
-            inputMode="numeric"
-            aria-label={`${label} reps`}
-            aria-invalid={Boolean(set.validationErrors.actualReps)}
-            placeholder={set.planReps !== null ? String(set.planReps) : 'reps'}
-            value={set.actualReps ?? ''}
-            onChange={(e) => typeInto({ actualReps: parseNullableNumber(e.target.value) })}
-            className={set.validationErrors.actualReps ? invalidInputCls : inputCls}
-          /></label>
-          <label>RPE<input
-            type="number"
-            inputMode="decimal"
-            step="0.5"
-            min="1"
-            max="10"
-            aria-label={`${label} RPE`}
-            aria-invalid={Boolean(set.validationErrors.rpe)}
-            placeholder="RPE"
-            value={set.rpe ?? ''}
-            onChange={(e) => {
-              const val = parseNullableNumber(e.target.value);
-              typeInto({ rpe: val, rpeSource: val === null ? undefined : 'confirmed' });
-            }}
-            className={set.validationErrors.rpe ? invalidInputCls : inputCls}
-          /></label>
+              step="0.5"
+              min="1"
+              max="10"
+              aria-label={`${label} RPE`}
+              aria-invalid={Boolean(set.validationErrors.rpe)}
+              placeholder="RPE"
+              value={set.rpe ?? ''}
+              onChange={(e) => {
+                const val = parseNullableNumber(e.target.value);
+                typeInto({ rpe: val, rpeSource: val === null ? undefined : 'confirmed' });
+              }}
+              className={set.validationErrors.rpe ? invalidInputCls : inputCls}
+            />
+          </label>
         </div>
 
         <button
@@ -299,12 +321,15 @@ export function SetRow({
                 : 'bg-white/5 hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-200 border-white/10 cursor-pointer'
           }`}
         >
-          <Check className="w-5 h-5" /> {set.isLogged ? "Save set" : "Log set"}
+          <Check className="w-5 h-5" /> {set.isLogged ? 'Save set' : 'Log set'}
         </button>
       </div>
 
       {renderDeltaAndPrev('block font-tabular text-[11px] text-slate-400 break-words')}
 
+      {!isBw && set.planLb === null && set.actualLb === null && (
+        <p className="text-sm text-amber-200">Enter a weight before logging.</p>
+      )}
       {errorMessages.length > 0 && (
         <div role="alert" className="space-y-0.5 text-[11px] font-medium text-rose-300">
           {errorMessages.map((msg) => (
@@ -341,24 +366,27 @@ export function SetRow({
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1">
             {(isNextSet || isEditing) && <span className="text-xs text-slate-300">RPE</span>}
-            {(isNextSet || isEditing) && RPE_CHIPS.map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-label={label+" RPE "+r} aria-pressed={set.rpe===r} onClick={() => handleRpeChip(r)}
-                className={`px-2 py-0.5 rounded-md font-tabular text-[11px] font-semibold cursor-pointer border transition-colors ${
-                  set.rpe === r
-                    ? set.isRpeEstimated
-                      ? 'bg-amber-400/20 text-amber-200 border-amber-400/45 border-dashed'
-                      : r === 10
-                        ? 'bg-rose-500/25 text-rose-200 border-rose-400/40'
-                        : 'bg-cyan-400/20 text-cyan-200 border-cyan-400/40'
-                    : 'bg-white/[0.03] text-slate-400 border-white/5 hover:bg-white/10'
-                }`}
-              >
-                {r}
-              </button>
-            ))}
+            {(isNextSet || isEditing) &&
+              RPE_CHIPS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  aria-label={label + ' RPE ' + r}
+                  aria-pressed={set.rpe === r}
+                  onClick={() => handleRpeChip(r)}
+                  className={`px-2 py-0.5 rounded-md font-tabular text-sm font-semibold cursor-pointer border transition-colors ${
+                    set.rpe === r
+                      ? set.isRpeEstimated
+                        ? 'bg-amber-400/20 text-amber-200 border-amber-400/45 border-dashed'
+                        : r === 10
+                          ? 'bg-rose-500/25 text-rose-200 border-rose-400/40'
+                          : 'bg-cyan-400/20 text-cyan-200 border-cyan-400/40'
+                      : 'bg-white/[0.03] text-slate-400 border-white/5 hover:bg-white/10'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
             {set.isRpeEstimated && (
               <button
                 type="button"

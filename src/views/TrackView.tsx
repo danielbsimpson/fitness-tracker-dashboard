@@ -1,4 +1,4 @@
-import {HistoryRow} from '../components/HistoryRow';
+import { HistoryRow } from '../components/HistoryRow';
 import { Check, Cloud, Flame, HeartPulse, Play, Upload, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { detectTodayWeekAndDay } from '../engine/calculations';
@@ -16,12 +16,7 @@ import type {
   TreadmillTestInput,
   WellnessSyncConfig,
 } from '../engine/types';
-import {
-  PhaseBadge,
-  SegmentedTabs,
-  fmtNum,
-  parseNullableNumber,
-} from '../components/ui';
+import { PhaseBadge, SegmentedTabs, fmtNum, parseNullableNumber } from '../components/ui';
 
 type TrackSubTab = 'garmin' | 'treadmill' | 'metrics';
 
@@ -106,8 +101,7 @@ export function TrackView({
 
   const todayInfo = detectTodayWeekAndDay(assumptions);
   const todayGarmin =
-    computed.garminDays.find((d) => d.dayIndex === todayInfo.dayIndex) ??
-    computed.garminDays[0];
+    computed.garminDays.find((d) => d.dayIndex === todayInfo.dayIndex) ?? computed.garminDays[0];
   const latestVo2 =
     computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')?.latest ?? null;
 
@@ -151,18 +145,16 @@ export function TrackView({
                 </h3>
               </div>
               <div className="flex flex-wrap items-center gap-3 font-tabular text-xs">
-                <span className="text-lime-300">
-                  Latest VO2: {fmtNum(latestVo2, 1)}
-                </span>
-                <span className="text-cyan-300">
-                  7d RHR: {fmtNum(todayGarmin.rhr7dAvg, 1)}
-                </span>
+                <span className="text-lime-300">Latest VO2: {fmtNum(latestVo2, 1)}</span>
+                <span className="text-cyan-300">7d RHR: {fmtNum(todayGarmin.rhr7dAvg, 1)}</span>
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">RHR bpm</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  RHR bpm
+                </span>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -177,7 +169,9 @@ export function TrackView({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">HRV ms</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  HRV ms
+                </span>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -192,7 +186,9 @@ export function TrackView({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">VO2 max</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  VO2 max
+                </span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -208,7 +204,9 @@ export function TrackView({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sleep h</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Sleep h
+                </span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -224,7 +222,9 @@ export function TrackView({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Body wt lb</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Body wt lb
+                </span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -240,7 +240,9 @@ export function TrackView({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Fatigue 1–5</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Fatigue 1–5
+                </span>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -259,7 +261,9 @@ export function TrackView({
             </div>
           </div>
 
-          <RecoverySummary days={computed.garminDays.filter(d=>d.dayIndex<=todayGarmin.dayIndex)}/>
+          <RecoverySummary
+            days={computed.garminDays.filter((d) => d.dayIndex <= todayGarmin.dayIndex)}
+          />
           {/* Opt-in Scheduled Daily Wellness Sync (Firebase) */}
           <div className="glass-card rounded-2xl p-4 border border-white/10 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -320,7 +324,9 @@ export function TrackView({
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Opt-in server-side sync via Intervals.icu merges valid RHR, HRV, VO2, sleep, and body weight into your active block daily — preserving manual fatigue, notes, workouts, and tests. Manual entry and offline CSV import always work without this.
+              Opt-in server-side sync via Intervals.icu merges valid RHR, HRV, VO2, sleep, and body
+              weight into your active block daily — preserving manual fatigue, notes, workouts, and
+              tests. Manual entry and offline CSV import always work without this.
             </p>
 
             {cloudSignedIn && (
@@ -441,9 +447,7 @@ export function TrackView({
                   <h3 className="font-display font-bold text-white text-sm">
                     Intervals.icu Wellness CSV Preview
                   </h3>
-                  <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                    {csvDraft.fileName}
-                  </p>
+                  <p className="text-[11px] text-slate-400 truncate mt-0.5">{csvDraft.fileName}</p>
                 </div>
                 <button
                   type="button"
@@ -456,7 +460,10 @@ export function TrackView({
               </div>
 
               {csvPreview.error ? (
-                <div role="alert" className="rounded-xl p-3 bg-rose-500/10 border border-rose-400/35 text-xs text-rose-200">
+                <div
+                  role="alert"
+                  className="rounded-xl p-3 bg-rose-500/10 border border-rose-400/35 text-xs text-rose-200"
+                >
                   {csvPreview.error}
                 </div>
               ) : (
@@ -490,19 +497,33 @@ export function TrackView({
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-tabular text-xs">
                     <div className="rounded-xl bg-[#090D16] border border-white/8 p-2">
-                      <div className="text-[10px] font-sans uppercase text-slate-400">Matched days</div>
-                      <div className="font-bold text-white mt-0.5">{csvPreview.summary.daysMatched}</div>
+                      <div className="text-[10px] font-sans uppercase text-slate-400">
+                        Matched days
+                      </div>
+                      <div className="font-bold text-white mt-0.5">
+                        {csvPreview.summary.daysMatched}
+                      </div>
                     </div>
                     <div className="rounded-xl bg-[#090D16] border border-white/8 p-2">
-                      <div className="text-[10px] font-sans uppercase text-slate-400">Days to update</div>
-                      <div className="font-bold text-cyan-300 mt-0.5">{csvPreview.summary.daysUpdated}</div>
+                      <div className="text-[10px] font-sans uppercase text-slate-400">
+                        Days to update
+                      </div>
+                      <div className="font-bold text-cyan-300 mt-0.5">
+                        {csvPreview.summary.daysUpdated}
+                      </div>
                     </div>
                     <div className="rounded-xl bg-[#090D16] border border-white/8 p-2">
-                      <div className="text-[10px] font-sans uppercase text-slate-400">Values to update</div>
-                      <div className="font-bold text-lime-300 mt-0.5">{csvPreview.summary.fieldsUpdated}</div>
+                      <div className="text-[10px] font-sans uppercase text-slate-400">
+                        Values to update
+                      </div>
+                      <div className="font-bold text-lime-300 mt-0.5">
+                        {csvPreview.summary.fieldsUpdated}
+                      </div>
                     </div>
                     <div className="rounded-xl bg-[#090D16] border border-white/8 p-2">
-                      <div className="text-[10px] font-sans uppercase text-slate-400">Skipped rows</div>
+                      <div className="text-[10px] font-sans uppercase text-slate-400">
+                        Skipped rows
+                      </div>
                       <div className="font-bold text-amber-200 mt-0.5">
                         {csvPreview.summary.skippedOutOfRange +
                           csvPreview.summary.skippedInvalidDate +
@@ -524,7 +545,10 @@ export function TrackView({
                   {csvPreview.dayChanges.length > 0 ? (
                     <div className="max-h-52 overflow-y-auto rounded-xl bg-[#090D16] border border-white/8 divide-y divide-white/5">
                       {csvPreview.dayChanges.map((day) => (
-                        <div key={day.dayIndex} className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
+                        <div
+                          key={day.dayIndex}
+                          className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]"
+                        >
                           <span className="font-tabular font-semibold text-slate-200 shrink-0">
                             {day.dateLabel} ({day.dateIso})
                           </span>
@@ -547,7 +571,8 @@ export function TrackView({
                   )}
 
                   <p className="text-[11px] text-slate-400">
-                    Manual fatigue ratings, notes, workouts, set logs, and treadmill tests are never changed.
+                    Manual fatigue ratings, notes, workouts, set logs, and treadmill tests are never
+                    changed.
                   </p>
                 </>
               )}
@@ -603,12 +628,29 @@ export function TrackView({
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {filteredGarmin.map((d) => (
-                    <HistoryRow key={d.dayIndex} title={d.dateLabel+' · '+weekLabel(d.week)} info={'RHR '+fmtNum(d.rhr)+' · HRV '+fmtNum(d.hrv)+' · Sleep '+fmtNum(d.sleepH)} className={d.dayIndex===todayInfo.dayIndex?'bg-cyan-500/10':''}>
-<td data-field="Date" className="px-3 py-1.5 font-tabular text-slate-200">{d.dateLabel}</td>
-                      <td data-field="Wk" className="px-3 py-1.5 font-tabular text-slate-400">{weekLabel(d.week)}</td>
+                    <HistoryRow
+                      key={d.dayIndex}
+                      title={d.dateLabel + ' · ' + weekLabel(d.week)}
+                      info={
+                        'RHR ' +
+                        fmtNum(d.rhr) +
+                        ' · HRV ' +
+                        fmtNum(d.hrv) +
+                        ' · Sleep ' +
+                        fmtNum(d.sleepH)
+                      }
+                      className={d.dayIndex === todayInfo.dayIndex ? 'bg-cyan-500/10' : ''}
+                    >
+                      <td data-field="Date" className="px-3 py-1.5 font-tabular text-slate-200">
+                        {d.dateLabel}
+                      </td>
+                      <td data-field="Wk" className="px-3 py-1.5 font-tabular text-slate-400">
+                        {weekLabel(d.week)}
+                      </td>
                       <td data-field="RHR" className="px-2 py-1.5">
                         <input
-                        placeholder="—" aria-label={d.dateLabel+" · RHR"}
+                          placeholder="—"
+                          aria-label={d.dateLabel + ' · RHR'}
                           type="number"
                           inputMode="numeric"
                           value={d.rhr ?? ''}
@@ -620,7 +662,8 @@ export function TrackView({
                       </td>
                       <td data-field="HRV" className="px-2 py-1.5">
                         <input
-                        placeholder="—" aria-label={d.dateLabel+" · HRV"}
+                          placeholder="—"
+                          aria-label={d.dateLabel + ' · HRV'}
                           type="number"
                           inputMode="numeric"
                           value={d.hrv ?? ''}
@@ -632,7 +675,8 @@ export function TrackView({
                       </td>
                       <td data-field="VO2" className="px-2 py-1.5">
                         <input
-                        placeholder="—" aria-label={d.dateLabel+" · VO2"}
+                          placeholder="—"
+                          aria-label={d.dateLabel + ' · VO2'}
                           type="number"
                           inputMode="decimal"
                           step="0.1"
@@ -645,54 +689,78 @@ export function TrackView({
                       </td>
                       <td data-field="Sleep h" className="px-2 py-1.5">
                         <input
-                        placeholder="—" aria-label={d.dateLabel+" · Sleep h"}
+                          placeholder="—"
+                          aria-label={d.dateLabel + ' · Sleep h'}
                           type="number"
                           inputMode="decimal"
                           step="0.1"
                           value={d.sleepH ?? ''}
                           onChange={(e) =>
-                            onUpdateGarmin(d.dayIndex, { sleepH: parseNullableNumber(e.target.value) })
+                            onUpdateGarmin(d.dayIndex, {
+                              sleepH: parseNullableNumber(e.target.value),
+                            })
                           }
                           className="w-14 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
                         />
                       </td>
                       <td data-field="Wt lb" className="px-2 py-1.5">
                         <input
-                        placeholder="—" aria-label={d.dateLabel+" · Wt lb"}
+                          placeholder="—"
+                          aria-label={d.dateLabel + ' · Wt lb'}
                           type="number"
                           inputMode="decimal"
                           step="0.1"
                           value={d.bodyWtLb ?? ''}
                           onChange={(e) =>
-                            onUpdateGarmin(d.dayIndex, { bodyWtLb: parseNullableNumber(e.target.value) })
+                            onUpdateGarmin(d.dayIndex, {
+                              bodyWtLb: parseNullableNumber(e.target.value),
+                            })
                           }
                           className="w-16 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
                         />
                       </td>
                       <td data-field="Fatg" className="px-2 py-1.5">
                         <input
-                        placeholder="—" aria-label={d.dateLabel+" · Fatg"}
+                          placeholder="—"
+                          aria-label={d.dateLabel + ' · Fatg'}
                           type="number"
                           inputMode="numeric"
                           min="1"
                           max="5"
                           value={d.fatigue ?? ''}
                           onChange={(e) =>
-                            onUpdateGarmin(d.dayIndex, { fatigue: parseNullableNumber(e.target.value) })
+                            onUpdateGarmin(d.dayIndex, {
+                              fatigue: parseNullableNumber(e.target.value),
+                            })
                           }
                           className="w-12 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
                         />
                       </td>
-                      <td data-field="RHR 7d" className="px-3 py-1.5 font-tabular text-cyan-300">{fmtNum(d.rhr7dAvg, 1)}</td>
-                      <td data-field="RHR 28d" className="px-3 py-1.5 font-tabular text-amber-300">{fmtNum(d.rhr28dAvg, 1)}</td>
-                      <td data-field="HRV 7d" className="px-3 py-1.5 font-tabular text-slate-300">{fmtNum(d.hrv7dAvg, 1)}</td>
-                      <td data-field="HRV 28d" className="px-3 py-1.5 font-tabular text-slate-400">{fmtNum(d.hrv28dAvg, 1)}</td>
-                      <td data-field="Slp 7d" className="px-3 py-1.5 font-tabular text-slate-300">{fmtNum(d.sleep7dAvg, 1)}</td>
-                      <td data-field="Slp 28d" className="px-3 py-1.5 font-tabular text-slate-400">{fmtNum(d.sleep28dAvg, 1)}</td>
-                      <td data-field="VO2 7d" className="px-3 py-1.5 font-tabular text-lime-300">{fmtNum(d.vo27dAvg, 1)}</td>
+                      <td data-field="RHR 7d" className="px-3 py-1.5 font-tabular text-cyan-300">
+                        {fmtNum(d.rhr7dAvg, 1)}
+                      </td>
+                      <td data-field="RHR 28d" className="px-3 py-1.5 font-tabular text-amber-300">
+                        {fmtNum(d.rhr28dAvg, 1)}
+                      </td>
+                      <td data-field="HRV 7d" className="px-3 py-1.5 font-tabular text-slate-300">
+                        {fmtNum(d.hrv7dAvg, 1)}
+                      </td>
+                      <td data-field="HRV 28d" className="px-3 py-1.5 font-tabular text-slate-400">
+                        {fmtNum(d.hrv28dAvg, 1)}
+                      </td>
+                      <td data-field="Slp 7d" className="px-3 py-1.5 font-tabular text-slate-300">
+                        {fmtNum(d.sleep7dAvg, 1)}
+                      </td>
+                      <td data-field="Slp 28d" className="px-3 py-1.5 font-tabular text-slate-400">
+                        {fmtNum(d.sleep28dAvg, 1)}
+                      </td>
+                      <td data-field="VO2 7d" className="px-3 py-1.5 font-tabular text-lime-300">
+                        {fmtNum(d.vo27dAvg, 1)}
+                      </td>
                       <td data-field="Notes" className="px-2 py-1.5">
                         <input
-                        placeholder="—" aria-label={d.dateLabel+" · Notes"}
+                          placeholder="—"
+                          aria-label={d.dateLabel + ' · Notes'}
                           type="text"
                           value={d.notes}
                           onChange={(e) => onUpdateGarmin(d.dayIndex, { notes: e.target.value })}
@@ -784,14 +852,18 @@ export function TrackView({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   <label className="space-y-1">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Final 5m HR</span>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">
+                      Final 5m HR
+                    </span>
                     <input
                       type="number"
                       inputMode="numeric"
                       placeholder="bpm"
                       value={t.final5mHr ?? ''}
                       onChange={(e) =>
-                        onUpdateTreadmill(t.week, { final5mHr: parseNullableNumber(e.target.value) })
+                        onUpdateTreadmill(t.week, {
+                          final5mHr: parseNullableNumber(e.target.value),
+                        })
                       }
                       className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
                     />
@@ -810,18 +882,20 @@ export function TrackView({
                     />
                   </label>
                   <label className="space-y-1 col-span-2 sm:col-span-1">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Actual date</span>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">
+                      Actual date
+                    </span>
                     <input
                       type="date"
                       value={t.actualDate}
-                      onChange={(e) =>
-                        onUpdateTreadmill(t.week, { actualDate: e.target.value })
-                      }
+                      onChange={(e) => onUpdateTreadmill(t.week, { actualDate: e.target.value })}
                       className="w-full h-10 px-2 rounded-xl bg-[#090D16] border border-white/10 text-xs text-white"
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Act speed</span>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">
+                      Act speed
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -829,13 +903,17 @@ export function TrackView({
                       placeholder={String(t.speedMph)}
                       value={t.actualSpeed ?? ''}
                       onChange={(e) =>
-                        onUpdateTreadmill(t.week, { actualSpeed: parseNullableNumber(e.target.value) })
+                        onUpdateTreadmill(t.week, {
+                          actualSpeed: parseNullableNumber(e.target.value),
+                        })
                       }
                       className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Act incline %</span>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">
+                      Act incline %
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -843,20 +921,26 @@ export function TrackView({
                       placeholder={String(t.inclinePct)}
                       value={t.actualIncline ?? ''}
                       onChange={(e) =>
-                        onUpdateTreadmill(t.week, { actualIncline: parseNullableNumber(e.target.value) })
+                        onUpdateTreadmill(t.week, {
+                          actualIncline: parseNullableNumber(e.target.value),
+                        })
                       }
                       className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Act min</span>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">
+                      Act min
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
                       placeholder={String(t.durationMin)}
                       value={t.actualMin ?? ''}
                       onChange={(e) =>
-                        onUpdateTreadmill(t.week, { actualMin: parseNullableNumber(e.target.value) })
+                        onUpdateTreadmill(t.week, {
+                          actualMin: parseNullableNumber(e.target.value),
+                        })
                       }
                       className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
                     />
@@ -907,35 +991,76 @@ export function TrackView({
               </thead>
               <tbody className="divide-y divide-white/5 font-tabular">
                 {computed.weeklyMetrics.map((w) => (
-                  <HistoryRow key={w.week} title={weekName(w.week)} info={w.weekStartLabel+' · '+w.sessionsDone+' workouts'}>
-<td data-field="Wk" className="px-3 py-2.5 font-bold text-white">{weekLabel(w.week)}</td>
-                    <td data-field="Start" className="px-3 py-2.5 text-slate-400">{w.weekStartLabel}</td>
-                    <td data-field="Phase" className="px-3 py-2.5 font-sans"><PhaseBadge phase={w.phase} /></td>
-                    <td data-field="Sess" className="px-3 py-2.5 text-slate-200">{w.phase === 'Vacation' ? 'Off' : `${w.sessionsDone}/${w.sessionsPlanned}`}
+                  <HistoryRow
+                    key={w.week}
+                    title={weekName(w.week)}
+                    info={w.weekStartLabel + ' · ' + w.sessionsDone + ' workouts'}
+                  >
+                    <td data-field="Wk" className="px-3 py-2.5 font-bold text-white">
+                      {weekLabel(w.week)}
+                    </td>
+                    <td data-field="Start" className="px-3 py-2.5 text-slate-400">
+                      {w.weekStartLabel}
+                    </td>
+                    <td data-field="Phase" className="px-3 py-2.5 font-sans">
+                      <PhaseBadge phase={w.phase} />
+                    </td>
+                    <td data-field="Sess" className="px-3 py-2.5 text-slate-200">
+                      {w.phase === 'Vacation' ? 'Off' : `${w.sessionsDone}/${w.sessionsPlanned}`}
                       {w.sessionsDropped > 0 && (
                         <span className="text-rose-300"> · {w.sessionsDropped} dropped</span>
                       )}
                     </td>
-                    <td data-field="Plan m" className="px-3 py-2.5 text-slate-400">{w.planMin}</td>
-                    <td data-field="Act m" className="px-3 py-2.5 text-cyan-200">{w.actualMin ?? '—'}</td>
-                    <td data-field="Cardio %" className="px-3 py-2.5 text-cyan-300">
-                      {w.cardioCompletion !== null ? `${Math.round(w.cardioCompletion * 100)}%` : '—'}
+                    <td data-field="Plan m" className="px-3 py-2.5 text-slate-400">
+                      {w.planMin}
                     </td>
-                    <td data-field="Plan sets" className="px-3 py-2.5 text-slate-400">{w.plannedSets}</td>
-                    <td data-field="Done sets" className="px-3 py-2.5 text-lime-300">{w.loggedSets}</td>
+                    <td data-field="Act m" className="px-3 py-2.5 text-cyan-200">
+                      {w.actualMin ?? '—'}
+                    </td>
+                    <td data-field="Cardio %" className="px-3 py-2.5 text-cyan-300">
+                      {w.cardioCompletion !== null
+                        ? `${Math.round(w.cardioCompletion * 100)}%`
+                        : '—'}
+                    </td>
+                    <td data-field="Plan sets" className="px-3 py-2.5 text-slate-400">
+                      {w.plannedSets}
+                    </td>
+                    <td data-field="Done sets" className="px-3 py-2.5 text-lime-300">
+                      {w.loggedSets}
+                    </td>
                     <td data-field="Volume" className="px-3 py-2.5 text-slate-200">
                       {w.volumeLbReps !== null ? Math.round(w.volumeLbReps).toLocaleString() : '—'}
                     </td>
-                    <td data-field="Bench e1RM" className="px-3 py-2.5 text-cyan-300">{fmtNum(w.benchE1rm, 1)}</td>
-                    <td data-field="Squat e1RM" className="px-3 py-2.5 text-lime-300">{fmtNum(w.squatE1rm, 1)}</td>
-                    <td data-field="DL e1RM" className="px-3 py-2.5 text-indigo-300">{fmtNum(w.deadliftE1rm, 1)}</td>
-                    <td data-field="RHR mean" className="px-3 py-2.5 text-slate-300">{fmtNum(w.rhrMean, 1)}</td>
-                    <td data-field="RHR 7d" className="px-3 py-2.5 text-cyan-200">{fmtNum(w.rhr7dEnd, 1)}</td>
-                    <td data-field="RHR 28d" className="px-3 py-2.5 text-amber-200">{fmtNum(w.rhr28dEnd, 1)}</td>
-                    <td data-field="HRV mean" className="px-3 py-2.5 text-slate-300">{fmtNum(w.hrvMean, 1)}</td>
-                    <td data-field="Sleep avg" className="px-3 py-2.5 text-slate-300">{fmtNum(w.sleepHAvg, 1)}</td>
-                    <td data-field="VO2 mean" className="px-3 py-2.5 text-lime-200">{fmtNum(w.vo2Mean, 1)}</td>
-                    <td data-field="Test HR" className="px-3 py-2.5 text-rose-300">{fmtNum(w.testHr, 1)}</td>
+                    <td data-field="Bench e1RM" className="px-3 py-2.5 text-cyan-300">
+                      {fmtNum(w.benchE1rm, 1)}
+                    </td>
+                    <td data-field="Squat e1RM" className="px-3 py-2.5 text-lime-300">
+                      {fmtNum(w.squatE1rm, 1)}
+                    </td>
+                    <td data-field="DL e1RM" className="px-3 py-2.5 text-indigo-300">
+                      {fmtNum(w.deadliftE1rm, 1)}
+                    </td>
+                    <td data-field="RHR mean" className="px-3 py-2.5 text-slate-300">
+                      {fmtNum(w.rhrMean, 1)}
+                    </td>
+                    <td data-field="RHR 7d" className="px-3 py-2.5 text-cyan-200">
+                      {fmtNum(w.rhr7dEnd, 1)}
+                    </td>
+                    <td data-field="RHR 28d" className="px-3 py-2.5 text-amber-200">
+                      {fmtNum(w.rhr28dEnd, 1)}
+                    </td>
+                    <td data-field="HRV mean" className="px-3 py-2.5 text-slate-300">
+                      {fmtNum(w.hrvMean, 1)}
+                    </td>
+                    <td data-field="Sleep avg" className="px-3 py-2.5 text-slate-300">
+                      {fmtNum(w.sleepHAvg, 1)}
+                    </td>
+                    <td data-field="VO2 mean" className="px-3 py-2.5 text-lime-200">
+                      {fmtNum(w.vo2Mean, 1)}
+                    </td>
+                    <td data-field="Test HR" className="px-3 py-2.5 text-rose-300">
+                      {fmtNum(w.testHr, 1)}
+                    </td>
                   </HistoryRow>
                 ))}
               </tbody>
@@ -947,20 +1072,47 @@ export function TrackView({
   );
 }
 
-export function RecoverySummary({days}:{days:ComputedWorkbook['garminDays']}){
- const recent=days.slice(-7);
- return <section className="glass-card rounded-2xl p-4">
-   <h3 className="font-bold">7-day averages · through {recent.at(-1)?.dateLabel}</h3>
-   <p className="text-xs text-slate-300">Direction compares the first and last recorded readings.</p>
-   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-     {([['rhr','RHR','bpm'],['hrv','HRV','ms'],['sleepH','Sleep','h'],['vo2','VO₂','ml/kg/min']] as const).map(([field,label,unit])=>{
-       const values=recent.flatMap(d=>d[field]??[]);
-       const delta=values.at(-1)!-values[0];
-       const direction=values.length<2?'No trend':delta===0?'→ Stable':delta>0?'↑ Up':'↓ Down';
-       const mean=values.length?fmtNum(values.reduce((a,b)=>a+b,0)/values.length)+' '+unit:'—';
-       return <div key={field} className="text-sm">{label}<strong className="text-cyan-100 block text-lg">{mean}</strong>
-         <span className="text-xs text-slate-300">{direction} · {values.length}/7 days</span></div>
-     })}
-   </div>
- </section>
+export function RecoverySummary({ days }: { days: ComputedWorkbook['garminDays'] }) {
+  const recent = days.slice(-7);
+  return (
+    <section className="glass-card rounded-2xl p-4">
+      <h3 className="font-bold">7-day averages · through {recent.at(-1)?.dateLabel}</h3>
+      <p className="text-xs text-slate-300">
+        Direction compares the first and last recorded readings.
+      </p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
+        {(
+          [
+            ['rhr', 'RHR', 'bpm'],
+            ['hrv', 'HRV', 'ms'],
+            ['sleepH', 'Sleep', 'h'],
+            ['vo2', 'VO₂', 'ml/kg/min'],
+          ] as const
+        ).map(([field, label, unit]) => {
+          const values = recent.flatMap((d) => d[field] ?? []);
+          const delta = values.at(-1)! - values[0];
+          const direction =
+            values.length < 2
+              ? 'No trend'
+              : delta === 0
+                ? '→ Stable'
+                : delta > 0
+                  ? '↑ Up'
+                  : '↓ Down';
+          const mean = values.length
+            ? fmtNum(values.reduce((a, b) => a + b, 0) / values.length) + ' ' + unit
+            : '—';
+          return (
+            <div key={field} className="text-sm">
+              {label}
+              <strong className="text-cyan-100 block text-lg">{mean}</strong>
+              <span className="text-xs text-slate-300">
+                {direction} · {values.length}/7 days
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }

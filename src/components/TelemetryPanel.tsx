@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import {TrendCharts} from './TrendCharts';
+import { TrendCharts } from './TrendCharts';
 import {
-
   Calendar,
   CheckCircle2,
   Circle,
@@ -21,7 +20,7 @@ import {
 } from '../engine/dashboardProgress';
 import type { ComputedWorkbook, DayOfWeek, GlobalAssumptions } from '../engine/types';
 import { ProgressRing } from './ProgressRing';
-import {SegmentedTabs,fmtNum} from './ui';
+import { SegmentedTabs, fmtNum } from './ui';
 
 interface TelemetryPanelProps {
   computed: ComputedWorkbook;
@@ -44,17 +43,11 @@ export function TelemetryPanel({
     setInspectedWeek(null);
   }, [currentWeek]);
 
-  const horizon = computeTimeHorizonProgress(
-    computed,
-    assumptions,
-    inspectedWeek ?? currentWeek
-  );
+  const horizon = computeTimeHorizonProgress(computed, assumptions, inspectedWeek ?? currentWeek);
   const goals = computeGoalProgressBars(computed, assumptions);
 
   const isInspectingOtherWeek =
-    currentWeek !== undefined &&
-    inspectedWeek !== null &&
-    inspectedWeek !== currentWeek;
+    currentWeek !== undefined && inspectedWeek !== null && inspectedWeek !== currentWeek;
 
   const activeAdherence =
     scope === 'week'
@@ -126,7 +119,10 @@ export function TelemetryPanel({
       planned: activeAdherence.cardioMinPlanned,
       pct: Math.round(activeAdherence.cardioPct * 100),
       unit: ' min',
-      remaining: Math.max(0, Math.round(activeAdherence.cardioMinPlanned - activeAdherence.cardioMinDone)),
+      remaining: Math.max(
+        0,
+        Math.round(activeAdherence.cardioMinPlanned - activeAdherence.cardioMinDone)
+      ),
       barClass: 'from-sky-400 to-indigo-400',
       textClass: 'text-sky-300',
     },
@@ -144,7 +140,7 @@ export function TelemetryPanel({
 
   return (
     <div className="space-y-6">
-      <Results computed={computed}/>
+      <Results computed={computed} />
       {/* 4. Strength Goals (Bench · Squat · Deadlift Progress Bars) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -208,7 +204,9 @@ export function TelemetryPanel({
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className={`font-tabular text-lg font-bold ${hasLogged ? accent.text : 'text-slate-400'}`}>
+                    <div
+                      className={`font-tabular text-lg font-bold ${hasLogged ? accent.text : 'text-slate-400'}`}
+                    >
                       {hasLogged && m.pctOfGoal !== null
                         ? `${Math.round(m.pctOfGoal * 100)}%`
                         : `${Math.round(reportedPct)}%`}
@@ -333,9 +331,7 @@ export function TelemetryPanel({
                 <span className="text-slate-400">
                   4-Phase Goal (→ {fmtNum(vo2.longTermTarget, 1)} ml/kg/min)
                 </span>
-                <span className="text-slate-200 font-semibold">
-                  {Math.round(vo2.longTermPct)}%
-                </span>
+                <span className="text-slate-200 font-semibold">{Math.round(vo2.longTermPct)}%</span>
               </div>
               <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
                 <div
@@ -347,10 +343,7 @@ export function TelemetryPanel({
 
             <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
               <span>
-                Baseline:{' '}
-                {vo2.baseline !== null
-                  ? fmtNum(vo2.baseline, 1)
-                  : 'Log Garmin VO2'}
+                Baseline: {vo2.baseline !== null ? fmtNum(vo2.baseline, 1) : 'Log Garmin VO2'}
               </span>
               <span>Target: {fmtNum(vo2.phaseTarget, 1)}</span>
             </div>
@@ -406,9 +399,7 @@ export function TelemetryPanel({
                 <span className="text-slate-400">
                   4-Phase Goal ({rhr.startValue} → ≤{rhr.longTermTarget} bpm)
                 </span>
-                <span className="text-slate-200 font-semibold">
-                  {Math.round(rhr.longTermPct)}%
-                </span>
+                <span className="text-slate-200 font-semibold">{Math.round(rhr.longTermPct)}%</span>
               </div>
               <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
                 <div
@@ -463,9 +454,7 @@ export function TelemetryPanel({
                     : `−${treadmill.targetDropBpm} bpm vs W1`}
                   )
                 </span>
-                <span className="text-rose-300 font-bold">
-                  {Math.round(treadmill.phasePct)}%
-                </span>
+                <span className="text-rose-300 font-bold">{Math.round(treadmill.phasePct)}%</span>
               </div>
               <div className="h-2 rounded-full bg-white/8 overflow-hidden">
                 <div
@@ -486,10 +475,14 @@ export function TelemetryPanel({
 
             <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
               <span>
-                W1 Base: {treadmill.baseline !== null ? `${fmtNum(treadmill.baseline, 0)} bpm` : '—'}
+                W1 Base:{' '}
+                {treadmill.baseline !== null ? `${fmtNum(treadmill.baseline, 0)} bpm` : '—'}
               </span>
               <span>
-                Target: {treadmill.target !== null ? `≤${fmtNum(treadmill.target, 0)} bpm` : `−${treadmill.targetDropBpm} bpm`}
+                Target:{' '}
+                {treadmill.target !== null
+                  ? `≤${fmtNum(treadmill.target, 0)} bpm`
+                  : `−${treadmill.targetDropBpm} bpm`}
               </span>
             </div>
           </div>
@@ -498,317 +491,326 @@ export function TelemetryPanel({
 
       <details>
         <summary>Explore workouts by week, month and phase</summary>
-      {/* 1. Where You Are Now — Week / Month / Phase Overview */}
-      <section className="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-cyan-300" />
-              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
-                Where You Are Now
-              </h3>
+        {/* 1. Where You Are Now — Week / Month / Phase Overview */}
+        <section className="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-cyan-300" />
+                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+                  Where You Are Now
+                </h3>
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5 font-tabular">
+                {horizon.focusWeekInfo.name} · {horizon.month.label} · {horizon.phase.label}
+                {horizon.focusWeekInfo.weekStartLabel
+                  ? ` · Week of ${horizon.focusWeekInfo.weekStartLabel}`
+                  : ''}
+              </p>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5 font-tabular">
-              {horizon.focusWeekInfo.name} · {horizon.month.label} · {horizon.phase.label}
-              {horizon.focusWeekInfo.weekStartLabel
-                ? ` · Week of ${horizon.focusWeekInfo.weekStartLabel}`
-                : ''}
-            </p>
-          </div>
-          {isInspectingOtherWeek && (
-            <button
-              type="button"
-              onClick={() => setInspectedWeek(null)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-[11px] font-semibold cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Back to current
-            </button>
-          )}
-        </div>
-
-        {/* 3 Horizon Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {horizonCards.map((card) => {
-            const isSelected = scope === card.id;
-            const pct = Math.round(card.adherence.overallPct * 100);
-            return (
+            {isInspectingOtherWeek && (
               <button
-                key={card.id}
                 type="button"
-                aria-pressed={isSelected}
-                onClick={() => setScope(card.id)}
-                className={`text-left rounded-2xl p-3.5 sm:p-4 border transition-all cursor-pointer bg-[#090D16]/75 ${
-                  isSelected
-                    ? card.activeBorder
-                    : 'border-white/10 hover:border-white/20 hover:bg-white/[0.03]'
-                }`}
+                onClick={() => setInspectedWeek(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-[11px] font-semibold cursor-pointer"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className={`text-[11px] font-bold uppercase tracking-wider ${card.accentText}`}>
-                      {card.title}
-                    </div>
-                    <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                      {card.sublabel}
-                    </div>
-                  </div>
-                  <div className="font-tabular text-xl font-bold text-white leading-none shrink-0">
-                    {pct}%
-                  </div>
-                </div>
-                <div className="mt-2.5 h-2 rounded-full bg-white/8 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full bg-gradient-to-r ${card.barClass} transition-all duration-500`}
-                    style={{ width: `${Math.min(100, pct)}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-tabular text-slate-400">
-                  <span>
-                    <strong className="text-slate-200">{card.adherence.sessionsDone}</strong>/
-                    {card.adherence.sessionsPlanned} workouts
-                  </span>
-                  <span>
-                    <strong className="text-slate-200">
-                      {Math.round(card.adherence.cardioMinDone)}
-                    </strong>
-                    /{card.adherence.cardioMinPlanned}m
-                  </span>
-                  <span>
-                    <strong className="text-slate-200">{card.adherence.setsDone}</strong>/
-                    {card.adherence.setsPlanned} sets
-                  </span>
-                </div>
+                <RotateCcw className="w-3 h-3" />
+                Back to current
               </button>
-            );
-          })}
-        </div>
-
-        {/* Interactive Phase Week Strip */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            <span>Phase {horizon.phase.phaseNumber} Timeline (tap any week to inspect)</span>
-            <span className="font-tabular text-slate-300">
-              Week {horizon.focusWeekInfo.weekIndexInTimeline} of{' '}
-              {horizon.focusWeekInfo.totalTimelineWeeks}
-            </span>
+            )}
           </div>
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {horizon.phase.weekStrip.map((w) => {
-              const pillCls =
-                w.status === 'completed'
-                  ? 'bg-lime-500/15 text-lime-200 border-lime-400/40'
-                  : w.status === 'in-progress'
-                    ? 'bg-cyan-500/15 text-cyan-200 border-cyan-400/40'
-                    : w.status === 'vacation'
-                      ? 'bg-orange-500/15 text-orange-200 border-orange-400/35'
-                      : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200';
-              const barColor =
-                w.status === 'completed'
-                  ? 'bg-lime-400'
-                  : w.status === 'in-progress'
-                    ? 'bg-cyan-400'
-                    : w.status === 'vacation'
-                      ? 'bg-orange-400/70'
-                      : 'bg-slate-600';
+
+          {/* 3 Horizon Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {horizonCards.map((card) => {
+              const isSelected = scope === card.id;
+              const pct = Math.round(card.adherence.overallPct * 100);
               return (
                 <button
-                  key={w.weekId}
+                  key={card.id}
                   type="button"
-                  onClick={() => setInspectedWeek(w.weekId)}
-                  aria-pressed={w.isCurrent}
-                  title={`${w.label} · ${w.phase} · ${w.sessionsDone}/${w.sessionsPlanned} workouts`}
-                  className={`shrink-0 min-w-[48px] px-2 py-1.5 rounded-xl border text-center transition-all cursor-pointer ${pillCls} ${
-                    w.isCurrent ? 'ring-2 ring-white/80 ring-offset-1 ring-offset-[#0D1320]' : ''
+                  aria-pressed={isSelected}
+                  onClick={() => setScope(card.id)}
+                  className={`text-left rounded-2xl p-3.5 sm:p-4 border transition-all cursor-pointer bg-[#090D16]/75 ${
+                    isSelected
+                      ? card.activeBorder
+                      : 'border-white/10 hover:border-white/20 hover:bg-white/[0.03]'
                   }`}
                 >
-                  <div className="font-tabular text-[11px] font-bold leading-none">
-                    {w.label}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div
+                        className={`text-[11px] font-bold uppercase tracking-wider ${card.accentText}`}
+                      >
+                        {card.title}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                        {card.sublabel}
+                      </div>
+                    </div>
+                    <div className="font-tabular text-xl font-bold text-white leading-none shrink-0">
+                      {pct}%
+                    </div>
                   </div>
-                  <div className="mt-1.5 h-1 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div className="mt-2.5 h-2 rounded-full bg-white/8 overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${barColor}`}
-                      style={{
-                        width: `${w.status === 'vacation' ? 100 : Math.min(100, w.completionPct)}%`,
-                      }}
+                      className={`h-full rounded-full bg-gradient-to-r ${card.barClass} transition-all duration-500`}
+                      style={{ width: `${Math.min(100, pct)}%` }}
                     />
                   </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Focused Week Workouts Breakdown */}
-        {horizon.focusWeekInfo.kind === 'vacation' ? (
-          <div className="rounded-xl p-3 bg-orange-500/10 border border-orange-400/30 flex items-center gap-2.5 text-xs text-orange-100">
-            <Coffee className="w-4 h-4 text-orange-300 shrink-0" />
-            <span>
-              <strong>{horizon.focusWeekInfo.name}</strong> — recovery week off with no scheduled workouts.
-            </span>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {horizon.week.days.map((d) => {
-              const isDone = d.status === 'Done';
-              const isSkipped = d.status === 'Skipped';
-              const isInProgress =
-                !isDone &&
-                !isSkipped &&
-                (d.status === 'In progress' || d.setsDone > 0 || d.cardioDoneMin > 0);
-              const statusBorder = d.isDropped
-                ? 'border-rose-400/30 bg-rose-500/[0.06]'
-                : isDone
-                  ? 'border-lime-400/35 bg-lime-500/[0.06]'
-                  : isInProgress
-                    ? 'border-cyan-400/35 bg-cyan-500/[0.06]'
-                    : 'border-white/8 bg-[#090D16]/60';
-              const isQuality = d.hrZoneType === 'interval' || d.hrZoneType === 'threshold';
-              return (
-                <button
-                  key={d.day}
-                  type="button"
-                  disabled={!onJumpToSession}
-                  onClick={() => onJumpToSession?.(horizon.focusWeekInfo.weekId, d.day)}
-                  className={`text-left rounded-xl p-2.5 border transition-all min-w-0 ${statusBorder} ${
-                    onJumpToSession ? 'hover:border-white/25 cursor-pointer' : 'cursor-default'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-tabular text-[11px] font-bold text-slate-200 truncate">
-                      {d.calendarDay ? d.calendarDay.slice(0, 3) : 'Drop'}
-                    </span>
-                    {d.isDropped || isSkipped ? (
-                      <XCircle className="w-3.5 h-3.5 text-rose-300 shrink-0" />
-                    ) : isDone ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-lime-400 shrink-0" />
-                    ) : isInProgress ? (
-                      <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0" />
-                    ) : (
-                      <Circle className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                    )}
-                  </div>
-                  <div className="text-[10px] text-slate-400 truncate mt-1" title={d.trainingFocus}>
-                    {d.trainingFocus}
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-tabular text-slate-300">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-tabular text-slate-400">
                     <span>
-                      {d.setsDone}/{d.setsPlanned}s
+                      <strong className="text-slate-200">{card.adherence.sessionsDone}</strong>/
+                      {card.adherence.sessionsPlanned} workouts
                     </span>
-                    <span className="text-slate-600">·</span>
                     <span>
-                      {Math.round(d.cardioDoneMin)}/{d.cardioPlanMin}m
+                      <strong className="text-slate-200">
+                        {Math.round(card.adherence.cardioMinDone)}
+                      </strong>
+                      /{card.adherence.cardioMinPlanned}m
                     </span>
-                    {isQuality && (
-                      <span
-                        className={`ml-auto px-1 py-px rounded text-[8px] font-bold uppercase ${
-                          d.hrZoneType === 'interval'
-                            ? 'bg-rose-500/20 text-rose-200'
-                            : 'bg-amber-500/20 text-amber-200'
-                        }`}
-                      >
-                        {d.hrZoneType === 'interval' ? 'VO2' : 'THR'}
-                      </span>
-                    )}
+                    <span>
+                      <strong className="text-slate-200">{card.adherence.setsDone}</strong>/
+                      {card.adherence.setsPlanned} sets
+                    </span>
                   </div>
                 </button>
               );
             })}
           </div>
-        )}
-      </section>
 
-      {/* 2. Work Completed — Sessions, Cardio Min & Working Sets */}
-      <section className="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-lime-300" />
-            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
-              Work Completed · {activeScopeTitle}
-            </h3>
-          </div>
-          <SegmentedTabs
-            value={scope}
-            onChange={setScope}
-            options={[
-              { id: 'week', label: 'This Week' },
-              { id: 'month', label: 'This Month' },
-              { id: 'phase', label: 'Full Phase' },
-            ]}
-          />
-        </div>
-
-        <div className="grid grid-cols-3 gap-3 sm:gap-6">
-          <ProgressRing
-            value={activeAdherence.sessionsPct}
-            color="#22D3EE"
-            label="Sessions"
-            centerText={`${Math.round(activeAdherence.sessionsPct * 100)}%`}
-            sublabel={`${activeAdherence.sessionsDone} / ${activeAdherence.sessionsPlanned}`}
-          />
-          <ProgressRing
-            value={activeAdherence.cardioPct}
-            color="#38BDF8"
-            label="Cardio Min"
-            centerText={`${Math.round(activeAdherence.cardioPct * 100)}%`}
-            sublabel={`${Math.round(activeAdherence.cardioMinDone).toLocaleString()} / ${activeAdherence.cardioMinPlanned.toLocaleString()}`}
-          />
-          <ProgressRing
-            value={activeAdherence.setsPct}
-            color="#A3E635"
-            label="Working Sets"
-            centerText={`${Math.round(activeAdherence.setsPct * 100)}%`}
-            sublabel={`${activeAdherence.setsDone.toLocaleString()} / ${activeAdherence.setsPlanned.toLocaleString()}`}
-          />
-        </div>
-
-        <div className="space-y-2.5 pt-3 border-t border-white/8">
-          {adherenceBars.map((bar) => (
-            <div key={bar.label} className="space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-slate-200">{bar.label}</span>
-                <span className="font-tabular text-slate-300">
-                  <strong className={bar.textClass}>{bar.pct}%</strong> ·{' '}
-                  {bar.done.toLocaleString()} / {bar.planned.toLocaleString()}
-                  {bar.unit}
-                  {bar.remaining > 0
-                    ? ` (${bar.remaining.toLocaleString()}${bar.unit} left)`
-                    : ' ✓'}
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
-                <div
-                  className={`h-full rounded-full bg-gradient-to-r ${bar.barClass} transition-all duration-500`}
-                  style={{ width: `${Math.min(100, bar.pct)}%` }}
-                />
-              </div>
+          {/* Interactive Phase Week Strip */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <span>Phase {horizon.phase.phaseNumber} Timeline (tap any week to inspect)</span>
+              <span className="font-tabular text-slate-300">
+                Week {horizon.focusWeekInfo.weekIndexInTimeline} of{' '}
+                {horizon.focusWeekInfo.totalTimelineWeeks}
+              </span>
             </div>
-          ))}
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {horizon.phase.weekStrip.map((w) => {
+                const pillCls =
+                  w.status === 'completed'
+                    ? 'bg-lime-500/15 text-lime-200 border-lime-400/40'
+                    : w.status === 'in-progress'
+                      ? 'bg-cyan-500/15 text-cyan-200 border-cyan-400/40'
+                      : w.status === 'vacation'
+                        ? 'bg-orange-500/15 text-orange-200 border-orange-400/35'
+                        : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200';
+                const barColor =
+                  w.status === 'completed'
+                    ? 'bg-lime-400'
+                    : w.status === 'in-progress'
+                      ? 'bg-cyan-400'
+                      : w.status === 'vacation'
+                        ? 'bg-orange-400/70'
+                        : 'bg-slate-600';
+                return (
+                  <button
+                    key={w.weekId}
+                    type="button"
+                    onClick={() => setInspectedWeek(w.weekId)}
+                    aria-pressed={w.isCurrent}
+                    title={`${w.label} · ${w.phase} · ${w.sessionsDone}/${w.sessionsPlanned} workouts`}
+                    className={`shrink-0 min-w-[48px] px-2 py-1.5 rounded-xl border text-center transition-all cursor-pointer ${pillCls} ${
+                      w.isCurrent ? 'ring-2 ring-white/80 ring-offset-1 ring-offset-[#0D1320]' : ''
+                    }`}
+                  >
+                    <div className="font-tabular text-[11px] font-bold leading-none">{w.label}</div>
+                    <div className="mt-1.5 h-1 w-full rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${barColor}`}
+                        style={{
+                          width: `${w.status === 'vacation' ? 100 : Math.min(100, w.completionPct)}%`,
+                        }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-          {activeAdherence.qualitySessionsPlanned > 0 && (
-            <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="inline-flex items-center gap-1.5 text-slate-300">
-                <Flame className="w-3.5 h-3.5 text-rose-300" />
-                VO2 / Threshold quality sessions
+          {/* Focused Week Workouts Breakdown */}
+          {horizon.focusWeekInfo.kind === 'vacation' ? (
+            <div className="rounded-xl p-3 bg-orange-500/10 border border-orange-400/30 flex items-center gap-2.5 text-xs text-orange-100">
+              <Coffee className="w-4 h-4 text-orange-300 shrink-0" />
+              <span>
+                <strong>{horizon.focusWeekInfo.name}</strong> — recovery week off with no scheduled
+                workouts.
               </span>
-              <span className="font-tabular font-bold text-rose-200 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30">
-                {activeAdherence.qualitySessionsDone} / {activeAdherence.qualitySessionsPlanned} done
-              </span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {horizon.week.days.map((d) => {
+                const isDone = d.status === 'Done';
+                const isSkipped = d.status === 'Skipped';
+                const isInProgress =
+                  !isDone &&
+                  !isSkipped &&
+                  (d.status === 'In progress' || d.setsDone > 0 || d.cardioDoneMin > 0);
+                const statusBorder = d.isDropped
+                  ? 'border-rose-400/30 bg-rose-500/[0.06]'
+                  : isDone
+                    ? 'border-lime-400/35 bg-lime-500/[0.06]'
+                    : isInProgress
+                      ? 'border-cyan-400/35 bg-cyan-500/[0.06]'
+                      : 'border-white/8 bg-[#090D16]/60';
+                const isQuality = d.hrZoneType === 'interval' || d.hrZoneType === 'threshold';
+                return (
+                  <button
+                    key={d.day}
+                    type="button"
+                    disabled={!onJumpToSession}
+                    onClick={() => onJumpToSession?.(horizon.focusWeekInfo.weekId, d.day)}
+                    className={`text-left rounded-xl p-2.5 border transition-all min-w-0 ${statusBorder} ${
+                      onJumpToSession ? 'hover:border-white/25 cursor-pointer' : 'cursor-default'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-tabular text-[11px] font-bold text-slate-200 truncate">
+                        {d.calendarDay ? d.calendarDay.slice(0, 3) : 'Drop'}
+                      </span>
+                      {d.isDropped || isSkipped ? (
+                        <XCircle className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                      ) : isDone ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-lime-400 shrink-0" />
+                      ) : isInProgress ? (
+                        <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0" />
+                      ) : (
+                        <Circle className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                      )}
+                    </div>
+                    <div
+                      className="text-[10px] text-slate-400 truncate mt-1"
+                      title={d.trainingFocus}
+                    >
+                      {d.trainingFocus}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-tabular text-slate-300">
+                      <span>
+                        {d.setsDone}/{d.setsPlanned}s
+                      </span>
+                      <span className="text-slate-600">·</span>
+                      <span>
+                        {Math.round(d.cardioDoneMin)}/{d.cardioPlanMin}m
+                      </span>
+                      {isQuality && (
+                        <span
+                          className={`ml-auto px-1 py-px rounded text-[8px] font-bold uppercase ${
+                            d.hrZoneType === 'interval'
+                              ? 'bg-rose-500/20 text-rose-200'
+                              : 'bg-amber-500/20 text-amber-200'
+                          }`}
+                        >
+                          {d.hrZoneType === 'interval' ? 'VO2' : 'THR'}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
-        </div>
+        </section>
 
-        {activeAdherence.sessionsDropped > 0 && (
-          <p className="text-center text-xs text-rose-200">
-            {activeAdherence.sessionsDropped}{' '}
-            {activeAdherence.sessionsDropped === 1 ? 'workout' : 'workouts'} dropped by break days,
-            counted as missed.
-          </p>
-        )}
-      </section>
+        {/* 2. Work Completed — Sessions, Cardio Min & Working Sets */}
+        <section className="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-lime-300" />
+              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+                Work Completed · {activeScopeTitle}
+              </h3>
+            </div>
+            <SegmentedTabs
+              value={scope}
+              onChange={setScope}
+              options={[
+                { id: 'week', label: 'This Week' },
+                { id: 'month', label: 'This Month' },
+                { id: 'phase', label: 'Full Phase' },
+              ]}
+            />
+          </div>
 
+          <div className="grid grid-cols-3 gap-3 sm:gap-6">
+            <ProgressRing
+              value={activeAdherence.sessionsPct}
+              color="#22D3EE"
+              label="Sessions"
+              centerText={`${Math.round(activeAdherence.sessionsPct * 100)}%`}
+              sublabel={`${activeAdherence.sessionsDone} / ${activeAdherence.sessionsPlanned}`}
+            />
+            <ProgressRing
+              value={activeAdherence.cardioPct}
+              color="#38BDF8"
+              label="Cardio Min"
+              centerText={`${Math.round(activeAdherence.cardioPct * 100)}%`}
+              sublabel={`${Math.round(activeAdherence.cardioMinDone).toLocaleString()} / ${activeAdherence.cardioMinPlanned.toLocaleString()}`}
+            />
+            <ProgressRing
+              value={activeAdherence.setsPct}
+              color="#A3E635"
+              label="Working Sets"
+              centerText={`${Math.round(activeAdherence.setsPct * 100)}%`}
+              sublabel={`${activeAdherence.setsDone.toLocaleString()} / ${activeAdherence.setsPlanned.toLocaleString()}`}
+            />
+          </div>
+
+          <div className="space-y-2.5 pt-3 border-t border-white/8">
+            {adherenceBars.map((bar) => (
+              <div key={bar.label} className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-slate-200">{bar.label}</span>
+                  <span className="font-tabular text-slate-300">
+                    <strong className={bar.textClass}>{bar.pct}%</strong> ·{' '}
+                    {bar.done.toLocaleString()} / {bar.planned.toLocaleString()}
+                    {bar.unit}
+                    {bar.remaining > 0
+                      ? ` (${bar.remaining.toLocaleString()}${bar.unit} left)`
+                      : ' ✓'}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full bg-gradient-to-r ${bar.barClass} transition-all duration-500`}
+                    style={{ width: `${Math.min(100, bar.pct)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+
+            {activeAdherence.qualitySessionsPlanned > 0 && (
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 text-slate-300">
+                  <Flame className="w-3.5 h-3.5 text-rose-300" />
+                  VO2 / Threshold quality sessions
+                </span>
+                <span className="font-tabular font-bold text-rose-200 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30">
+                  {activeAdherence.qualitySessionsDone} / {activeAdherence.qualitySessionsPlanned}{' '}
+                  done
+                </span>
+              </div>
+            )}
+          </div>
+
+          {activeAdherence.sessionsDropped > 0 && (
+            <p className="text-center text-xs text-rose-200">
+              {activeAdherence.sessionsDropped}{' '}
+              {activeAdherence.sessionsDropped === 1 ? 'workout' : 'workouts'} dropped by break
+              days, counted as missed.
+            </p>
+          )}
+        </section>
       </details>
-      <TrendCharts computed={computed} vo2={vo2.phaseTarget} rhr={rhr.phaseTarget} treadmill={treadmill.target}/>
+      <TrendCharts
+        computed={computed}
+        vo2={vo2.phaseTarget}
+        rhr={rhr.phaseTarget}
+        treadmill={treadmill.target}
+      />
 
       <p className="text-[11px] text-slate-500 text-center pt-1">
         Actual charts populate as training is logged. e1RM is an estimate, not a tested maximum.
@@ -817,31 +819,63 @@ export function TelemetryPanel({
   );
 }
 
-function Results({computed}:{computed:ComputedWorkbook}){
-  const {progress:p,weeklyMetrics}=computed;
-  const index=weeklyMetrics.findIndex(w=>w.week===p.week);
-  const week=weeklyMetrics[index];
-  const prior=weeklyMetrics[index-1];
+function Results({ computed }: { computed: ComputedWorkbook }) {
+  const { progress: p, weeklyMetrics } = computed;
+  const index = weeklyMetrics.findIndex((w) => w.week === p.week);
+  const week = weeklyMetrics[index];
+  const prior = weeklyMetrics[index - 1];
   const readings = [
-    ['Workouts',week?.sessionsDone,prior?.sessionsDone],
-    ['Working sets',week?.loggedSets,prior?.loggedSets],
-    ['Cardio minutes',week?.actualMin,prior?.actualMin],
-    ['Resting HR',week?.rhrMean,prior?.rhrMean],
-    ['VO₂ max',week?.vo2Mean,prior?.vo2Mean],
+    ['Workouts', week?.sessionsDone, prior?.sessionsDone],
+    ['Working sets', week?.loggedSets, prior?.loggedSets],
+    ['Cardio minutes', week?.actualMin, prior?.actualMin],
+    ['Volume (lb × reps)', week?.volumeLbReps, prior?.volumeLbReps],
+    ['Resting HR', week?.rhrMean, prior?.rhrMean],
+    ['VO₂ max', week?.vo2Mean, prior?.vo2Mean],
   ] as const;
-  return <section className="space-y-3">
-    <h3 className="font-bold text-lg">This week {week && '· '+week.weekStartLabel}</h3>
-    {week ? <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-      {readings.map(([label,value,previous])=><div key={label} className="glass-card rounded-xl p-3 text-sm">
-        {label}<strong className="block text-3xl">{value==null?'—':fmtNum(value,1)}</strong>
-        <span className="text-xs text-slate-300">{value==null?'No reading':previous==null?'No prior reading':(value===previous?'Steady':value>previous?'↑ Up':'↓ Down')+' vs last week'}</span>
-      </div>)}
-    </div>:<p>Outside this block’s schedule</p>}
-    <div className="grid sm:grid-cols-3 gap-3 rounded-2xl bg-cyan-400/10 p-4 text-sm">
-      <div>Adherence to date<strong className="block text-xl text-cyan-200">{p.adherence===null?'Nothing due yet':p.adherence+'% · '+p.done+'/'+p.due}</strong></div>
-      <div>Plan completion<strong className="block text-xl">{p.completion}%</strong></div>
-      <div>Consistency streak<strong className="block text-xl text-lime-200">{p.streak} workouts</strong></div>
-    </div>
-    <p className="text-sm text-slate-300">Full block · {computed.dashboard.adherence.setsDone} working sets · {computed.dashboard.adherence.cardioMinDone} cardio minutes</p>
-  </section>
+  return (
+    <section className="space-y-3">
+      <h3 className="font-bold text-lg">This week {week && '· ' + week.weekStartLabel}</h3>
+      {week ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          {readings.map(([label, value, previous]) => (
+            <div key={label} className="glass-card rounded-xl p-3 text-sm">
+              {label}
+              <strong className="block text-2xl break-words">
+                {value == null ? '—' : fmtNum(value, 1)}
+              </strong>
+              <span className="text-xs text-slate-300">
+                {value == null
+                  ? 'No reading'
+                  : previous == null
+                    ? 'No prior reading'
+                    : (value === previous ? 'Steady' : value > previous ? '↑ Up' : '↓ Down') +
+                      ' vs last week'}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p>Outside this block’s schedule</p>
+      )}
+      <div className="grid sm:grid-cols-3 gap-3 rounded-2xl bg-cyan-400/10 p-4 text-sm">
+        <div>
+          Adherence to date
+          <strong className="block text-xl text-cyan-200">
+            {p.adherence === null ? 'Nothing due yet' : p.adherence + '% · ' + p.done + '/' + p.due}
+          </strong>
+        </div>
+        <div>
+          Plan completion<strong className="block text-xl">{p.completion}%</strong>
+        </div>
+        <div>
+          Consistency streak
+          <strong className="block text-xl text-lime-200">{p.streak} workouts</strong>
+        </div>
+      </div>
+      <p className="text-sm text-slate-300">
+        Full block · {computed.dashboard.adherence.setsDone} working sets ·{' '}
+        {computed.dashboard.adherence.cardioMinDone} cardio minutes
+      </p>
+    </section>
+  );
 }

@@ -1,6 +1,6 @@
-import {triggerHaptic} from '../hooks/feedback';
-import {elapsedSeconds,nextSession} from '../engine/workout';
-import {formatMmSs} from '../hooks/useTimers';
+import { triggerHaptic } from '../hooks/feedback';
+import { elapsedSeconds, nextSession } from '../engine/workout';
+import { formatMmSs } from '../hooks/useTimers';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -16,19 +16,13 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  Sparkles, Trophy,
-
+  Sparkles,
+  Trophy,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
 import { getVariationsForSlot } from '../data/exerciseVariations';
-import {
-  MAX_SETS_PER_EXERCISE,
-  exercisePlanKey,
-  findResumeTarget,
-  formatTargetLabel,
-  sessionKey,
-} from '../engine/calculations';
+import { MAX_SETS_PER_EXERCISE, findResumeTarget, formatTargetLabel } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
 import { CALENDAR_DAYS, WEEKEND_BUFFER_DAYS, describeWeek, weekLabel } from '../engine/schedule';
 import { validateTargetOverride } from '../engine/targetOverrides';
@@ -54,13 +48,7 @@ import { ReassessReviewPanel } from '../components/ReassessReviewPanel';
 import { SessionRecapModal } from '../components/SessionRecapModal';
 import { SetRow } from '../components/SetRow';
 import { WeekDayPicker } from '../components/WeekDayPicker';
-import {
-  ActionBadge,
-  PhaseBadge,
-  fmtLb,
-  fmtNum,
-  parseNullableNumber,
-} from '../components/ui';
+import { ActionBadge, PhaseBadge, fmtLb, fmtNum, parseNullableNumber } from '../components/ui';
 
 interface TodayViewProps {
   computed: ComputedWorkbook;
@@ -99,9 +87,12 @@ interface TodayViewProps {
   ) => void;
   onClearTargetOverride: (week: number, day: DayOfWeek, exerciseId: string) => void;
   noRackLimits: Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
+  restDate?: string;
+  reviewRequested?: boolean;
+  onReviewOpened?: () => void;
   haptics?: boolean;
   focusMode?: boolean;
-  onToggleFocus?: ()=>void;
+  onToggleFocus?: () => void;
   autoStartRest: boolean;
   currentBlockName?: string;
   onOpenNextBlockDraft?: () => void;
@@ -112,19 +103,15 @@ interface TodayViewProps {
 const getDefaultRpe = (ep: ComputedExercisePlan) =>
   ep.phase === 'Warm-up' ? 5.5 : ep.category === 'Main' ? 8 : 7;
 
-const preserveRpeSource = (
-  sl: ComputedExercisePlan['sets'][number]
-): SetLogInput['rpeSource'] =>
-  sl.rpeSource === 'estimated' || sl.rpeSource === 'confirmed'
-    ? sl.rpeSource
-    : undefined;
+const preserveRpeSource = (sl: ComputedExercisePlan['sets'][number]): SetLogInput['rpeSource'] =>
+  sl.rpeSource === 'estimated' || sl.rpeSource === 'confirmed' ? sl.rpeSource : undefined;
 
 const shouldShowNextTarget = (ep: ComputedExercisePlan) =>
   Boolean(
     ep.nextRegularTarget &&
-      ep.action &&
-      ep.action !== 'Log all sets' &&
-      !(ep.isSessionSwap && ep.noRackNote !== null)
+    ep.action &&
+    ep.action !== 'Log all sets' &&
+    !(ep.isSessionSwap && ep.noRackNote !== null)
   );
 
 const isExerciseComplete = (ep: ComputedExercisePlan) =>
@@ -133,14 +120,18 @@ const isExerciseComplete = (ep: ComputedExercisePlan) =>
 const getVariationNoRackLift = (ep: ComputedExercisePlan) =>
   getVariationsForSlot(ep.exerciseId).find((v) => v.id === ep.activeVariationId)?.noRackLift;
 
-function Elapsed({session}:{session:ComputedSession}){
-  const [now,setNow]=useState(Date.now);
-  useEffect(()=>{
-    const timer=window.setInterval(()=>setNow(Date.now()),1000);
-    return ()=>window.clearInterval(timer);
-  },[]);
-  const seconds=elapsedSeconds(session,now);
-  return seconds===null?null:<strong className="font-tabular text-cyan-200" aria-label="Workout elapsed">{formatMmSs(seconds)}</strong>
+function Elapsed({ session }: { session: ComputedSession }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const seconds = elapsedSeconds(session, now);
+  return seconds === null ? null : (
+    <strong className="font-tabular text-cyan-200" aria-label="Workout elapsed">
+      {formatMmSs(seconds)}
+    </strong>
+  );
 }
 
 export function TodayView({
@@ -172,7 +163,13 @@ export function TodayView({
   onSetTargetOverride,
   onClearTargetOverride,
   noRackLimits,
-  haptics, focusMode, onToggleFocus, autoStartRest,
+  restDate,
+  reviewRequested,
+  onReviewOpened,
+  haptics,
+  focusMode,
+  onToggleFocus,
+  autoStartRest,
   currentBlockName,
   onOpenNextBlockDraft,
   newerBlockName,
@@ -182,19 +179,19 @@ export function TodayView({
   const [manualExpanded, setManualExpanded] = useState<Record<string, boolean>>({});
   const [focusedEpKey, setFocusedEpKey] = useState<string | null>(null);
   const [pendingCollapse, setPendingCollapse] = useState<Record<string, boolean>>({});
-  const [cardioManualOpen, setCardioManualOpen] = useState<boolean | null>(null);
+  const [cardioSessionKey, setCardioSessionKey] = useState<string | null>(null);
   const [editingOverrideKey, setEditingOverrideKey] = useState<string | null>(null);
   const [editingOverrideScope, setEditingOverrideScope] = useState<'next' | 'current'>('next');
   const [overrideLoadInput, setOverrideLoadInput] = useState('');
   const [overrideRepsInput, setOverrideRepsInput] = useState('');
   const [recapOpen, setRecapOpen] = useState(false);
-  const [dismissedFatigueSessions, setDismissedFatigueSessions] = useState<Record<string, boolean>>({});
+  const [dismissedFatigueSessions, setDismissedFatigueSessions] = useState<Record<string, boolean>>(
+    {}
+  );
   const [pendingScrollSetKey, setPendingScrollSetKey] = useState<string | null>(null);
   // Counts removals, so the rows that move up a place start fresh
   const [removedSets, setRemovedSets] = useState(0);
   const collapseTimersRef = useRef<Record<string, number>>({});
-
-  const resumeTarget = findResumeTarget(computed, week, day);
 
   useEffect(() => {
     if (!pendingScrollSetKey) return;
@@ -203,24 +200,12 @@ export function TodayView({
       if (el) {
         el.scrollIntoView({ behavior: 'instant', block: 'center' });
         const input = el.querySelector<HTMLInputElement>('input');
-        if (input) input.focus({ preventScroll: true });
+        (input ?? el.querySelector('button'))?.focus({ preventScroll: true });
       }
       setPendingScrollSetKey(null);
     }, 60);
     return () => window.clearTimeout(timerId);
   }, [pendingScrollSetKey, week, day]);
-
-  const handleResumeUnfinished = () => {
-    if (!resumeTarget) return;
-    const targetEpKey = exercisePlanKey(resumeTarget.week, resumeTarget.exerciseId);
-
-    if (!resumeTarget.isCurrentSession) {
-      onSelectWeekDay(resumeTarget.week, resumeTarget.day);
-    }
-    setWorking(sessionKey(resumeTarget.week,resumeTarget.day));
-    setManualExpanded({[targetEpKey]:true});
-    setPendingScrollSetKey(resumeTarget.setKey);
-  };
 
   const openOverrideEditor = (ep: ComputedExercisePlan, scope: 'next' | 'current' = 'next') => {
     if (scope === 'current') {
@@ -310,9 +295,7 @@ export function TodayView({
     return (
       <div className="mt-2 p-2.5 rounded-xl bg-[#070B14]/85 border border-cyan-400/30 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-300">
-          <span className="font-semibold text-cyan-200">
-            Adjust {targetWeekLabel} target
-          </span>
+          <span className="font-semibold text-cyan-200">Adjust {targetWeekLabel} target</span>
           <span className="font-tabular text-slate-400">Calc: {calcLabel}</span>
         </div>
         <div className={`grid gap-2 ${isBwTarget ? 'grid-cols-1' : 'grid-cols-2'}`}>
@@ -394,13 +377,17 @@ export function TodayView({
   };
 
   const activeSession: ComputedSession =
-    computed.sessions.find((s) => s.week === week && s.day === day) ??
-    computed.sessions[0];
+    computed.sessions.find((s) => s.week === week && s.day === day) ?? computed.sessions[0];
 
   useEffect(() => {
-    setCardioManualOpen(null);
     setRecapOpen(false);
   }, [activeSession.key]);
+  useEffect(() => {
+    if (reviewRequested) {
+      setRecapOpen(true);
+      onReviewOpened?.();
+    }
+  }, [reviewRequested, onReviewOpened]);
 
   useEffect(() => {
     return () => {
@@ -438,19 +425,33 @@ export function TodayView({
     (ep) => ep.week === week && ep.day === day
   );
 
-  const completedExercisesCount = dayExercises.filter(
-    (ep) => isExerciseComplete(ep)
-  ).length;
-  const [working,setWorking] = useState('');
-  const inWorkout = working === activeSession.key && activeSession.status === 'In progress';
-  const current = dayExercises.find(ep=>manualExpanded[ep.key])
-    ?? dayExercises.find(ep=>!isExerciseComplete(ep)) ?? dayExercises.at(-1);
-  const timerExercise = dayExercises.find(ep=>ep.key===rest.ownerKey) ?? current;
-  const jump = (ep:ComputedExercisePlan) => {
-    setManualExpanded({[ep.key]:true});
-    if (inWorkout) onUpdateSession(activeSession.key,{lastExercise:ep.key});
-    const row=ep.sets.find(s=>s.planActive && !s.isLogged) ?? ep.sets[0];
-    if(row) setPendingScrollSetKey(row.key);
+  const completedExercisesCount = dayExercises.filter((ep) => isExerciseComplete(ep)).length;
+  const [workingSessionKey, setWorkingSessionKey] = useState<string | null>(null);
+  const resumeTarget = findResumeTarget(computed, week, day);
+  const otherSession =
+    computed.sessions
+      .filter((s) => s.calendarDay && s.key !== activeSession.key && s.status === 'In progress')
+      .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0] ??
+    computed.sessions.find(
+      (s) =>
+        resumeTarget &&
+        !resumeTarget.isCurrentSession &&
+        s.day === resumeTarget.day &&
+        s.week === resumeTarget.week
+    );
+  const inWorkout =
+    workingSessionKey === activeSession.key && activeSession.status === 'In progress';
+  const current =
+    dayExercises.find((ep) => manualExpanded[ep.key]) ??
+    dayExercises.find((ep) => !isExerciseComplete(ep)) ??
+    dayExercises.at(-1);
+  const timerExercise = computed.exercisePlans.find((ep) => ep.key === rest.ownerKey) ?? current;
+  const jump = (ep: ComputedExercisePlan) => {
+    setManualExpanded({ [ep.key]: true });
+    if (inWorkout && ep.week === week && ep.day === day)
+      onUpdateSession(activeSession.key, { lastExercise: ep.key });
+    const row = ep.sets.find((s) => s.planActive && !s.isLogged) ?? ep.sets[0];
+    if (row) setPendingScrollSetKey(row.key);
   };
 
   const totalSetsPlanned = dayExercises.reduce((acc, e) => acc + e.totalSets, 0);
@@ -462,8 +463,7 @@ export function TodayView({
   const isThresholdDay = activeSession.hrZoneType === 'threshold';
   const isWarmupPrimerDay = isWarmupWeek && day === 'Monday';
   const isTreadmillTestDay =
-    day === 'Thursday' &&
-    (TREADMILL_TEST_WEEKS as readonly number[]).includes(week);
+    day === 'Thursday' && (TREADMILL_TEST_WEEKS as readonly number[]).includes(week);
 
   const isDropped = activeSession.calendarDay === null;
   // With the weekend already used up, one more break costs the week its last workout
@@ -473,17 +473,25 @@ export function TodayView({
       : undefined;
 
   const cardioComplete = (activeSession.actualMin ?? 0) > 0;
-  const isCardioExpanded = cardioManualOpen;
-  const begin = (cardio = false) => {
-    setWorking(activeSession.key);
-    const unfinished = dayExercises.filter(ep=>!isExerciseComplete(ep));
-    const next = unfinished.find(ep=>ep.key===activeSession.lastExercise) ?? unfinished[0];
-    onUpdateSession(activeSession.key, {status:'In progress'});
-    if (!cardio && next) {
-      jump(next);
-    } else {
-      setCardioManualOpen(true);
-      requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#cardio input')?.focus());
+  const isCardioExpanded = cardioSessionKey === activeSession.key;
+  const begin = (activity: 'resume' | 'first' | 'cardio' = 'resume', session = activeSession) => {
+    if (restDate || session.key !== activeSession.key) onSelectWeekDay(session.week, session.day);
+    const unfinished = computed.exercisePlans.filter(
+      (ep) => ep.week === session.week && ep.day === session.day && !isExerciseComplete(ep)
+    );
+    const preferred =
+      activity === 'resume' && unfinished.find((ep) => ep.key === session.lastExercise);
+    const next = preferred || unfinished[0];
+    setWorkingSessionKey(session.key);
+    onUpdateSession(session.key, { status: 'In progress' });
+    if (activity !== 'cardio' && next) jump(next);
+    else {
+      setCardioSessionKey(session.key);
+      requestAnimationFrame(() => {
+        const input = document.querySelector<HTMLInputElement>('#cardio input');
+        input?.focus();
+        input?.scrollIntoView({ block: 'center' });
+      });
     }
   };
 
@@ -518,6 +526,7 @@ export function TodayView({
       patch.rpeSource = hasRpe ? preserveRpeSource(sl) : 'estimated';
       onUpdateSet(sl.key, patch);
     }
+    if (anyLoggedNow) setWorkingSessionKey(activeSession.key);
     if (anyLoggedNow && !skippedInvalid) {
       scheduleAutoCollapse(ep.key);
     }
@@ -541,8 +550,7 @@ export function TodayView({
     confirmRpe = false
   ) => {
     if (sl.isLogged || sl.hasValidationError) return;
-    const nextLb =
-      ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb);
+    const nextLb = ep.loadMode === 'Bodyweight' ? null : (sl.actualLb ?? sl.planLb);
     const nextReps = sl.actualReps ?? sl.planReps;
     const nextRpe = rpe ?? getDefaultRpe(ep);
     const nextRpeSource: SetLogInput['rpeSource'] = confirmRpe
@@ -550,7 +558,7 @@ export function TodayView({
       : sl.rpe !== null
         ? preserveRpeSource(sl)
         : 'estimated';
-    setWorking(activeSession.key);
+    setWorkingSessionKey(activeSession.key);
     onUpdateSet(sl.key, {
       actualLb: nextLb,
       actualReps: nextReps,
@@ -722,8 +730,9 @@ export function TodayView({
   };
 
   const handleAddSet = (ep: ComputedExercisePlan) => {
-    // The open set now keeps the card open, and finishing it folds the card again
-    clearManualExpand(ep.key);
+    setManualExpanded({ [ep.key]: true });
+    const added = ep.sets.find((row) => !row.planActive);
+    if (added) setPendingScrollSetKey(added.key);
     setFocusedEpKey(null);
     onAddSet(ep.week, ep.exerciseId);
   };
@@ -753,19 +762,52 @@ export function TodayView({
     );
   };
 
-
+  const picker = (
+    <WeekDayPicker
+      computed={computed}
+      week={week}
+      day={day}
+      breakSlots={breakSlots}
+      onSelectWeekDay={onSelectWeekDay}
+      onJumpToToday={onJumpToToday}
+      onRemoveBreakDay={onRemoveBreakDay}
+    />
+  );
+  if (restDate)
+    return (
+      <div className="space-y-3">
+        {picker}
+        <section className="glass-card rounded-2xl p-5 space-y-3">
+          <h2 className="text-2xl font-bold">{restDate} · Rest day</h2>
+          <p>No workout scheduled today. Select another day to view a session.</p>
+          {otherSession && (
+            <button className="secondary" onClick={() => begin('resume', otherSession)}>
+              Resume {otherSession.trainingFocus}
+            </button>
+          )}
+          <details>
+            <summary>Workout options</summary>
+            {breakSlots.map((slot) => (
+              <button
+                key={slot}
+                className="secondary"
+                onClick={() => onRemoveBreakDay(week, CALENDAR_DAYS[slot])}
+              >
+                Undo {CALENDAR_DAYS[slot]} break
+              </button>
+            ))}
+            {onTakeVacation && (
+              <button className="secondary" onClick={onTakeVacation}>
+                Take vacation week
+              </button>
+            )}
+          </details>
+        </section>
+      </div>
+    );
   return (
     <div className="space-y-3">
-      <WeekDayPicker
-        computed={computed}
-        week={week}
-        day={day}
-        breakSlots={breakSlots}
-        onSelectWeekDay={onSelectWeekDay}
-        onJumpToToday={onJumpToToday}
-        onRemoveBreakDay={onRemoveBreakDay}
-      />
-
+      {picker}
       {/* Session Hero Card */}
       <div className="glass-card rounded-2xl p-5 border border-white/10 relative overflow-hidden">
         <div className="absolute -right-12 -top-12 w-40 h-40 rounded-full bg-cyan-400/10 blur-3xl pointer-events-none" />
@@ -778,7 +820,9 @@ export function TodayView({
                 {isDropped ? 'Dropped' : activeSession.dateLabel}
               </span>
               {!isDropped && activeSession.calendarDay !== activeSession.day && (
-                <span className="text-[11px] text-amber-200/90">Moved from {activeSession.day}</span>
+                <span className="text-[11px] text-amber-200/90">
+                  Moved from {activeSession.day}
+                </span>
               )}
               <PhaseBadge phase={activeSession.phase} />
               <button
@@ -817,37 +861,77 @@ export function TodayView({
               </span>
               <span>
                 Planned cardio:{' '}
-                <strong className="font-tabular text-slate-100">
-                  {activeSession.planMin} min
-                </strong>
+                <strong className="font-tabular text-slate-100">{activeSession.planMin} min</strong>
               </span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {!isDropped && activeSession.status !== 'Done' && activeSession.status !== 'Skipped' ? <>
-              <button className="primary" onClick={()=>begin()}>{activeSession.status || totalSetsDone || cardioComplete ? 'Resume Workout':'Start Workout'}</button>
-              {!!dayExercises.length && <button className="secondary" onClick={()=>begin(true)}>Cardio first</button>}
-              <button className="secondary" onClick={()=>setRecapOpen(true)}>Finish</button>
-            </> : activeSession.status === 'Done' ? <button className="secondary text-lime-300" onClick={()=>setRecapOpen(true)}>Completed · View Recap</button> : <strong>{isDropped?'Dropped':'Skipped'}</strong>}
+            {!isDropped && activeSession.status !== 'Done' && activeSession.status !== 'Skipped' ? (
+              <>
+                <button className="primary" onClick={() => begin()}>
+                  {activeSession.status || totalSetsDone || cardioComplete
+                    ? 'Resume Workout'
+                    : 'Start Workout'}
+                </button>
+                {!!dayExercises.length && (
+                  <button className="secondary" onClick={() => begin('cardio')}>
+                    Cardio first
+                  </button>
+                )}
+                <button className="secondary" onClick={() => setRecapOpen(true)}>
+                  Finish
+                </button>
+              </>
+            ) : activeSession.status === 'Done' ? (
+              <button className="secondary text-lime-300" onClick={() => setRecapOpen(true)}>
+                Completed · View Recap
+              </button>
+            ) : (
+              <strong>{isDropped ? 'Dropped' : 'Skipped'}</strong>
+            )}
           </div>
         </div>
         <details className="mt-2 text-sm">
           <summary>Workout options</summary>
           <div className="flex flex-wrap gap-2">
-            {onTakeVacation && <button className="secondary" onClick={onTakeVacation}>Take vacation week</button>}
-            {breakSlots.map(slot=>{
-              const name=CALENDAR_DAYS[slot];
-              return <button key={slot} className="secondary" onClick={()=>onRemoveBreakDay(week,name)}>Undo {name} break</button>
+            {onTakeVacation ? (
+              <div>
+                <button className="secondary" onClick={onTakeVacation}>
+                  Take vacation week
+                </button>
+                <p className="text-xs text-amber-200">
+                  This week and later workouts move back two weeks, including any completed
+                  sessions.
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-300">
+                Vacation is available for eligible training weeks that have not ended.
+              </p>
+            )}
+            {breakSlots.map((slot) => {
+              const name = CALENDAR_DAYS[slot];
+              return (
+                <button
+                  key={slot}
+                  className="secondary"
+                  onClick={() => onRemoveBreakDay(week, name)}
+                >
+                  Undo {name} break
+                </button>
+              );
             })}
 
             <select
               aria-label="Session status"
               value={activeSession.status}
               onChange={(e) =>
-                e.target.value==='Done' ? setRecapOpen(true) : onUpdateSession(activeSession.key, {
-                  status: e.target.value as SessionStatus,
-                })
+                e.target.value === 'Done'
+                  ? setRecapOpen(true)
+                  : onUpdateSession(activeSession.key, {
+                      status: e.target.value as SessionStatus,
+                    })
               }
               className="h-[44px] px-3 py-0 leading-[44px] rounded-xl bg-[#0B0F1A] text-xs font-semibold text-slate-200 border border-white/10 focus:outline-none focus:border-cyan-400/50 cursor-pointer"
             >
@@ -873,43 +957,26 @@ export function TodayView({
               </button>
             )}
           </div>
-        {!onMarkBreakDay && !isDropped && activeSession.status !== 'Done' && (
-          <p className="mt-3 text-[11px] text-slate-400 relative">
-            Break Day is off because a later workout this week is already done.
-          </p>
-        )}
-        {onMarkBreakDay && lostToNextBreak && (
-          <p className="mt-3 text-[11px] text-amber-200/90 relative">
-            The weekend is full: another break day drops “{lostToNextBreak.trainingFocus}”.
-          </p>
-        )}
+          {!onMarkBreakDay && !isDropped && activeSession.status !== 'Done' && (
+            <p className="mt-3 text-[11px] text-slate-400 relative">
+              Break Day is off because a later workout this week is already done.
+            </p>
+          )}
+          {onMarkBreakDay && lostToNextBreak && (
+            <p className="mt-3 text-[11px] text-amber-200/90 relative">
+              The weekend is full: another break day drops “{lostToNextBreak.trainingFocus}”.
+            </p>
+          )}
         </details>
       </div>
 
-      {resumeTarget && !resumeTarget.isCurrentSession && (
-        <div className="rounded-2xl px-4 py-3 bg-gradient-to-r from-cyan-500/15 via-sky-500/10 to-transparent border border-cyan-400/35 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0 space-y-0.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">
-              Resume unfinished workout
-              {!resumeTarget.isCurrentSession && (
-                <span className="ml-1.5 text-slate-300 font-semibold">
-                  · {weekLabel(resumeTarget.week)} {resumeTarget.day}
-                </span>
-              )}
-            </div>
-            <p className="text-xs font-tabular text-slate-100 truncate">
-              {resumeTarget.label}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleResumeUnfinished}
-            className="min-h-[40px] px-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5" />
-            Resume Set {resumeTarget.setNumber}
-          </button>
-        </div>
+      {!inWorkout && otherSession && (
+        <button
+          className="secondary w-full text-cyan-200"
+          onClick={() => begin('resume', otherSession)}
+        >
+          Resume unfinished workout · {otherSession.dateLabel} · {otherSession.trainingFocus}
+        </button>
       )}
 
       {isDropped && (
@@ -923,219 +990,233 @@ export function TodayView({
       )}
 
       {/* Offline Recovery Context & High-Fatigue Review */}
-      {!isDropped && activeSession.recovery.dayIndex !== null && (() => {
-        const rec = activeSession.recovery;
-        const formatRecency = (daysAgo: number | null, isStale: boolean) => {
-          if (daysAgo === null) return '';
-          if (daysAgo === 0) return 'Today';
-          if (daysAgo === 1) return 'Yesterday';
-          return isStale ? `${daysAgo}d ago · Stale` : `${daysAgo}d ago`;
-        };
-        const formatDelta = (m: RecoveryMetricSnapshot) => {
-          if (m.delta === null || !Number.isFinite(m.delta)) return null;
-          const rounded =
-            m.key === 'vo2' || Math.abs(m.delta) < 10
-              ? m.delta.toFixed(1)
-              : String(Math.round(m.delta));
-          const sign = m.delta > 0 ? '+' : '';
-          return `${sign}${rounded}${m.key === 'vo2' ? '' : m.unit}`;
-        };
-        const metrics: RecoveryMetricSnapshot[] = [rec.vo2, rec.rhr, rec.hrv, rec.sleep];
-        const showHighFatiguePrompt =
-          rec.isHighFatigue && !dismissedFatigueSessions[activeSession.key];
-        const unappliedOptions = rec.suggestedAdjustments.filter((o) => !o.isAlreadyApplied);
+      {!isDropped &&
+        activeSession.recovery.dayIndex !== null &&
+        (() => {
+          const rec = activeSession.recovery;
+          const formatRecency = (daysAgo: number | null, isStale: boolean) => {
+            if (daysAgo === null) return '';
+            if (daysAgo === 0) return 'Today';
+            if (daysAgo === 1) return 'Yesterday';
+            return isStale ? `${daysAgo}d ago · Stale` : `${daysAgo}d ago`;
+          };
+          const formatDelta = (m: RecoveryMetricSnapshot) => {
+            if (m.delta === null || !Number.isFinite(m.delta)) return null;
+            const rounded =
+              m.key === 'vo2' || Math.abs(m.delta) < 10
+                ? m.delta.toFixed(1)
+                : String(Math.round(m.delta));
+            const sign = m.delta > 0 ? '+' : '';
+            return `${sign}${rounded}${m.key === 'vo2' ? '' : m.unit}`;
+          };
+          const metrics: RecoveryMetricSnapshot[] = [rec.vo2, rec.rhr, rec.hrv, rec.sleep];
+          const showHighFatiguePrompt =
+            rec.isHighFatigue && !dismissedFatigueSessions[activeSession.key];
+          const unappliedOptions = rec.suggestedAdjustments.filter((o) => !o.isAlreadyApplied);
 
-        return (
-          <details open={showHighFatiguePrompt || undefined} className="glass-card rounded-2xl px-4 space-y-3">
-            <summary>Recovery {showHighFatiguePrompt ? '· High fatigue' : '· Daily check-in'}</summary>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
-                <HeartPulse className="w-4 h-4 text-cyan-300" />
-                <span>Recovery Context</span>
-                <span className="text-[10px] font-medium normal-case tracking-normal text-slate-400">
-                  (offline · Garmin Daily)
-                </span>
+          return (
+            <details
+              open={showHighFatiguePrompt || undefined}
+              className="glass-card rounded-2xl px-4 space-y-3"
+            >
+              <summary>
+                Recovery {showHighFatiguePrompt ? '· High fatigue' : '· Daily check-in'}
+              </summary>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+                  <HeartPulse className="w-4 h-4 text-cyan-300" />
+                  <span>Recovery Context</span>
+                  <span className="text-[10px] font-medium normal-case tracking-normal text-slate-400">
+                    (offline · Garmin Daily)
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-slate-400 mr-0.5">Fatigue:</span>
+                  {[1, 2, 3, 4, 5].map((level) => {
+                    const active = rec.todayFatigue === level;
+                    const isHigh = level >= 4;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        aria-label={`Set today fatigue ${level} out of 5`}
+                        aria-pressed={active}
+                        onClick={() =>
+                          onUpdateGarmin(rec.dayIndex!, { fatigue: active ? null : level })
+                        }
+                        className={`w-8 h-8 rounded-lg font-tabular text-xs font-bold border transition-colors cursor-pointer ${
+                          active
+                            ? isHigh
+                              ? 'bg-amber-400 text-slate-950 border-amber-300'
+                              : 'bg-cyan-400 text-slate-950 border-cyan-300'
+                            : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                        }`}
+                      >
+                        {level}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-slate-400 mr-0.5">Fatigue:</span>
-                {[1, 2, 3, 4, 5].map((level) => {
-                  const active = rec.todayFatigue === level;
-                  const isHigh = level >= 4;
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {metrics.map((m) => {
+                  const deltaText = formatDelta(m);
+                  const isVo2 = m.key === 'vo2';
+                  const oneDecimal = m.key === 'sleep' || isVo2;
                   return (
-                    <button
-                      key={level}
-                      type="button"
-                      aria-label={`Set today fatigue ${level} out of 5`}
-                      aria-pressed={active}
-                      onClick={() =>
-                        onUpdateGarmin(rec.dayIndex!, { fatigue: active ? null : level })
-                      }
-                      className={`w-8 h-8 rounded-lg font-tabular text-xs font-bold border transition-colors cursor-pointer ${
-                        active
-                          ? isHigh
-                            ? 'bg-amber-400 text-slate-950 border-amber-300'
-                            : 'bg-cyan-400 text-slate-950 border-cyan-300'
-                          : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                    <div
+                      key={m.key}
+                      className={`rounded-xl px-2.5 py-2 border text-[11px] min-w-0 ${
+                        m.value === null
+                          ? 'bg-white/[0.02] border-white/6 text-slate-500'
+                          : m.isStale
+                            ? 'bg-amber-500/[0.05] border-amber-400/25 text-slate-200'
+                            : isVo2
+                              ? 'bg-lime-500/[0.07] border-lime-400/30 text-lime-50'
+                              : 'bg-white/[0.04] border-white/10 text-slate-100'
                       }`}
                     >
-                      {level}
-                    </button>
+                      <div
+                        className={`text-[10px] uppercase tracking-wider font-semibold ${isVo2 ? 'text-lime-300' : 'text-slate-400'}`}
+                      >
+                        {m.label}
+                      </div>
+                      {m.value === null ? (
+                        <div className="mt-0.5 space-y-0.5">
+                          <div className="text-[11px] text-slate-500">Unavailable</div>
+                          {m.baseline !== null && (
+                            <div className="font-tabular text-[10px] text-slate-500 truncate">
+                              Base {oneDecimal ? m.baseline.toFixed(1) : Math.round(m.baseline)}
+                              {isVo2 ? '' : m.unit}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          <div className="font-tabular font-bold text-sm leading-tight mt-0.5">
+                            {oneDecimal ? m.value.toFixed(1) : Math.round(m.value)}
+                            <span className="text-[10px] font-normal text-slate-400 ml-0.5">
+                              {isVo2 ? '' : m.unit}
+                            </span>
+                          </div>
+                          <div className="font-tabular text-[10px] text-slate-400 truncate mt-0.5">
+                            {m.baseline !== null
+                              ? `${isVo2 ? 'Base' : 'Avg'} ${oneDecimal ? m.baseline.toFixed(1) : Math.round(m.baseline)}${isVo2 ? '' : m.unit}${deltaText ? ` (${deltaText})` : ''}`
+                              : 'No baseline yet'}
+                          </div>
+                          <div
+                            className={`text-[10px] truncate ${
+                              m.isStale ? 'text-amber-300' : 'text-slate-500'
+                            }`}
+                          >
+                            {m.dateLabel ? `${m.dateLabel} · ` : ''}
+                            {formatRecency(m.daysAgo, m.isStale)}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   );
                 })}
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {metrics.map((m) => {
-                const deltaText = formatDelta(m);
-                const isVo2 = m.key === 'vo2';
-                const oneDecimal = m.key === 'sleep' || isVo2;
-                return (
-                  <div
-                    key={m.key}
-                    className={`rounded-xl px-2.5 py-2 border text-[11px] min-w-0 ${
-                      m.value === null
-                        ? 'bg-white/[0.02] border-white/6 text-slate-500'
-                        : m.isStale
-                          ? 'bg-amber-500/[0.05] border-amber-400/25 text-slate-200'
-                          : isVo2
-                            ? 'bg-lime-500/[0.07] border-lime-400/30 text-lime-50'
-                            : 'bg-white/[0.04] border-white/10 text-slate-100'
-                    }`}
-                  >
-                    <div className={`text-[10px] uppercase tracking-wider font-semibold ${isVo2 ? 'text-lime-300' : 'text-slate-400'}`}>
-                      {m.label}
+              {rec.todayFatigue === null && rec.latestFatigue && (
+                <p className="text-[10px] text-slate-400">
+                  No fatigue logged for today · Last logged: {rec.latestFatigue.value}/5 (
+                  {rec.latestFatigue.dateLabel} ·{' '}
+                  {formatRecency(rec.latestFatigue.daysAgo, rec.latestFatigue.isStale)}).
+                </p>
+              )}
+
+              {showHighFatiguePrompt && (
+                <div className="rounded-xl p-3 bg-amber-500/12 border border-amber-400/35 space-y-2 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 font-bold text-amber-200">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      High fatigue logged today ({rec.todayFatigue}/5)
                     </div>
-                    {m.value === null ? (
-                      <div className="mt-0.5 space-y-0.5">
-                        <div className="text-[11px] text-slate-500">Unavailable</div>
-                        {m.baseline !== null && (
-                          <div className="font-tabular text-[10px] text-slate-500 truncate">
-                            Base {oneDecimal ? m.baseline.toFixed(1) : Math.round(m.baseline)}
-                            {isVo2 ? '' : m.unit}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <>
-                        <div className="font-tabular font-bold text-sm leading-tight mt-0.5">
-                          {oneDecimal ? m.value.toFixed(1) : Math.round(m.value)}
-                          <span className="text-[10px] font-normal text-slate-400 ml-0.5">
-                            {isVo2 ? '' : m.unit}
-                          </span>
-                        </div>
-                        <div className="font-tabular text-[10px] text-slate-400 truncate mt-0.5">
-                          {m.baseline !== null
-                            ? `${isVo2 ? 'Base' : 'Avg'} ${oneDecimal ? m.baseline.toFixed(1) : Math.round(m.baseline)}${isVo2 ? '' : m.unit}${deltaText ? ` (${deltaText})` : ''}`
-                            : 'No baseline yet'}
-                        </div>
-                        <div
-                          className={`text-[10px] truncate ${
-                            m.isStale ? 'text-amber-300' : 'text-slate-500'
-                          }`}
+                    <div className="flex items-center gap-1.5">
+                      {unappliedOptions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            for (const opt of unappliedOptions) {
+                              onSetTargetOverride(week, day, opt.exerciseId, opt.suggestedOverride);
+                            }
+                          }}
+                          className="min-h-[30px] px-2.5 rounded-lg bg-amber-400 text-slate-950 font-bold cursor-pointer"
                         >
-                          {m.dateLabel ? `${m.dateLabel} · ` : ''}
-                          {formatRecency(m.daysAgo, m.isStale)}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {rec.todayFatigue === null && rec.latestFatigue && (
-              <p className="text-[10px] text-slate-400">
-                No fatigue logged for today · Last logged: {rec.latestFatigue.value}/5 (
-                {rec.latestFatigue.dateLabel} ·{' '}
-                {formatRecency(rec.latestFatigue.daysAgo, rec.latestFatigue.isStale)}).
-              </p>
-            )}
-
-            {showHighFatiguePrompt && (
-              <div className="rounded-xl p-3 bg-amber-500/12 border border-amber-400/35 space-y-2 text-[11px]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1.5 font-bold text-amber-200">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    High fatigue logged today ({rec.todayFatigue}/5)
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {unappliedOptions.length > 1 && (
+                          Apply all lighter
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => {
-                          for (const opt of unappliedOptions) {
-                            onSetTargetOverride(week, day, opt.exerciseId, opt.suggestedOverride);
-                          }
-                        }}
-                        className="min-h-[30px] px-2.5 rounded-lg bg-amber-400 text-slate-950 font-bold cursor-pointer"
+                        onClick={() =>
+                          setDismissedFatigueSessions((prev) => ({
+                            ...prev,
+                            [activeSession.key]: true,
+                          }))
+                        }
+                        className="min-h-[30px] px-2.5 rounded-lg bg-white/8 hover:bg-white/14 text-slate-200 font-semibold border border-white/10 cursor-pointer"
                       >
-                        Apply all lighter
+                        Keep planned
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDismissedFatigueSessions((prev) => ({
-                          ...prev,
-                          [activeSession.key]: true,
-                        }))
-                      }
-                      className="min-h-[30px] px-2.5 rounded-lg bg-white/8 hover:bg-white/14 text-slate-200 font-semibold border border-white/10 cursor-pointer"
-                    >
-                      Keep planned
-                    </button>
+                    </div>
                   </div>
-                </div>
-                <p className="text-slate-200 leading-snug">
-                  Prescriptions stay unchanged unless you choose a lighter target below.
-                </p>
-                {rec.suggestedAdjustments.length > 0 ? (
-                  <div className="space-y-1.5">
-                    {rec.suggestedAdjustments.map((opt) => (
-                      <div
-                        key={opt.exerciseId}
-                        className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#090D16]/70 border border-white/8"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-semibold text-white">{opt.exerciseName}</span>
-                          <span className="ml-1.5 font-tabular text-slate-400">
-                            {opt.currentLabel} →{' '}
-                            <strong className="text-amber-200">{opt.suggestedLabel}</strong>
-                          </span>
-                        </div>
-                        {opt.isAlreadyApplied ? (
-                          <button
-                            type="button"
-                            onClick={() => onClearTargetOverride(week, day, opt.exerciseId)}
-                            className="min-h-[28px] px-2 rounded-md bg-lime-500/20 text-lime-200 border border-lime-400/35 text-[10px] font-bold cursor-pointer"
-                          >
-                            Applied · Reset
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSetTargetOverride(week, day, opt.exerciseId, opt.suggestedOverride)
-                            }
-                            className="min-h-[28px] px-2 rounded-md bg-amber-400/25 hover:bg-amber-400/35 text-amber-50 border border-amber-400/45 text-[10px] font-bold cursor-pointer"
-                          >
-                            Apply {opt.suggestedLabel}
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-[10px] text-slate-300">
-                    No unstarted regular exercises left to adjust in this session.
+                  <p className="text-slate-200 leading-snug">
+                    Prescriptions stay unchanged unless you choose a lighter target below.
                   </p>
-                )}
-              </div>
-            )}
-          </details>
-        );
-      })()}
+                  {rec.suggestedAdjustments.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {rec.suggestedAdjustments.map((opt) => (
+                        <div
+                          key={opt.exerciseId}
+                          className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#090D16]/70 border border-white/8"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-semibold text-white">{opt.exerciseName}</span>
+                            <span className="ml-1.5 font-tabular text-slate-400">
+                              {opt.currentLabel} →{' '}
+                              <strong className="text-amber-200">{opt.suggestedLabel}</strong>
+                            </span>
+                          </div>
+                          {opt.isAlreadyApplied ? (
+                            <button
+                              type="button"
+                              onClick={() => onClearTargetOverride(week, day, opt.exerciseId)}
+                              className="min-h-[28px] px-2 rounded-md bg-lime-500/20 text-lime-200 border border-lime-400/35 text-[10px] font-bold cursor-pointer"
+                            >
+                              Applied · Reset
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onSetTargetOverride(
+                                  week,
+                                  day,
+                                  opt.exerciseId,
+                                  opt.suggestedOverride
+                                )
+                              }
+                              className="min-h-[28px] px-2 rounded-md bg-amber-400/25 hover:bg-amber-400/35 text-amber-50 border border-amber-400/45 text-[10px] font-bold cursor-pointer"
+                            >
+                              Apply {opt.suggestedLabel}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-slate-300">
+                      No unstarted regular exercises left to adjust in this session.
+                    </p>
+                  )}
+                </div>
+              )}
+            </details>
+          );
+        })()}
 
       {/* Warm-up Week Banner */}
       {isWarmupWeek && (
@@ -1146,7 +1227,14 @@ export function TodayView({
               {isReturnWeek ? 'Return Warm-Up Week' : 'Week 0 · Warm-Up Week Primer'}
             </div>
             <p className="text-xs text-slate-200 leading-relaxed">
-              2 light sets at ~{Math.round((computed.exercisePlans[0]?.planTopLb && computed.exercisePlans[0]?.baseTopLb ? computed.exercisePlans[0].planTopLb / computed.exercisePlans[0].baseTopLb : 0.7) * 100)}% working load (target <strong>RPE 5–6</strong>). {isReturnWeek
+              2 light sets at ~
+              {Math.round(
+                (computed.exercisePlans[0]?.planTopLb && computed.exercisePlans[0]?.baseTopLb
+                  ? computed.exercisePlans[0].planTopLb / computed.exercisePlans[0].baseTopLb
+                  : 0.7) * 100
+              )}
+              % working load (target <strong>RPE 5–6</strong>).{' '}
+              {isReturnWeek
                 ? 'Ease back in after your vacation with light sets and easy cardio'
                 : 'Groove technique, rehearse treadmill pace, and calibrate HR zones'}{' '}
               —{' '}
@@ -1170,21 +1258,57 @@ export function TodayView({
         </div>
       )}
 
-      {inWorkout && <div className="workout-strip">
-        <div className="flex items-center gap-2 flex-wrap text-sm">
-          <Elapsed session={activeSession}/>
-          <span className="mr-auto">{totalSetsDone}/{totalSetsPlanned} sets</span>
-          <button onClick={()=>{setWorking('');window.scrollTo(0,0)}}>Leave</button>
-          <button className="primary" onClick={()=>setRecapOpen(true)}>Finish</button>
+      {inWorkout && (
+        <div className="workout-strip">
+          <div className="flex items-center gap-2 flex-wrap text-sm">
+            <Elapsed session={activeSession} />
+            <span className="mr-auto">
+              {totalSetsDone}/{totalSetsPlanned} sets
+            </span>
+            <button
+              onClick={() => {
+                setWorkingSessionKey(null);
+                window.scrollTo(0, 0);
+              }}
+            >
+              Leave
+            </button>
+            <button className="primary" onClick={() => setRecapOpen(true)}>
+              Finish
+            </button>
+          </div>
+          {current && (
+            <div className="flex gap-2 items-center">
+              <label className="relative flex-1 min-w-0 flex items-center justify-between gap-1 control-input px-2">
+                <span className="text-sm font-semibold break-words min-w-0">
+                  {current.exerciseName}
+                </span>
+                <ChevronDown className="shrink-0 size-4" />
+                <select
+                  className="absolute inset-0 w-full h-full opacity-0"
+                  aria-label="Jump to exercise"
+                  value={current.key}
+                  onChange={(e) => jump(dayExercises.find((ep) => ep.key === e.target.value)!)}
+                >
+                  {dayExercises.map((ep) => (
+                    <option key={ep.key} value={ep.key}>
+                      {ep.exerciseName} · {ep.completedSets}/{ep.totalSets}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="text-xs text-cyan-200"
+                aria-pressed={focusMode}
+                onClick={onToggleFocus}
+              >
+                Focus Mode {focusMode ? 'on' : 'off'}
+              </button>
+            </div>
+          )}
+          {timerExercise && renderRestTimer(timerExercise)}
         </div>
-        {current && <div className="flex gap-2 items-center">
-          <select className="control-input flex-1" aria-label="Jump to exercise" value={current.key} onChange={e=>jump(dayExercises.find(ep=>ep.key===e.target.value)!)}>
-          {dayExercises.map(ep=><option key={ep.key} value={ep.key}>{ep.exerciseName} · {ep.completedSets}/{ep.totalSets}</option>)}
-          </select>
-          <button className="text-xs text-cyan-200" aria-pressed={focusMode} onClick={onToggleFocus}>Focus Mode {focusMode?'on':'off'}</button>
-        </div>}
-        {timerExercise && renderRestTimer(timerExercise)}
-      </div>}
+      )}
       {/* Cardio & Heart Rate Zone Card (Collapsible once logged) */}
       <div
         id="cardio"
@@ -1197,11 +1321,15 @@ export function TodayView({
         {!isCardioExpanded ? (
           <button
             type="button"
-            onClick={() => setCardioManualOpen(true)}
+            onClick={() => setCardioSessionKey(activeSession.key)}
             className="w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03]"
           >
             <div className="flex items-center gap-3 min-w-0">
-              {cardioComplete ? <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" /> : <HeartPulse className="shrink-0" />}
+              {cardioComplete ? (
+                <CheckCircle2 className="w-5 h-5 text-lime-400 shrink-0" />
+              ) : (
+                <HeartPulse className="shrink-0" />
+              )}
               <div className="min-w-0">
                 <div className="font-display font-bold text-sm text-white truncate">
                   {activeSession.actualMode || activeSession.plannedCardio}
@@ -1278,17 +1406,17 @@ export function TodayView({
                     Launch Test Timer
                   </button>
                 )}
-                {(
+                {
                   <button
                     type="button"
-                    onClick={() => setCardioManualOpen(false)}
+                    onClick={() => setCardioSessionKey(null)}
                     aria-label="Collapse cardio tile"
                     title="Collapse cardio"
                     className="p-2.5 rounded-xl bg-white/8 hover:bg-white/15 text-slate-300 border border-white/10 cursor-pointer"
                   >
                     <ChevronUp className="w-4 h-4" />
                   </button>
-                )}
+                }
               </div>
             </div>
 
@@ -1350,7 +1478,7 @@ export function TodayView({
                 </span>
                 <input
                   type="text"
-                  placeholder={activeSession.plannedCardio}
+                  placeholder="Mode"
                   value={activeSession.actualMode}
                   onChange={(e) =>
                     onUpdateSession(activeSession.key, {
@@ -1366,9 +1494,7 @@ export function TodayView({
               type="text"
               placeholder="Cardio or session notes..."
               value={activeSession.notes}
-              onChange={(e) =>
-                onUpdateSession(activeSession.key, { notes: e.target.value })
-              }
+              onChange={(e) => onUpdateSession(activeSession.key, { notes: e.target.value })}
               className="mt-2.5 w-full h-10 px-3 rounded-xl bg-[#070B14]/70 border border-white/10 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/60"
             />
           </div>
@@ -1378,7 +1504,9 @@ export function TodayView({
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2">
           <h3 className="font-display text-base font-bold text-white">
-            Strength Pyramid ({dayExercises.length} exercises)
+            {dayExercises.length
+              ? 'Strength · ' + dayExercises.length + ' exercises'
+              : 'Cardio only'}
           </h3>
           {completedExercisesCount > 0 && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-tabular font-bold bg-lime-500/15 text-lime-300 border border-lime-400/30">
@@ -1393,15 +1521,29 @@ export function TodayView({
         {dayExercises.map((ep) => {
           const isBw = ep.loadMode === 'Bodyweight';
           const isComplete = isExerciseComplete(ep);
-          const activeSet = ep.sets.find(s=>s.planActive && !s.isLogged);
+          const activeSet = ep.sets.find((s) => s.planActive && !s.isLogged);
           const canAddSet = ep.totalSets < MAX_SETS_PER_EXERCISE;
           const noteOpen = Boolean(expandedNotes[ep.key]) || ep.notes.length > 0;
-          if(inWorkout && focusMode && ep!==current) return null;
-          const isExpanded = ep===current || (!inWorkout && (focusedEpKey===ep.key || !!pendingCollapse[ep.key]));
-          if(!isExpanded && !isComplete) return <button key={ep.key} className="glass-card w-full text-left rounded-xl p-4 flex justify-between gap-2" onClick={()=>jump(ep)}>
-            <strong>{ep.exerciseName}{(!ep.isAvailableAtGym || ep.noRackNote) && ' · Check equipment'}</strong>
-            <span>{ep.completedSets}/{ep.totalSets}</span>
-          </button>;
+          if (inWorkout && focusMode && ep !== current) return null;
+          const isExpanded =
+            ep === current ||
+            (!inWorkout && (focusedEpKey === ep.key || !!pendingCollapse[ep.key]));
+          if (!isExpanded && !isComplete)
+            return (
+              <button
+                key={ep.key}
+                className="glass-card w-full text-left rounded-xl p-4 flex justify-between gap-2"
+                onClick={() => jump(ep)}
+              >
+                <strong>
+                  {ep.exerciseName}
+                  {(!ep.isAvailableAtGym || ep.noRackNote) && ' · Check equipment'}
+                </strong>
+                <span>
+                  {ep.completedSets}/{ep.totalSets}
+                </span>
+              </button>
+            );
 
           if (!isExpanded) {
             return (
@@ -1412,7 +1554,7 @@ export function TodayView({
                 <div className="flex items-stretch">
                   <button
                     type="button"
-                    onClick={()=>jump(ep)}
+                    onClick={() => jump(ep)}
                     className="flex-1 min-w-0 pl-4 pr-2 py-3.5 min-h-[60px] flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.03]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -1462,7 +1604,11 @@ export function TodayView({
                                 ? `BW × ${ep.finalReps}`
                                 : `${fmtLb(ep.finalLb)} lb × ${ep.finalReps}`}
                               {ep.finalRpe !== null && (
-                                <span className={ep.finalRpeSource === 'estimated' ? ' text-amber-300' : ''}>
+                                <span
+                                  className={
+                                    ep.finalRpeSource === 'estimated' ? ' text-amber-300' : ''
+                                  }
+                                >
                                   {ep.finalRpeSource === 'estimated'
                                     ? ` @ Est. RPE ${ep.finalRpe}`
                                     : ` @ RPE ${ep.finalRpe}`}
@@ -1540,8 +1686,11 @@ export function TodayView({
                   <div className="px-4 py-2 border-t border-white/6 bg-white/[0.015] space-y-1 text-[11px] leading-snug">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-tabular text-cyan-200">
-                        Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
-                        <strong>{ep.nextRegularTarget.label}</strong>
+                        Next
+                        {ep.nextRegularTarget.weekLabel
+                          ? ` (${ep.nextRegularTarget.weekLabel})`
+                          : ''}
+                        : <strong>{ep.nextRegularTarget.label}</strong>
                         {ep.nextRegularTarget.isOverridden && (
                           <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35 text-[9px] font-bold uppercase tracking-wider">
                             Custom
@@ -1561,9 +1710,7 @@ export function TodayView({
                       </div>
                       {renderNextTargetActions(ep, false)}
                     </div>
-                    {ep.decisionReason && (
-                      <p className="text-slate-300/90">{ep.decisionReason}</p>
-                    )}
+                    {ep.decisionReason && <p className="text-slate-300/90">{ep.decisionReason}</p>}
                     {renderNextTargetOverrideEditor(ep)}
                   </div>
                 )}
@@ -1643,8 +1790,9 @@ export function TodayView({
                           </span>
                         )
                       )}
-                      {ep.category === 'Main' && ep.goalWeightLb !== null && (
-                        ep.inMaintenanceMode ? (
+                      {ep.category === 'Main' &&
+                        ep.goalWeightLb !== null &&
+                        (ep.inMaintenanceMode ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
                             <ShieldCheck className="w-3 h-3" />
                             Maintaining ✓ · {ep.maintenanceRepRangeLabel}
@@ -1653,8 +1801,7 @@ export function TodayView({
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-200 border border-sky-400/25">
                             Goal: {ep.maintenanceRepRangeLabel}
                           </span>
-                        )
-                      )}
+                        ))}
                     </div>
                     <h4 className="font-display font-bold text-white text-lg leading-snug break-words">
                       {ep.exerciseName}
@@ -1690,7 +1837,8 @@ export function TodayView({
                           {ep.previousComparable.blockName
                             ? `${ep.previousComparable.blockName} · `
                             : ''}
-                          {ep.previousComparable.dateLabel} · {weekLabel(ep.previousComparable.week)}
+                          {ep.previousComparable.dateLabel} ·{' '}
+                          {weekLabel(ep.previousComparable.week)}
                           ):{' '}
                           <strong className="text-slate-100">
                             {isBw
@@ -1750,10 +1898,11 @@ export function TodayView({
                     {shouldShowNextTarget(ep) && ep.nextRegularTarget && (
                       <span className="text-slate-400 flex flex-wrap items-center gap-1.5">
                         <span>
-                          Next{ep.nextRegularTarget.weekLabel ? ` (${ep.nextRegularTarget.weekLabel})` : ''}:{' '}
-                          <strong className="text-cyan-300">
-                            {ep.nextRegularTarget.label}
-                          </strong>
+                          Next
+                          {ep.nextRegularTarget.weekLabel
+                            ? ` (${ep.nextRegularTarget.weekLabel})`
+                            : ''}
+                          : <strong className="text-cyan-300">{ep.nextRegularTarget.label}</strong>
                         </span>
                         {ep.nextRegularTarget.isOverridden && (
                           <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35 text-[9px] font-bold uppercase">
@@ -1775,7 +1924,10 @@ export function TodayView({
                     )}
                     {ep.volumeLbReps !== null && ep.volumeLbReps > 0 && (
                       <span className="text-slate-400">
-                        Vol <strong className="text-slate-200">{Math.round(ep.volumeLbReps).toLocaleString()}</strong>
+                        Vol{' '}
+                        <strong className="text-slate-200">
+                          {Math.round(ep.volumeLbReps).toLocaleString()}
+                        </strong>
                       </span>
                     )}
                   </div>
@@ -1783,38 +1935,60 @@ export function TodayView({
                   <details className="w-full">
                     <summary className="text-cyan-200">Exercise options</summary>
                     <div className="flex flex-wrap items-center gap-2">
-                    {ep.isSessionSwap && (
+                      {ep.isSessionSwap && (
+                        <button
+                          type="button"
+                          onClick={() => onRevertSessionSwap(week, day, ep.exerciseId)}
+                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-violet-500/12 hover:bg-violet-500/22 text-violet-200 text-[11px] font-semibold border border-violet-400/30 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Revert
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => onRevertSessionSwap(week, day, ep.exerciseId)}
-                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-violet-500/12 hover:bg-violet-500/22 text-violet-200 text-[11px] font-semibold border border-violet-400/30 cursor-pointer"
+                        onClick={() => onOpenSwapModal(ep.exerciseId, week, day)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-[11px] font-semibold border border-white/10 cursor-pointer"
                       >
-                        <RotateCcw className="w-3 h-3" />
-                        Revert
+                        <ArrowLeftRight className="w-3 h-3 text-cyan-300" />
+                        Swap
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onOpenSwapModal(ep.exerciseId, week, day)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-[11px] font-semibold border border-white/10 cursor-pointer"
-                    >
-                      <ArrowLeftRight className="w-3 h-3 text-cyan-300" />
-                      Swap
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleFillExercisePlanned(ep)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 text-[11px] font-semibold border border-cyan-400/25 cursor-pointer"
-                    >
-                      <Sparkles className="w-3 h-3" />
-                      Fill Plan
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleFillExercisePlanned(ep)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 text-[11px] font-semibold border border-cyan-400/25 cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        Fill Plan
+                      </button>
                     </div>
-                    <label className="flex flex-wrap gap-2 items-center text-sm mt-2">Rest duration
-                      <select className="control-input" value={exerciseConfigs[ep.exerciseId]?.restSecOverride ?? ''}
-                        onChange={e=>onUpdateRestOverride(ep.exerciseId,Number(e.target.value)||null)}>
+                    <label className="flex flex-wrap gap-2 items-center text-sm mt-2">
+                      Rest duration
+                      <select
+                        className="control-input"
+                        value={exerciseConfigs[ep.exerciseId]?.restSecOverride ?? ''}
+                        onChange={(e) =>
+                          onUpdateRestOverride(ep.exerciseId, Number(e.target.value) || null)
+                        }
+                      >
                         <option value="">Smart rest</option>
-                        {Array.from(new Set([45,60,90,120,180,210,exerciseConfigs[ep.exerciseId]?.restSecOverride])).filter(Boolean).map(sec=><option key={sec} value={sec}>{sec} seconds</option>)}
+                        {Array.from(
+                          new Set([
+                            45,
+                            60,
+                            90,
+                            120,
+                            180,
+                            210,
+                            exerciseConfigs[ep.exerciseId]?.restSecOverride,
+                          ])
+                        )
+                          .filter(Boolean)
+                          .map((sec) => (
+                            <option key={sec} value={sec}>
+                              {sec} seconds
+                            </option>
+                          ))}
                       </select>
                     </label>
                   </details>
@@ -1846,7 +2020,9 @@ export function TodayView({
                       <span className="text-slate-200 font-tabular">
                         {ep.liveFeedback.remainingPlannedSets}{' '}
                         {ep.liveFeedback.remainingPlannedSets === 1 ? 'set' : 'sets'} left
-                        {ep.liveFeedback.nextSetLabel ? ` · Next ${ep.liveFeedback.nextSetLabel}` : ''}
+                        {ep.liveFeedback.nextSetLabel
+                          ? ` · Next ${ep.liveFeedback.nextSetLabel}`
+                          : ''}
                       </span>
                     </div>
                     {ep.liveFeedback.latestDeltaLabel && (
@@ -1857,7 +2033,7 @@ export function TodayView({
                   </div>
                 )}
 
-                {!inWorkout && ep===current && renderRestTimer(timerExercise ?? ep)}
+                {!inWorkout && ep === current && renderRestTimer(timerExercise ?? ep)}
 
                 {!ep.isAvailableAtGym && (
                   <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
@@ -1913,30 +2089,53 @@ export function TodayView({
                 )}
               </div>
 
-              {activeSet && <div className="px-4 py-3 bg-cyan-400/10 text-sm">
-                Current set {activeSet.setNumber} · {ep.loadMode}
-                <strong className="block text-2xl text-cyan-100">{formatTargetLabel(ep.loadMode,activeSet.planLb,activeSet.planReps ?? 0)}</strong>
-                <div>Final goal · {formatTargetLabel(ep.loadMode,ep.planTopLb,ep.targetFinalReps)}</div>
-                <div className="text-slate-300">Previous · {activeSet.previousSet ? formatTargetLabel(ep.loadMode,activeSet.previousSet.actualLb,activeSet.previousSet.actualReps) : 'No comparable set'}</div>
-              </div>}
+              {activeSet && (
+                <div className="px-4 py-3 bg-cyan-400/10 text-sm">
+                  Current set {activeSet.setNumber} · {ep.loadMode}
+                  <strong className="block text-2xl text-cyan-100">
+                    {formatTargetLabel(ep.loadMode, activeSet.planLb, activeSet.planReps ?? 0)}
+                  </strong>
+                  <div>
+                    Final goal · {formatTargetLabel(ep.loadMode, ep.planTopLb, ep.targetFinalReps)}
+                  </div>
+                  <div className="text-slate-300">
+                    Previous ·{' '}
+                    {activeSet.previousSet
+                      ? formatTargetLabel(
+                          ep.loadMode,
+                          activeSet.previousSet.actualLb,
+                          activeSet.previousSet.actualReps
+                        )
+                      : 'No comparable set'}
+                  </div>
+                </div>
+              )}
               {/* Set Rows */}
               <div className="divide-y divide-white/5">
-                {ep.sets.filter((sl) => sl.planActive).map((sl) => (
-                  <SetRow
-                    key={sl.isAdded ? `${sl.key}-${removedSets}` : sl.key}
-                    rowId={`set-row-${sl.key}`}
-                    isNextSet={activeSet===sl}
-                    exerciseName={ep.exerciseName}
-                    set={sl}
-                    onUpdate={(patch) => {setManualExpanded({[ep.key]:true});setWorking(activeSession.key); onUpdateSet(sl.key, patch)}}
-                    onLogSet={(rpe, confirmRpe) => handleQuickLogSet(ep, sl, rpe, confirmRpe)}
-                    onTypedSetLogged={(collapseCard) => handleTypedSetLogged(ep, sl.rpe, collapseCard)}
-                    onConfirmRpe={() => handleConfirmSetRpe(sl)}
-                    onRemove={
-                      sl.isAdded ? () => handleRemoveAddedSet(ep, sl.setNumber) : undefined
-                    }
-                  />
-                ))}
+                {ep.sets
+                  .filter((sl) => sl.planActive)
+                  .map((sl) => (
+                    <SetRow
+                      key={sl.isAdded ? `${sl.key}-${removedSets}` : sl.key}
+                      rowId={`set-row-${sl.key}`}
+                      isNextSet={activeSet === sl}
+                      exerciseName={ep.exerciseName}
+                      set={sl}
+                      onUpdate={(patch) => {
+                        setManualExpanded({ [ep.key]: true });
+                        setWorkingSessionKey(activeSession.key);
+                        onUpdateSet(sl.key, patch);
+                      }}
+                      onLogSet={(rpe, confirmRpe) => handleQuickLogSet(ep, sl, rpe, confirmRpe)}
+                      onTypedSetLogged={(collapseCard) =>
+                        handleTypedSetLogged(ep, sl.rpe, collapseCard)
+                      }
+                      onConfirmRpe={() => handleConfirmSetRpe(sl)}
+                      onRemove={
+                        sl.isAdded ? () => handleRemoveAddedSet(ep, sl.setNumber) : undefined
+                      }
+                    />
+                  ))}
                 <div className="p-2">
                   {canAddSet ? (
                     <button
@@ -1960,12 +2159,14 @@ export function TodayView({
               <div className="px-4 py-2.5 bg-white/[0.02] border-t border-white/5">
                 <button
                   type="button"
-                  onClick={() =>
-                    setExpandedNotes((prev) => ({ ...prev, [ep.key]: !noteOpen }))
-                  }
+                  onClick={() => setExpandedNotes((prev) => ({ ...prev, [ep.key]: !noteOpen }))}
                   className="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
-                  {noteOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  {noteOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
                   {ep.notes ? 'Exercise note' : 'Add exercise note'}
                 </button>
                 {noteOpen && (
@@ -1983,7 +2184,7 @@ export function TodayView({
         })}
       </div>
 
-      <div id="block-review" tabIndex={-1}/>
+      <div id="block-review" tabIndex={-1} />
       {activeSession.phase === 'Reassess' && (
         <ReassessReviewPanel
           reassess={computed.reassess}
@@ -1998,25 +2199,22 @@ export function TodayView({
         open={recapOpen}
         session={activeSession}
         onClose={() => setRecapOpen(false)}
-        next={nextSession(computed.sessions,activeSession)}
-        onReview={()=>{
+        next={nextSession(computed.sessions, activeSession)}
+        onReview={() => {
           setRecapOpen(false);
-          onSelectWeekDay(12,'Friday');
-          requestAnimationFrame(()=>document.getElementById('block-review')?.scrollIntoView({block:'center'}));
+          onSelectWeekDay(12, 'Friday');
+          requestAnimationFrame(() =>
+            document.getElementById('block-review')?.scrollIntoView({ block: 'center' })
+          );
         }}
-        onConfirm={()=>{
-          onUpdateSession(activeSession.key,{status:'Done'});
-          triggerHaptic('milestone',!!haptics);
-          if(dayExercises.some(ep=>ep.key===rest.ownerKey)) restControls.reset();
+        onConfirm={() => {
+          onUpdateSession(activeSession.key, { status: 'Done' });
+          triggerHaptic('milestone', !!haptics);
+          if (dayExercises.some((ep) => ep.key === rest.ownerKey)) restControls.reset();
         }}
-        onResumeIncomplete={()=>{
+        onResumeIncomplete={() => {
           setRecapOpen(false);
-          const first=dayExercises.find(ep=>!isExerciseComplete(ep));
-          if(first){
-            setWorking(activeSession.key);
-            onUpdateSession(activeSession.key,{status:'In progress'});
-            jump(first);
-          } else if(!cardioComplete) begin(true);
+          begin('first');
         }}
       />
     </div>

@@ -1,4 +1,4 @@
-import {HistoryRow} from '../components/HistoryRow';
+import { HistoryRow } from '../components/HistoryRow';
 import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
 import { EXERCISE_TEMPLATES } from '../data/templateData';
@@ -23,7 +23,8 @@ import {
 type PlanSubTab = 'weekly' | 'exercise' | 'sets';
 
 interface PlanViewProps {
-  selectedWeek:number;
+  selectedWeek: number;
+  onReview: (week: number, day: DayOfWeek) => void;
   computed: ComputedWorkbook;
   onUpdateSession: (key: string, patch: Partial<SessionLogInput>) => void;
   onUpdateSet: (key: string, patch: Partial<SetLogInput>) => void;
@@ -40,6 +41,7 @@ interface PlanViewProps {
 
 export function PlanView({
   selectedWeek,
+  onReview,
   computed,
   onUpdateSession,
   onUpdateSet,
@@ -49,8 +51,11 @@ export function PlanView({
   onJumpToSession,
 }: PlanViewProps) {
   const [subTab, setSubTab] = useState<PlanSubTab>('weekly');
-  const [weekFilter, setWeekFilter] = useState<string>(()=>
-    typeof window!=='undefined' && window.matchMedia('(max-width: 767px)').matches ? String(selectedWeek) : 'all');
+  const [weekFilter, setWeekFilter] = useState<string>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+      ? String(selectedWeek)
+      : 'all'
+  );
   const [dayFilter, setDayFilter] = useState<string>('all');
   const [gymFilter, setGymFilter] = useState<string>('all');
   const [exerciseFilter, setExerciseFilter] = useState<string>('all');
@@ -259,12 +264,29 @@ export function PlanView({
                       </td>
                     </tr>
                   ) : (
-                    sessions.map((s,index) => (
-                      <HistoryRow key={s.key} group={index===0?weekName(s.week):undefined}
-                      title={s.trainingFocus} info={(s.calendarDay?s.dateLabel:'Dropped')+' · '+s.gym+' · '+(s.status || 'Open')}
-                      onOpen={()=>onJumpToSession(s.week,s.day)}>
-<td data-field="Wk" className="px-3 py-2 font-tabular font-bold text-slate-300">{weekLabel(s.week)}</td>
-                        <td data-field="Date" className="px-3 py-2 font-tabular text-slate-300">{s.dateLabel || '—'}</td>
+                    sessions.map((s, index) => (
+                      <HistoryRow
+                        key={s.key}
+                        group={index === 0 ? weekName(s.week) : undefined}
+                        title={s.trainingFocus}
+                        info={
+                          (s.calendarDay ? s.dateLabel : 'Dropped') +
+                          ' · ' +
+                          s.gym +
+                          ' · ' +
+                          (s.status || 'Open')
+                        }
+                        onOpen={() => onJumpToSession(s.week, s.day)}
+                      >
+                        <td
+                          data-field="Wk"
+                          className="px-3 py-2 font-tabular font-bold text-slate-300"
+                        >
+                          {weekLabel(s.week)}
+                        </td>
+                        <td data-field="Date" className="px-3 py-2 font-tabular text-slate-300">
+                          {s.dateLabel || '—'}
+                        </td>
                         <td data-field="Day" className="px-3 py-2">
                           <button
                             type="button"
@@ -293,7 +315,7 @@ export function PlanView({
                         </td>
                         <td data-field="Planned Cardio" className="px-3 py-2">
                           <input
-                        aria-label={s.trainingFocus+" · Planned Cardio"}
+                            aria-label={s.trainingFocus + ' · Planned Cardio'}
                             type="text"
                             value={s.plannedCardio}
                             onChange={(e) =>
@@ -304,7 +326,7 @@ export function PlanView({
                         </td>
                         <td data-field="Plan m" className="px-3 py-2">
                           <input
-                        aria-label={s.trainingFocus+" · Plan m"}
+                            aria-label={s.trainingFocus + ' · Plan m'}
                             type="number"
                             value={s.planMin}
                             onChange={(e) =>
@@ -320,7 +342,7 @@ export function PlanView({
                         </td>
                         <td data-field="Act m" className="px-3 py-2">
                           <input
-                        aria-label={s.trainingFocus+" · Act m"}
+                            aria-label={s.trainingFocus + ' · Act m'}
                             type="number"
                             placeholder="—"
                             value={s.actualMin ?? ''}
@@ -334,7 +356,7 @@ export function PlanView({
                         </td>
                         <td data-field="Avg HR" className="px-3 py-2">
                           <input
-                        aria-label={s.trainingFocus+" · Avg HR"}
+                            aria-label={s.trainingFocus + ' · Avg HR'}
                             type="number"
                             placeholder="—"
                             value={s.avgHr ?? ''}
@@ -348,7 +370,7 @@ export function PlanView({
                         </td>
                         <td data-field="Hard m" className="px-3 py-2">
                           <input
-                        aria-label={s.trainingFocus+" · Hard m"}
+                            aria-label={s.trainingFocus + ' · Hard m'}
                             type="number"
                             placeholder="—"
                             value={s.hardMin ?? ''}
@@ -362,12 +384,14 @@ export function PlanView({
                         </td>
                         <td data-field="Status" className="px-3 py-2">
                           <select
-                        aria-label={s.trainingFocus+" · Status"}
+                            aria-label={s.trainingFocus + ' · Status'}
                             value={s.status}
                             onChange={(e) =>
-                              onUpdateSession(s.key, {
-                                status: e.target.value as SessionStatus,
-                              })
+                              e.target.value === 'Done'
+                                ? onReview(s.week, s.day)
+                                : onUpdateSession(s.key, {
+                                    status: e.target.value as SessionStatus,
+                                  })
                             }
                             className={`h-8 px-2 rounded-lg border text-xs cursor-pointer ${
                               s.status === 'Done'
@@ -383,13 +407,11 @@ export function PlanView({
                         </td>
                         <td data-field="Notes" className="px-3 py-2">
                           <input
-                        aria-label={s.trainingFocus+" · Notes"}
+                            aria-label={s.trainingFocus + ' · Notes'}
                             type="text"
                             placeholder="Notes"
                             value={s.notes}
-                            onChange={(e) =>
-                              onUpdateSession(s.key, { notes: e.target.value })
-                            }
+                            onChange={(e) => onUpdateSession(s.key, { notes: e.target.value })}
                             className="w-36 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200 focus:outline-none focus:border-cyan-400/50"
                           />
                         </td>
@@ -433,10 +455,29 @@ export function PlanView({
               </thead>
               <tbody className="divide-y divide-white/5">
                 {filteredExercises.map((ep) => (
-                  <HistoryRow key={ep.key} title={ep.exerciseName} info={weekLabel(ep.week)+' · '+(ep.calendarDay?ep.shortDate:'Dropped')+' · '+ep.completedSets+'/'+ep.totalSets+' sets'}>
-<td data-field="Wk" className="px-3 py-2 font-tabular font-bold text-slate-300">{weekLabel(ep.week)}</td>
-                    <td data-field="Date" className="px-3 py-2 font-tabular text-slate-400">{ep.calendarDay === null ? 'Dropped' : ep.shortDate}</td>
-                    <td data-field="Phase" className="px-3 py-2"><PhaseBadge phase={ep.phase} /></td>
+                  <HistoryRow
+                    key={ep.key}
+                    title={ep.exerciseName}
+                    info={
+                      weekLabel(ep.week) +
+                      ' · ' +
+                      (ep.calendarDay ? ep.shortDate : 'Dropped') +
+                      ' · ' +
+                      ep.completedSets +
+                      '/' +
+                      ep.totalSets +
+                      ' sets'
+                    }
+                  >
+                    <td data-field="Wk" className="px-3 py-2 font-tabular font-bold text-slate-300">
+                      {weekLabel(ep.week)}
+                    </td>
+                    <td data-field="Date" className="px-3 py-2 font-tabular text-slate-400">
+                      {ep.calendarDay === null ? 'Dropped' : ep.shortDate}
+                    </td>
+                    <td data-field="Phase" className="px-3 py-2">
+                      <PhaseBadge phase={ep.phase} />
+                    </td>
                     <td data-field="Exercise" className="px-3 py-2 font-medium text-white">
                       <span>{ep.exerciseName}</span>
                       {ep.isSessionSwap && (
@@ -450,22 +491,42 @@ export function PlanView({
                         </span>
                       )}
                     </td>
-                    <td data-field="Mode" className="px-3 py-2 text-slate-400">{ep.loadMode}</td>
+                    <td data-field="Mode" className="px-3 py-2 text-slate-400">
+                      {ep.loadMode}
+                    </td>
                     <td data-field="Sets" className="px-3 py-2 font-tabular text-slate-300">
                       {ep.planSets}
-                      {ep.addedSets > 0 && (
-                        <span className="text-cyan-300"> +{ep.addedSets}</span>
-                      )}
+                      {ep.addedSets > 0 && <span className="text-cyan-300"> +{ep.addedSets}</span>}
                     </td>
-                    <td data-field="Base" className="px-3 py-2 font-tabular text-slate-300">{fmtNum(ep.baseTopLb, 1)}</td>
-                    <td data-field="Plan top" className="px-3 py-2 font-tabular text-cyan-200">{fmtNum(ep.planTopLb, 1)}</td>
-                    <td data-field="Done" className="px-3 py-2 font-tabular text-slate-200">{ep.completedSets}</td>
-                    <td data-field="Final lb" className="px-3 py-2 font-tabular text-slate-200">{fmtNum(ep.finalLb, 1)}</td>
-                    <td data-field="Reps" className="px-3 py-2 font-tabular text-slate-200">{ep.finalReps ?? '—'}</td>
-                    <td data-field="RPE" className="px-3 py-2 font-tabular text-slate-200">{ep.finalRpe ?? '—'}</td>
-                    <td data-field="Volume" className="px-3 py-2 font-tabular text-slate-300">{ep.volumeLbReps !== null ? Math.round(ep.volumeLbReps).toLocaleString() : '—'}</td>
-                    <td data-field="e1RM" className="px-3 py-2 font-tabular text-lime-300">{ep.tracksE1rm ? fmtNum(ep.bestE1rmLb, 1) : ''}</td>
-                    <td data-field="Action" className="px-3 py-2"><ActionBadge action={ep.action} incrementLb={ep.incrementLb} /></td>
+                    <td data-field="Base" className="px-3 py-2 font-tabular text-slate-300">
+                      {fmtNum(ep.baseTopLb, 1)}
+                    </td>
+                    <td data-field="Plan top" className="px-3 py-2 font-tabular text-cyan-200">
+                      {fmtNum(ep.planTopLb, 1)}
+                    </td>
+                    <td data-field="Done" className="px-3 py-2 font-tabular text-slate-200">
+                      {ep.completedSets}
+                    </td>
+                    <td data-field="Final lb" className="px-3 py-2 font-tabular text-slate-200">
+                      {fmtNum(ep.finalLb, 1)}
+                    </td>
+                    <td data-field="Reps" className="px-3 py-2 font-tabular text-slate-200">
+                      {ep.finalReps ?? '—'}
+                    </td>
+                    <td data-field="RPE" className="px-3 py-2 font-tabular text-slate-200">
+                      {ep.finalRpe ?? '—'}
+                    </td>
+                    <td data-field="Volume" className="px-3 py-2 font-tabular text-slate-300">
+                      {ep.volumeLbReps !== null
+                        ? Math.round(ep.volumeLbReps).toLocaleString()
+                        : '—'}
+                    </td>
+                    <td data-field="e1RM" className="px-3 py-2 font-tabular text-lime-300">
+                      {ep.tracksE1rm ? fmtNum(ep.bestE1rmLb, 1) : ''}
+                    </td>
+                    <td data-field="Action" className="px-3 py-2">
+                      <ActionBadge action={ep.action} incrementLb={ep.incrementLb} />
+                    </td>
                     <td data-field="Target" className="px-3 py-2 font-tabular text-slate-200">
                       <div>{ep.plannedTargetLabel}</div>
                       {ep.isTargetOverridden && (
@@ -509,24 +570,25 @@ export function PlanView({
                               </span>
                             )}
                           </div>
-                          {ep.nextRegularTarget.isOverridden && ep.nextRegularTarget.week !== null && (
-                            <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                              <span>Calc: {ep.nextRegularTarget.calculatedLabel}</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onClearTargetOverride(
-                                    ep.nextRegularTarget!.week!,
-                                    ep.day,
-                                    ep.exerciseId
-                                  )
-                                }
-                                className="text-amber-200 underline hover:text-white cursor-pointer"
-                              >
-                                Reset
-                              </button>
-                            </div>
-                          )}
+                          {ep.nextRegularTarget.isOverridden &&
+                            ep.nextRegularTarget.week !== null && (
+                              <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                                <span>Calc: {ep.nextRegularTarget.calculatedLabel}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onClearTargetOverride(
+                                      ep.nextRegularTarget!.week!,
+                                      ep.day,
+                                      ep.exerciseId
+                                    )
+                                  }
+                                  className="text-amber-200 underline hover:text-white cursor-pointer"
+                                >
+                                  Reset
+                                </button>
+                              </div>
+                            )}
                           {ep.nextRegularTarget.interveningPrescriptionLabel && (
                             <div className="text-[10px] text-amber-200/90">
                               Before: {ep.nextRegularTarget.interveningPrescriptionLabel}
@@ -537,7 +599,10 @@ export function PlanView({
                         fmtNum(ep.nextBaseLb, 1)
                       )}
                     </td>
-                    <td data-field="Reason" className="px-3 py-2 max-w-[260px] whitespace-normal text-[11px] leading-snug text-slate-300">
+                    <td
+                      data-field="Reason"
+                      className="px-3 py-2 max-w-[260px] whitespace-normal text-[11px] leading-snug text-slate-300"
+                    >
                       <div>{ep.decisionReason || '—'}</div>
                       {ep.effortEfficiencyProgress && (
                         <div className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-teal-500/18 text-teal-200 border border-teal-400/35 text-[10px] font-semibold">
@@ -625,7 +690,7 @@ export function PlanView({
                     </td>
                     <td data-field="Notes" className="px-3 py-2">
                       <input
-                        aria-label={ep.exerciseName+" · Notes"}
+                        aria-label={ep.exerciseName + ' · Notes'}
                         type="text"
                         value={ep.notes}
                         onChange={(e) => onUpdateExerciseNote(ep.key, e.target.value)}
@@ -645,7 +710,8 @@ export function PlanView({
         <div className="glass-card rounded-2xl overflow-hidden">
           {weekFilter === 'all' && exerciseFilter === 'all' && statusFilter === 'all' && (
             <div className="px-4 py-2 bg-cyan-500/10 border-b border-cyan-400/20 text-[11px] text-cyan-200">
-              Showing first 150 of {filteredSets.length} rows — filter by Week, Day, or Exercise to inspect any specific set.
+              Showing first 150 of {filteredSets.length} rows — filter by Week, Day, or Exercise to
+              inspect any specific set.
             </div>
           )}
           <div className="overflow-x-auto max-h-[70vh]">
@@ -672,20 +738,45 @@ export function PlanView({
                   ? filteredSets.slice(0, 150)
                   : filteredSets
                 ).map((sl) => (
-                  <HistoryRow key={sl.key} title={sl.exerciseName+' · Set '+sl.setNumber} info={weekLabel(sl.week)+' · '+(sl.calendarDay??'Dropped')+' · '+(sl.status||'Open')} className={sl.planActive?'':'opacity-60'}>
-<td data-field="Wk" className="px-3 py-2 font-tabular font-bold text-slate-300">{weekLabel(sl.week)}</td>
-                    <td data-field="Day" className="px-3 py-2 text-slate-400">{sl.calendarDay?.slice(0, 3) ?? 'Dropped'}</td>
-                    <td data-field="Exercise" className="px-3 py-2 font-medium text-white">{sl.exerciseName}</td>
-                    <td data-field="Set" className="px-3 py-2 font-tabular text-slate-400">{sl.setNumber}</td>
-                    <td data-field="Active" className="px-3 py-2">{sl.isAdded ? 'Added' : sl.planActive ? 'Yes' : 'No'}</td>
-                    <td data-field="Plan lb" className="px-3 py-2 font-tabular text-cyan-200">{fmtNum(sl.planLb, 1)}</td>
-                    <td data-field="Plan reps" className="px-3 py-2 font-tabular text-slate-300">{sl.planReps ?? '—'}</td>
+                  <HistoryRow
+                    key={sl.key}
+                    title={sl.exerciseName + ' · Set ' + sl.setNumber}
+                    info={
+                      weekLabel(sl.week) +
+                      ' · ' +
+                      (sl.calendarDay ?? 'Dropped') +
+                      ' · ' +
+                      (sl.status || 'Open')
+                    }
+                    className={sl.planActive ? '' : 'opacity-60'}
+                  >
+                    <td data-field="Wk" className="px-3 py-2 font-tabular font-bold text-slate-300">
+                      {weekLabel(sl.week)}
+                    </td>
+                    <td data-field="Day" className="px-3 py-2 text-slate-400">
+                      {sl.calendarDay?.slice(0, 3) ?? 'Dropped'}
+                    </td>
+                    <td data-field="Exercise" className="px-3 py-2 font-medium text-white">
+                      {sl.exerciseName}
+                    </td>
+                    <td data-field="Set" className="px-3 py-2 font-tabular text-slate-400">
+                      {sl.setNumber}
+                    </td>
+                    <td data-field="Active" className="px-3 py-2">
+                      {sl.isAdded ? 'Added' : sl.planActive ? 'Yes' : 'No'}
+                    </td>
+                    <td data-field="Plan lb" className="px-3 py-2 font-tabular text-cyan-200">
+                      {fmtNum(sl.planLb, 1)}
+                    </td>
+                    <td data-field="Plan reps" className="px-3 py-2 font-tabular text-slate-300">
+                      {sl.planReps ?? '—'}
+                    </td>
                     <td data-field="Actual lb" className="px-3 py-2">
                       {sl.loadMode === 'Bodyweight' ? (
                         <span className="text-slate-500">BW</span>
                       ) : (
                         <input
-                        aria-label={sl.exerciseName+" set "+sl.setNumber+" · Actual lb"}
+                          aria-label={sl.exerciseName + ' set ' + sl.setNumber + ' · Actual lb'}
                           type="number"
                           inputMode="decimal"
                           disabled={!sl.planActive}
@@ -716,7 +807,7 @@ export function PlanView({
                     </td>
                     <td data-field="Actual reps" className="px-3 py-2">
                       <input
-                        aria-label={sl.exerciseName+" set "+sl.setNumber+" · Actual reps"}
+                        aria-label={sl.exerciseName + ' set ' + sl.setNumber + ' · Actual reps'}
                         type="number"
                         inputMode="numeric"
                         disabled={!sl.planActive}
@@ -742,7 +833,7 @@ export function PlanView({
                     <td data-field="RPE" className="px-3 py-2">
                       <div className="flex items-center gap-1">
                         <input
-                        aria-label={sl.exerciseName+" set "+sl.setNumber+" · RPE"}
+                          aria-label={sl.exerciseName + ' set ' + sl.setNumber + ' · RPE'}
                           type="number"
                           inputMode="decimal"
                           step="0.5"
@@ -784,7 +875,9 @@ export function PlanView({
                       )}
                     </td>
                     <td data-field="Vol" className="px-3 py-2 font-tabular text-slate-300">
-                      {sl.volumeLbReps !== null ? Math.round(sl.volumeLbReps).toLocaleString() : '—'}
+                      {sl.volumeLbReps !== null
+                        ? Math.round(sl.volumeLbReps).toLocaleString()
+                        : '—'}
                     </td>
                     <td data-field="e1RM" className="px-3 py-2 font-tabular text-lime-300">
                       {sl.tracksE1rm ? fmtNum(sl.e1rmLb, 1) : ''}

@@ -81,14 +81,14 @@ export function VacationWeekView({
             See return week
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
-          <button
+          <details><summary>Workout options</summary><button
             type="button"
             onClick={() => onRemoveVacation(trainingWeek)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/6 hover:bg-white/12 text-slate-200 border border-white/10 cursor-pointer min-h-[44px]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Undo Vacation Week
-          </button>
+          </button></details>
         </div>
       </div>
     </div>

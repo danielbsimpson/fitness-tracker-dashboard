@@ -1,11 +1,8 @@
 import { updateSession } from './engine/workout';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivePhaseBanner } from './components/ActivePhaseBanner';
 import { AuthModal } from './components/AuthModal';
-import {
-  ExerciseSwapModal,
-  type SwapModalContext,
-} from './components/ExerciseSwapModal';
+import { ExerciseSwapModal, type SwapModalContext } from './components/ExerciseSwapModal';
 import { GymTimerDrawer } from './components/GymTimerDrawer';
 import type { RestTimerControls } from './components/InlineRestTimer';
 import { NavShell, parseNavTabFromHash, type NavTab } from './components/NavShell';
@@ -37,10 +34,7 @@ import {
   setSessionGymOverride,
   type ApplySwapParams,
 } from './engine/swaps';
-import {
-  clearTargetOverride,
-  setTargetOverride,
-} from './engine/targetOverrides';
+import { clearTargetOverride, setTargetOverride } from './engine/targetOverrides';
 import { exportWorkbookToXlsx } from './engine/excelExport';
 import { confirmNextBlockDraft, generateNextBlockDraft } from './engine/nextBlockDraft';
 import {
@@ -101,24 +95,21 @@ export default function App() {
   const [workbookStore, setWorkbookStore] = useState<MultiBlockWorkbookState>(() =>
     loadWorkbookStore()
   );
-  const [viewedBlockId, setViewedBlockId] = useState<string>(
-    () => workbookStore.activeBlockId
-  );
+  const [viewedBlockId, setViewedBlockId] = useState<string>(() => workbookStore.activeBlockId);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [prefs, setPrefs] = useState<AppPreferences>(() => loadPreferences());
-  const [activeTab, setActiveTab] = useState<NavTab>(() => parseNavTabFromHash(window.location.hash));
+  const [activeTab, setActiveTab] = useState<NavTab>(() =>
+    parseNavTabFromHash(window.location.hash)
+  );
 
-  const currentBlock =
-    getBlockById(workbookStore, viewedBlockId) ?? getActiveBlock(workbookStore);
+  const currentBlock = getBlockById(workbookStore, viewedBlockId) ?? getActiveBlock(workbookStore);
   const state = currentBlock.state;
 
   const setState = useCallback(
     (updater: TrainingState | ((prev: TrainingState) => TrainingState)) => {
       setWorkbookStore((prevStore) => {
-        const target =
-          getBlockById(prevStore, viewedBlockId) ?? getActiveBlock(prevStore);
-        const nextState =
-          typeof updater === 'function' ? updater(target.state) : updater;
+        const target = getBlockById(prevStore, viewedBlockId) ?? getActiveBlock(prevStore);
+        const nextState = typeof updater === 'function' ? updater(target.state) : updater;
         return updateBlockState(prevStore, target.id, nextState);
       });
     },
@@ -133,6 +124,14 @@ export default function App() {
   const [pickedWeek, setPickedWeek] = useState<number>(initialDay.week);
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(initialDay.day);
 
+  const [followToday, setFollowToday] = useState(true);
+  const previewSelection = useRef({
+    week: pickedWeek,
+    day: selectedDay,
+    block: viewedBlockId,
+    followToday,
+  });
+  const [reviewRequested, setReviewRequested] = useState(false);
   const [timerOpen, setTimerOpen] = useState(false);
   const [timerMode, setTimerMode] = useState<'rest' | 'interval'>('rest');
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -154,9 +153,7 @@ export default function App() {
 
   const handleApplyRemoteStore = useCallback((next: MultiBlockWorkbookState) => {
     setWorkbookStore(next);
-    setViewedBlockId((cur) =>
-      next.blocks.some((b) => b.id === cur) ? cur : next.activeBlockId
-    );
+    setViewedBlockId((cur) => (next.blocks.some((b) => b.id === cur) ? cur : next.activeBlockId));
     saveWorkbookStore(next);
   }, []);
 
@@ -208,19 +205,22 @@ export default function App() {
     savePreferences(prefs);
   }, [prefs]);
 
-  const [asOf,setAsOf] = useState(()=>new Date());
-  useEffect(()=>{
-    const refresh=()=>{
-      const now=new Date();
-      setAsOf(prev=>prev.toDateString()===now.toDateString()?prev:now);
+  const [asOf, setAsOf] = useState(() => new Date());
+  useEffect(() => {
+    const refresh = () => {
+      const now = new Date();
+      setAsOf((prev) => (prev.toDateString() === now.toDateString() ? prev : now));
     };
-    const timer=window.setInterval(refresh,30000);
-    window.addEventListener('focus',refresh);
-    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)};
-  },[]);
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   const computed = useMemo(
-    () => computeMultiBlockWorkbook(workbookStore, currentBlock.id,asOf),
-    [workbookStore, currentBlock.id,asOf]
+    () => computeMultiBlockWorkbook(workbookStore, currentBlock.id, asOf),
+    [workbookStore, currentBlock.id, asOf]
   );
 
   // A vacation or return week can vanish under the selection (undo, sync, import)
@@ -240,15 +240,12 @@ export default function App() {
   );
 
   // State updaters
-  const handleUpdateAssumptions = useCallback(
-    (patch: Partial<GlobalAssumptions>) => {
-      setState((prev) => ({
-        ...prev,
-        assumptions: { ...prev.assumptions, ...patch },
-      }));
-    },
-    []
-  );
+  const handleUpdateAssumptions = useCallback((patch: Partial<GlobalAssumptions>) => {
+    setState((prev) => ({
+      ...prev,
+      assumptions: { ...prev.assumptions, ...patch },
+    }));
+  }, []);
 
   const handleUpdateExerciseConfig = useCallback(
     (exerciseId: string, patch: Partial<ExerciseConfigOverride>) => {
@@ -301,12 +298,9 @@ export default function App() {
     setState((prev) => applyExerciseSwap(prev, params));
   }, []);
 
-  const handleRevertSessionSwap = useCallback(
-    (week: number, day: DayOfWeek, slotId: string) => {
-      setState((prev) => revertSessionExerciseSwap(prev, week, day, slotId));
-    },
-    []
-  );
+  const handleRevertSessionSwap = useCallback((week: number, day: DayOfWeek, slotId: string) => {
+    setState((prev) => revertSessionExerciseSwap(prev, week, day, slotId));
+  }, []);
 
   const handleToggleSessionGym = useCallback(
     (week: number, day: DayOfWeek, nextGym: GymLocation) => {
@@ -384,20 +378,17 @@ export default function App() {
     };
   }, [swapModalTarget, computed, state.setLogs]);
 
-  const handleUpdateSession = useCallback(
-    (key: string, patch: Partial<SessionLogInput>) => {
-      const now = Date.now();
-      setState((prev) => ({
-        ...prev,
-        sessionLogs:{...prev.sessionLogs,[key]:updateSession(prev.sessionLogs[key],patch,now)}
-      }));
-    },
-    []
-  );
+  const handleUpdateSession = useCallback((key: string, patch: Partial<SessionLogInput>) => {
+    const now = Date.now();
+    setState((prev) => ({
+      ...prev,
+      sessionLogs: { ...prev.sessionLogs, [key]: updateSession(prev.sessionLogs[key], patch, now) },
+    }));
+  }, []);
 
   const handleUpdateSet = useCallback(
     (key: string, patch: Partial<SetLogInput>) => {
-      const row = computed.setLogs.find(s => s.key === key);
+      const row = computed.setLogs.find((s) => s.key === key);
       const now = Date.now();
       setState((prev) => {
         const existing = prev.setLogs[key] ?? {
@@ -410,13 +401,24 @@ export default function App() {
         if (next.rpe === null || ('rpeSource' in patch && patch.rpeSource === undefined)) {
           delete next.rpeSource;
         }
-        const session = row && sessionKey(row.week,row.day);
+        const session = row && sessionKey(row.week, row.day);
         const log = session ? prev.sessionLogs[session] : undefined;
         const entering = patch.actualLb != null || patch.actualReps != null || patch.rpe != null;
-        const track = entering && row && session && log?.status !== 'Done' && log?.status !== 'Skipped';
+        const track =
+          entering && row && session && log?.status !== 'Done' && log?.status !== 'Skipped';
         return {
           ...prev,
-          sessionLogs: track && session && row ? {...prev.sessionLogs,[session]:updateSession(log,{status:'In progress',lastExercise:row.exercisePlanKey},now)} : prev.sessionLogs,
+          sessionLogs:
+            track && session && row
+              ? {
+                  ...prev.sessionLogs,
+                  [session]: updateSession(
+                    log,
+                    { status: 'In progress', lastExercise: row.exercisePlanKey },
+                    now
+                  ),
+                }
+              : prev.sessionLogs,
           setLogs: {
             ...prev.setLogs,
             [key]: next,
@@ -442,29 +444,26 @@ export default function App() {
     }));
   }, []);
 
-  const handleUpdateGarmin = useCallback(
-    (dayIndex: number, patch: Partial<GarminDailyInput>) => {
-      setState((prev) => {
-        const existing = prev.garminDaily[dayIndex] ?? {
-          rhr: null,
-          hrv: null,
-          vo2: null,
-          sleepH: null,
-          bodyWtLb: null,
-          fatigue: null,
-          notes: '',
-        };
-        return {
-          ...prev,
-          garminDaily: {
-            ...prev.garminDaily,
-            [dayIndex]: { ...existing, ...patch },
-          },
-        };
-      });
-    },
-    []
-  );
+  const handleUpdateGarmin = useCallback((dayIndex: number, patch: Partial<GarminDailyInput>) => {
+    setState((prev) => {
+      const existing = prev.garminDaily[dayIndex] ?? {
+        rhr: null,
+        hrv: null,
+        vo2: null,
+        sleepH: null,
+        bodyWtLb: null,
+        fatigue: null,
+        notes: '',
+      };
+      return {
+        ...prev,
+        garminDaily: {
+          ...prev.garminDaily,
+          [dayIndex]: { ...existing, ...patch },
+        },
+      };
+    });
+  }, []);
 
   const handlePreviewGarminCsv = useCallback(
     (csvText: string, mode: GarminMergeMode) => previewIntervalsWellnessCsv(state, csvText, mode),
@@ -483,33 +482,37 @@ export default function App() {
     [state]
   );
 
-  const handleUpdateTreadmill = useCallback(
-    (week: number, patch: Partial<TreadmillTestInput>) => {
-      setState((prev) => {
-        const existing = prev.treadmillTests[week] ?? {
-          actualDate: '',
-          final5mHr: null,
-          rpe: null,
-          actualSpeed: null,
-          actualIncline: null,
-          actualMin: null,
-          notes: '',
-        };
-        return {
-          ...prev,
-          treadmillTests: {
-            ...prev.treadmillTests,
-            [week]: { ...existing, ...patch },
-          },
-        };
-      });
-    },
-    []
-  );
+  const handleUpdateTreadmill = useCallback((week: number, patch: Partial<TreadmillTestInput>) => {
+    setState((prev) => {
+      const existing = prev.treadmillTests[week] ?? {
+        actualDate: '',
+        final5mHr: null,
+        rpe: null,
+        actualSpeed: null,
+        actualIncline: null,
+        actualMin: null,
+        notes: '',
+      };
+      return {
+        ...prev,
+        treadmillTests: {
+          ...prev.treadmillTests,
+          [week]: { ...existing, ...patch },
+        },
+      };
+    });
+  }, []);
 
   // Demo mode (non-destructive, isolates all real blocks)
   const handleEnableDemo = useCallback(() => {
     if (isDemoMode) return;
+    previewSelection.current = {
+      week: pickedWeek,
+      day: selectedDay,
+      block: viewedBlockId,
+      followToday,
+    };
+    setFollowToday(false);
     stashRealWorkbookForDemo(workbookStore);
     const demoStore: MultiBlockWorkbookState = {
       version: 2,
@@ -521,12 +524,16 @@ export default function App() {
     setIsDemoMode(true);
     setPickedWeek(3);
     setSelectedDay('Tuesday');
-  }, [isDemoMode, workbookStore]);
+  }, [isDemoMode, workbookStore, pickedWeek, selectedDay, viewedBlockId, followToday]);
 
   const handleExitDemo = useCallback(() => {
     const restored = popRealWorkbookAfterDemo() ?? loadWorkbookStore();
     setWorkbookStore(restored);
-    setViewedBlockId(restored.activeBlockId);
+    const selection = previewSelection.current;
+    setPickedWeek(selection.week);
+    setSelectedDay(selection.day);
+    setFollowToday(selection.followToday);
+    setViewedBlockId(selection.block);
     setIsDemoMode(false);
   }, []);
 
@@ -596,12 +603,14 @@ export default function App() {
   );
 
   const handleJumpToToday = useCallback(() => {
+    setFollowToday(true);
     const info = detectTodayWeekAndDay(state.assumptions);
     setPickedWeek(info.week);
     setSelectedDay(info.day);
   }, [state.assumptions]);
 
   const handleSelectWeekDay = useCallback((week: number, day: DayOfWeek) => {
+    setFollowToday(false);
     setPickedWeek(week);
     setSelectedDay(day);
   }, []);
@@ -650,11 +659,24 @@ export default function App() {
     : timers.rest.running
       ? timers.rest.remainingSec
       : null;
-  const isRestPaused =
-    !timers.rest.running && timers.rest.remainingSec !== timers.rest.totalSec;
-  const inlineRest = activeTab==='today' && !timers.intervalState.running &&
-    computed.exercisePlans.some(ep=>ep.week===selectedWeek && ep.day===selectedDay && ep.key===timers.rest.ownerKey);
-  const timerBadgeSec = inlineRest ? null : runningTimerSec ?? (isRestPaused ? timers.rest.remainingSec : null);
+  const isRestPaused = !timers.rest.running && timers.rest.remainingSec !== timers.rest.totalSec;
+  const today = detectTodayWeekAndDay(state.assumptions, asOf);
+  const restDay =
+    followToday &&
+    computed.progress.week === selectedWeek &&
+    !computed.sessions.some(
+      (s) =>
+        s.week === selectedWeek &&
+        s.calendarDay === asOf.toLocaleDateString('en-US', { weekday: 'long' })
+    );
+  const inlineRest =
+    !restDay &&
+    activeTab === 'today' &&
+    !timers.intervalState.running &&
+    computed.exercisePlans.some((ep) => ep.week === selectedWeek && ep.day === selectedDay);
+  const timerBadgeSec = inlineRest
+    ? null
+    : (runningTimerSec ?? (isRestPaused ? timers.rest.remainingSec : null));
 
   return (
     <NavShell
@@ -680,13 +702,22 @@ export default function App() {
       viewedBlockId={currentBlock.id}
       onSelectViewedBlock={handleSelectViewedBlock}
     >
-      {!prefs.onboardingDismissed && (activeTab==='today'||activeTab==='more') &&
+      {!prefs.onboardingDismissed && (activeTab === 'today' || activeTab === 'more') && (
         <aside className="rounded-xl bg-cyan-400/10 px-3 py-2 text-sm flex items-center gap-2 mb-2">
-          <p>Set your start date in More → Training settings. Choose a workout on Today to begin.</p>
-          <button className="text-cyan-200 font-semibold" onClick={()=>setPrefs(p=>({...p,onboardingDismissed:true}))}>Dismiss</button>
-        </aside>}
+          <p>
+            Set your start date in More → Training settings. Choose a workout on Today to begin.
+          </p>
+          <button
+            className="text-cyan-200 font-semibold"
+            onClick={() => setPrefs((p) => ({ ...p, onboardingDismissed: true }))}
+          >
+            Dismiss
+          </button>
+        </aside>
+      )}
       {activeTab === 'today' && (
-        <details className="mb-2 text-sm text-slate-300"><summary>Phase details</summary>
+        <details className="mb-2 text-sm text-slate-300">
+          <summary>Phase details</summary>
           <ActivePhaseBanner
             assumptions={state.assumptions}
             week={selectedWeek}
@@ -708,6 +739,13 @@ export default function App() {
 
       {activeTab === 'today' && selectedWeekInfo.kind !== 'vacation' && (
         <TodayView
+          restDate={
+            restDay
+              ? computed.garminDays.find((d) => d.dayIndex === today.dayIndex)?.dateLabel
+              : undefined
+          }
+          reviewRequested={reviewRequested}
+          onReviewOpened={() => setReviewRequested(false)}
           computed={computed}
           week={selectedWeek}
           day={selectedDay}
@@ -750,13 +788,11 @@ export default function App() {
           autoStartRest={prefs.autoStartRestTimer}
           haptics={prefs.hapticsEnabled}
           focusMode={prefs.focusModeEnabled}
-          onToggleFocus={()=>setPrefs(p=>({...p, focusModeEnabled:!p.focusModeEnabled}))}
+          onToggleFocus={() => setPrefs((p) => ({ ...p, focusModeEnabled: !p.focusModeEnabled }))}
           currentBlockName={currentBlock.name}
           onOpenNextBlockDraft={handleOpenNextBlockDraft}
           newerBlockName={newerBlock?.name ?? null}
-          onJumpToNewerBlock={
-            newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined
-          }
+          onJumpToNewerBlock={newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined}
         />
       )}
 
@@ -772,14 +808,17 @@ export default function App() {
           currentBlockName={currentBlock.name}
           onOpenNextBlockDraft={handleOpenNextBlockDraft}
           newerBlockName={newerBlock?.name ?? null}
-          onJumpToNewerBlock={
-            newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined
-          }
+          onJumpToNewerBlock={newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined}
         />
       )}
 
       {activeTab === 'plan' && (
-        <PlanView selectedWeek={selectedWeek}
+        <PlanView
+          selectedWeek={selectedWeek}
+          onReview={(week, day) => {
+            setReviewRequested(true);
+            handleJumpToSession(week, day);
+          }}
           computed={computed}
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
@@ -811,8 +850,11 @@ export default function App() {
       {activeTab === 'more' && (
         <MoreView
           prefs={prefs}
-          onPreferences={patch=>{setPrefs(p=>({...p,...patch}));if(patch.onboardingDismissed===false)window.scrollTo(0,0)}}
-          onRecovery={()=>handleTabChange('track')}
+          onPreferences={(patch) => {
+            setPrefs((p) => ({ ...p, ...patch }));
+            if (patch.onboardingDismissed === false) window.scrollTo(0, 0);
+          }}
+          onRecovery={() => handleTabChange('track')}
           state={state}
           computed={computed}
           isDemoMode={isDemoMode}
@@ -846,9 +888,7 @@ export default function App() {
 
       <ExerciseSwapModal
         context={swapModalContext}
-        config={
-          swapModalTarget ? (state.exerciseConfigs[swapModalTarget.slotId] ?? null) : null
-        }
+        config={swapModalTarget ? (state.exerciseConfigs[swapModalTarget.slotId] ?? null) : null}
         computed={computed}
         assumptions={state.assumptions}
         onClose={() => setSwapModalTarget(null)}
@@ -899,9 +939,7 @@ export default function App() {
           setPrefs((p) => ({ ...p, autoStartRestTimer: !p.autoStartRestTimer }))
         }
         soundEnabled={prefs.timerSoundEnabled}
-        onToggleSound={() =>
-          setPrefs((p) => ({ ...p, timerSoundEnabled: !p.timerSoundEnabled }))
-        }
+        onToggleSound={() => setPrefs((p) => ({ ...p, timerSoundEnabled: !p.timerSoundEnabled }))}
         // A vacation week has no workout to log to
         onLogProtocolToSession={
           selectedWeekInfo.kind === 'vacation' ? undefined : handleLogProtocolToSession

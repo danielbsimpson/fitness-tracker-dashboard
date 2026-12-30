@@ -1,6 +1,6 @@
-import {useEffect,useRef} from 'react';
-import {elapsedSeconds} from '../engine/workout';
-import {formatMmSs} from '../hooks/useTimers';
+import { useEffect, useRef } from 'react';
+import { elapsedSeconds } from '../engine/workout';
+import { formatMmSs } from '../hooks/useTimers';
 import { AlertCircle, CheckCircle2, Trophy, TrendingUp, X } from 'lucide-react';
 import type { ComputedSession } from '../engine/types';
 
@@ -18,33 +18,54 @@ export function SessionRecapModal({
   open,
   session,
   onClose,
-  onResumeIncomplete, onConfirm, onReview, next,
+  onResumeIncomplete,
+  onConfirm,
+  onReview,
+  next,
 }: SessionRecapModalProps) {
-  const dialog=useRef<HTMLDialogElement>(null);
-  const reviewing=session.status!=='Done';
-  useEffect(()=>{
-    const node=dialog.current;
-    if(open) node?.showModal();
-    return ()=>node?.close();
-  },[open,reviewing]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const reviewing = session.status !== 'Done';
+  useEffect(() => {
+    const node = dialog.current;
+    if (open) node?.showModal();
+    return () => node?.close();
+  }, [open, reviewing]);
   if (!open) return null;
-  const {recap}=session;
-  const duration=session.finishedAt ? elapsedSeconds(session,session.finishedAt) : null;
-  const cardio=(session.actualMin ?? 0)>0 ? session.actualMin+' min · '+(session.actualMode || session.plannedCardio) : 'Unlogged';
-  if (reviewing) return <dialog ref={dialog} aria-label="Finish Review" onCancel={onClose} className="session-dialog p-5 space-y-4">
-    <h2 className="text-2xl font-bold">Finish Review</h2>
-    <p>{session.trainingFocus} · {recap.completedSets}/{recap.totalSets} sets</p>
-    {recap.incompleteExercises.map(item=><p key={item.exerciseId} className="text-amber-200">
-      {item.exerciseName} · Unlogged sets {item.unloggedSetNumbers.join(', ')}
-    </p>)}
-    <p>Cardio · {cardio}</p>
-    <p className="text-sm text-slate-300">Missing entries will stay blank.</p>
-    <div className="flex flex-wrap gap-2">
-      <button className="secondary" onClick={onResumeIncomplete}>Resume</button>
-      <button className="primary" onClick={onConfirm}>Confirm Finish</button>
-    </div>
-  </dialog>;
-
+  const { recap } = session;
+  const duration = session.finishedAt ? elapsedSeconds(session, session.finishedAt) : null;
+  const cardio =
+    (session.actualMin ?? 0) > 0
+      ? session.actualMin + ' min · ' + (session.actualMode || session.plannedCardio)
+      : 'Unlogged';
+  if (reviewing)
+    return (
+      <dialog
+        ref={dialog}
+        aria-label="Finish Review"
+        onCancel={onClose}
+        className="session-dialog p-5 space-y-4"
+      >
+        <h2 className="text-2xl font-bold">Finish Review</h2>
+        <p>
+          {session.trainingFocus} · {recap.completedSets}/{recap.totalSets} sets
+        </p>
+        {recap.incompleteExercises.map((item) => (
+          <p key={item.exerciseId} className="text-amber-200">
+            {item.exerciseName} · Unlogged sets {item.unloggedSetNumbers.join(', ')}
+          </p>
+        ))}
+        <p>Cardio · {cardio}</p>
+        <p className="text-sm text-slate-300">Missing entries will stay blank.</p>
+        <div className="flex flex-wrap gap-2">
+          <button className="secondary" onClick={onResumeIncomplete}>
+            Resume
+          </button>
+          <button className="primary" onClick={onConfirm}>
+            Confirm Finish
+          </button>
+        </div>
+      </dialog>
+    );
 
   return (
     <dialog className="session-dialog" aria-label="Session Recap" ref={dialog} onCancel={onClose}>
@@ -70,9 +91,22 @@ export function SessionRecapModal({
         </div>
 
         <div className="p-5 space-y-5">
-          <p>{duration!==null && <>Duration {formatMmSs(duration)} · </>}Cardio · {cardio}</p>
-          {next ? <section><h4 className="font-bold text-cyan-200">Next workout</h4>{next.dateLabel} · {next.trainingFocus} · {next.gym}</section>
-            : <section>End of block <button className="secondary" onClick={onReview}>Review block · Reassess</button></section>}
+          <p>
+            {duration !== null && <>Duration {formatMmSs(duration)} · </>}Cardio · {cardio}
+          </p>
+          {next ? (
+            <section>
+              <h4 className="font-bold text-cyan-200">Next workout</h4>
+              {next.dateLabel} · {next.trainingFocus} · {next.gym}
+            </section>
+          ) : (
+            <section>
+              End of block{' '}
+              <button className="secondary" onClick={onReview}>
+                Review block · Reassess
+              </button>
+            </section>
+          )}
           {/* Totals */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-2xl bg-white/[0.04] border border-white/8 p-3 text-center">
@@ -219,6 +253,7 @@ export function SessionRecapModal({
                         )}
                       </span>
                     </div>
+                    {item.recommendation && <p className="text-slate-300">{item.recommendation}</p>}
                     {item.interveningPrescriptionLabel && (
                       <div className="text-[10px] font-tabular text-amber-200/90">
                         Before then: {item.interveningPrescriptionLabel}
