@@ -133,6 +133,11 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
           : '',
       notes: typeof item.notes === 'string' ? item.notes : '',
     };
+    for (const field of ['startedAt','finishedAt'] as const) {
+      const value = item[field];
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) normalized[field] = value;
+    }
+    if (typeof item.lastExercise === 'string') normalized.lastExercise = item.lastExercise;
     if (VALID_GYMS.includes(item.gymOverride as GymLocation)) {
       normalized.gymOverride = item.gymOverride as GymLocation;
     }

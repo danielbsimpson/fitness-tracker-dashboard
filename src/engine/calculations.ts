@@ -737,6 +737,7 @@ export function findResumeTarget(
       session.status === 'In progress' || sessionEps.some((ep) => ep.completedSets > 0);
     if (!hasProgress) return null;
 
+    sessionEps.sort((a,b)=>Number(b.key===session.lastExercise)-Number(a.key===session.lastExercise));
     for (const ep of sessionEps) {
       if (ep.liveFeedback.nextSetKey && ep.liveFeedback.nextSetNumber !== null) {
         return {
@@ -841,6 +842,9 @@ export function computeWorkbook(
       avgHr: input?.avgHr ?? null,
       hardMin: input?.hardMin ?? null,
       status: input?.status ?? '',
+      startedAt: input?.startedAt,
+      finishedAt: input?.finishedAt,
+      lastExercise: input?.lastExercise,
       notes: input?.notes ?? '',
       recap: {
         completedSets: 0,

@@ -1,3 +1,4 @@
+import { updateSession } from './engine/workout';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivePhaseBanner } from './components/ActivePhaseBanner';
 import { AuthModal } from './components/AuthModal';
@@ -375,29 +376,19 @@ export default function App() {
 
   const handleUpdateSession = useCallback(
     (key: string, patch: Partial<SessionLogInput>) => {
-      setState((prev) => {
-        const existing = prev.sessionLogs[key] ?? {
-          actualMin: null,
-          actualMode: '',
-          avgHr: null,
-          hardMin: null,
-          status: '',
-          notes: '',
-        };
-        return {
-          ...prev,
-          sessionLogs: {
-            ...prev.sessionLogs,
-            [key]: { ...existing, ...patch },
-          },
-        };
-      });
+      const now = Date.now();
+      setState((prev) => ({
+        ...prev,
+        sessionLogs:{...prev.sessionLogs,[key]:updateSession(prev.sessionLogs[key],patch,now)}
+      }));
     },
     []
   );
 
   const handleUpdateSet = useCallback(
     (key: string, patch: Partial<SetLogInput>) => {
+      const row = computed.setLogs.find(s => s.key === key);
+      const now = Date.now();
       setState((prev) => {
         const existing = prev.setLogs[key] ?? {
           actualLb: null,
@@ -409,8 +400,13 @@ export default function App() {
         if (next.rpe === null || ('rpeSource' in patch && patch.rpeSource === undefined)) {
           delete next.rpeSource;
         }
+        const session = row && sessionKey(row.week,row.day);
+        const log = session ? prev.sessionLogs[session] : undefined;
+        const entering = patch.actualLb != null || patch.actualReps != null || patch.rpe != null;
+        const track = entering && row && session && log?.status !== 'Done' && log?.status !== 'Skipped';
         return {
           ...prev,
+          sessionLogs: track && session && row ? {...prev.sessionLogs,[session]:updateSession(log,{status:'In progress',lastExercise:row.exercisePlanKey},now)} : prev.sessionLogs,
           setLogs: {
             ...prev.setLogs,
             [key]: next,
@@ -418,7 +414,7 @@ export default function App() {
         };
       });
     },
-    []
+    [computed]
   );
 
   const handleAddSet = useCallback((week: number, slotId: string) => {
@@ -647,7 +643,9 @@ export default function App() {
       : null;
   const isRestPaused =
     !timers.rest.running && timers.rest.remainingSec !== timers.rest.totalSec;
-  const timerBadgeSec = runningTimerSec ?? (isRestPaused ? timers.rest.remainingSec : null);
+  const inlineRest = activeTab==='today' && !timers.intervalState.running &&
+    computed.exercisePlans.some(ep=>ep.week===selectedWeek && ep.day===selectedDay && ep.key===timers.rest.ownerKey);
+  const timerBadgeSec = inlineRest ? null : runningTimerSec ?? (isRestPaused ? timers.rest.remainingSec : null);
 
   return (
     <NavShell
@@ -661,8 +659,8 @@ export default function App() {
       onOpenTimer={() => setTimerOpen(true)}
       onExportXlsx={() => exportWorkbookToXlsx(state, computed, currentBlock)}
       timerBadgeText={timerBadgeSec !== null ? formatMmSs(timerBadgeSec) : null}
-      timerActive={runningTimerSec !== null}
-      timerRemainingSec={runningTimerSec}
+      timerActive={!inlineRest && runningTimerSec !== null}
+      timerRemainingSec={inlineRest ? null : runningTimerSec}
       syncStatus={cloudSync.syncStatus}
       userEmail={cloudSync.user?.email ?? null}
       onOpenAuth={() => setAuthModalOpen(true)}
@@ -736,6 +734,8 @@ export default function App() {
             noRackSquatLimitLb: state.assumptions.noRackSquatLimitLb,
           }}
           autoStartRest={prefs.autoStartRestTimer}
+          focusMode={prefs.focusModeEnabled}
+          onToggleFocus={()=>setPrefs(p=>({...p, focusModeEnabled:!p.focusModeEnabled}))}
           currentBlockName={currentBlock.name}
           onOpenNextBlockDraft={handleOpenNextBlockDraft}
           newerBlockName={newerBlock?.name ?? null}

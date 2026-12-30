@@ -1,3 +1,5 @@
+import {elapsedSeconds} from '../engine/workout';
+import {formatMmSs} from '../hooks/useTimers';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -96,6 +98,8 @@ interface TodayViewProps {
   ) => void;
   onClearTargetOverride: (week: number, day: DayOfWeek, exerciseId: string) => void;
   noRackLimits: Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
+  focusMode?: boolean;
+  onToggleFocus?: ()=>void;
   autoStartRest: boolean;
   currentBlockName?: string;
   onOpenNextBlockDraft?: () => void;
@@ -127,6 +131,16 @@ const isExerciseComplete = (ep: ComputedExercisePlan) =>
 const getVariationNoRackLift = (ep: ComputedExercisePlan) =>
   getVariationsForSlot(ep.exerciseId).find((v) => v.id === ep.activeVariationId)?.noRackLift;
 
+function Elapsed({session}:{session:ComputedSession}){
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setNow(Date.now()),1000);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  const seconds=elapsedSeconds(session,now);
+  return seconds===null?null:<strong className="font-tabular text-cyan-200" aria-label="Workout elapsed">{formatMmSs(seconds)}</strong>
+}
+
 export function TodayView({
   computed,
   week,
@@ -156,7 +170,7 @@ export function TodayView({
   onSetTargetOverride,
   onClearTargetOverride,
   noRackLimits,
-  autoStartRest,
+  focusMode, onToggleFocus, autoStartRest,
   currentBlockName,
   onOpenNextBlockDraft,
   newerBlockName,
@@ -197,10 +211,12 @@ export function TodayView({
   const handleResumeUnfinished = () => {
     if (!resumeTarget) return;
     const targetEpKey = exercisePlanKey(resumeTarget.week, resumeTarget.exerciseId);
-    setManualExpanded((prev) => ({ ...prev, [targetEpKey]: true }));
+
     if (!resumeTarget.isCurrentSession) {
       onSelectWeekDay(resumeTarget.week, resumeTarget.day);
     }
+    setWorking(sessionKey(resumeTarget.week,resumeTarget.day));
+    setManualExpanded({[targetEpKey]:true});
     setPendingScrollSetKey(resumeTarget.setKey);
   };
 
@@ -423,11 +439,17 @@ export function TodayView({
   const completedExercisesCount = dayExercises.filter(
     (ep) => isExerciseComplete(ep)
   ).length;
-  const allCompletedExpanded =
-    completedExercisesCount > 0 &&
-    dayExercises
-      .filter((ep) => isExerciseComplete(ep))
-      .every((ep) => Boolean(manualExpanded[ep.key]));
+  const [working,setWorking] = useState('');
+  const inWorkout = working === activeSession.key && activeSession.status === 'In progress';
+  const current = dayExercises.find(ep=>manualExpanded[ep.key])
+    ?? dayExercises.find(ep=>!isExerciseComplete(ep)) ?? dayExercises.at(-1);
+  const timerExercise = dayExercises.find(ep=>ep.key===rest.ownerKey) ?? current;
+  const jump = (ep:ComputedExercisePlan) => {
+    setManualExpanded({[ep.key]:true});
+    if (inWorkout) onUpdateSession(activeSession.key,{lastExercise:ep.key});
+    const row=ep.sets.find(s=>s.planActive && !s.isLogged) ?? ep.sets[0];
+    if(row) setPendingScrollSetKey(row.key);
+  };
 
   const totalSetsPlanned = dayExercises.reduce((acc, e) => acc + e.totalSets, 0);
   const totalSetsDone = dayExercises.reduce((acc, e) => acc + e.completedSets, 0);
@@ -451,11 +473,12 @@ export function TodayView({
   const cardioComplete = (activeSession.actualMin ?? 0) > 0;
   const isCardioExpanded = cardioManualOpen;
   const begin = (cardio = false) => {
+    setWorking(activeSession.key);
+    const unfinished = dayExercises.filter(ep=>!isExerciseComplete(ep));
+    const next = unfinished.find(ep=>ep.key===activeSession.lastExercise) ?? unfinished[0];
     onUpdateSession(activeSession.key, {status:'In progress'});
-    const next = dayExercises.flatMap(ep=>ep.sets).find(row=>row.planActive && !row.isLogged);
     if (!cardio && next) {
-      setManualExpanded({[next.exercisePlanKey]:true});
-      setPendingScrollSetKey(next.key);
+      jump(next);
     } else {
       setCardioManualOpen(true);
       requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#cardio input')?.focus());
@@ -534,6 +557,7 @@ export function TodayView({
       : sl.rpe !== null
         ? preserveRpeSource(sl)
         : 'estimated';
+    setWorking(activeSession.key);
     onUpdateSet(sl.key, {
       actualLb: nextLb,
       actualReps: nextReps,
@@ -736,24 +760,6 @@ export function TodayView({
     );
   };
 
-  const handleToggleExpandAllDone = () => {
-    const completedKeys = dayExercises
-      .filter((ep) => isExerciseComplete(ep))
-      .map((ep) => ep.key);
-    if (allCompletedExpanded) {
-      setManualExpanded((prev) => {
-        const next = { ...prev };
-        for (const k of completedKeys) delete next[k];
-        return next;
-      });
-    } else {
-      setManualExpanded((prev) => {
-        const next = { ...prev };
-        for (const k of completedKeys) next[k] = true;
-        return next;
-      });
-    }
-  };
 
   return (
     <div className="space-y-3">
@@ -1171,6 +1177,21 @@ export function TodayView({
         </div>
       )}
 
+      {inWorkout && <div className="workout-strip">
+        <div className="flex items-center gap-2 flex-wrap text-sm">
+          <Elapsed session={activeSession}/>
+          <span className="mr-auto">{totalSetsDone}/{totalSetsPlanned} sets</span>
+          <button onClick={()=>{setWorking('');window.scrollTo(0,0)}}>Leave</button>
+          <button className="primary" onClick={()=>handleStatusToggle('Done')}>Finish</button>
+        </div>
+        {current && <div className="flex gap-2 items-center">
+          <select className="control-input flex-1" aria-label="Jump to exercise" value={current.key} onChange={e=>jump(dayExercises.find(ep=>ep.key===e.target.value)!)}>
+          {dayExercises.map(ep=><option key={ep.key} value={ep.key}>{ep.exerciseName} · {ep.completedSets}/{ep.totalSets}</option>)}
+          </select>
+          <button className="text-xs text-cyan-200" aria-pressed={focusMode} onClick={onToggleFocus}>Focus Mode {focusMode?'on':'off'}</button>
+        </div>}
+        {timerExercise && renderRestTimer(timerExercise)}
+      </div>}
       {/* Cardio & Heart Rate Zone Card (Collapsible once logged) */}
       <div
         id="cardio"
@@ -1361,7 +1382,6 @@ export function TodayView({
         )}
       </div>
 
-      {/* Strength Pyramid Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2">
           <h3 className="font-display text-base font-bold text-white">
@@ -1373,17 +1393,6 @@ export function TodayView({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3">
-          {completedExercisesCount > 0 && (
-            <button
-              type="button"
-              onClick={handleToggleExpandAllDone}
-              className="text-xs font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer"
-            >
-              {allCompletedExpanded ? 'Collapse done' : 'Expand all'}
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Exercise Cards */}
@@ -1391,14 +1400,14 @@ export function TodayView({
         {dayExercises.map((ep) => {
           const isBw = ep.loadMode === 'Bodyweight';
           const isComplete = isExerciseComplete(ep);
-          const isExpanded =
-            focusedEpKey === ep.key ||
-            Boolean(pendingCollapse[ep.key]) ||
-            (manualExpanded[ep.key] !== undefined
-              ? manualExpanded[ep.key]
-              : !isComplete);
           const canAddSet = ep.totalSets < MAX_SETS_PER_EXERCISE;
           const noteOpen = Boolean(expandedNotes[ep.key]) || ep.notes.length > 0;
+          if(inWorkout && focusMode && ep!==current) return null;
+          const isExpanded = ep===current || (!inWorkout && (focusedEpKey===ep.key || !!pendingCollapse[ep.key]));
+          if(!isExpanded && !isComplete) return <button key={ep.key} className="glass-card w-full text-left rounded-xl p-4 flex justify-between gap-2" onClick={()=>jump(ep)}>
+            <strong>{ep.exerciseName}{(!ep.isAvailableAtGym || ep.noRackNote) && ' · Check equipment'}</strong>
+            <span>{ep.completedSets}/{ep.totalSets}</span>
+          </button>;
 
           if (!isExpanded) {
             return (
@@ -1409,9 +1418,7 @@ export function TodayView({
                 <div className="flex items-stretch">
                   <button
                     type="button"
-                    onClick={() =>
-                      setManualExpanded((prev) => ({ ...prev, [ep.key]: true }))
-                    }
+                    onClick={()=>jump(ep)}
                     className="flex-1 min-w-0 pl-4 pr-2 py-3.5 min-h-[60px] flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.03]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -1569,9 +1576,6 @@ export function TodayView({
                 {renderRpeConfirmBanner(ep, 'mx-3 mb-3')}
                 {renderRepeatedDifficultyBanner(ep, 'mx-3 mb-3')}
                 {renderPlateauBanner(ep, 'mx-3 mb-3')}
-                {rest.ownerKey === ep.key && (
-                  <div className="px-3 pb-3">{renderRestTimer(ep)}</div>
-                )}
               </div>
             );
           }
@@ -1849,7 +1853,7 @@ export function TodayView({
                   </div>
                 )}
 
-                {renderRestTimer(ep)}
+                {!inWorkout && ep===current && renderRestTimer(timerExercise ?? ep)}
 
                 {!ep.isAvailableAtGym && (
                   <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
@@ -1914,7 +1918,7 @@ export function TodayView({
                     isNextSet={ep.liveFeedback.nextSetKey === sl.key}
                     exerciseName={ep.exerciseName}
                     set={sl}
-                    onUpdate={(patch) => onUpdateSet(sl.key, patch)}
+                    onUpdate={(patch) => {setWorking(activeSession.key); onUpdateSet(sl.key, patch)}}
                     onLogSet={(rpe, confirmRpe) => handleQuickLogSet(ep, sl, rpe, confirmRpe)}
                     onTypedSetLogged={(collapseCard) => handleTypedSetLogged(ep, sl.rpe, collapseCard)}
                     onConfirmRpe={() => handleConfirmSetRpe(sl)}

@@ -279,6 +279,9 @@ export interface SessionLogInput {
   avgHr: number | null;
   hardMin: number | null;
   status: SessionStatus;
+  startedAt?: number;
+  finishedAt?: number;
+  lastExercise?: string;
   notes: string;
   gymOverride?: GymLocation;
   exerciseSwaps?: Record<string, SessionExerciseSwap>;
@@ -506,6 +509,9 @@ export interface ComputedSession {
   avgHr: number | null;
   hardMin: number | null;
   status: SessionStatus;
+  startedAt?: number;
+  finishedAt?: number;
+  lastExercise?: string;
   notes: string;
   recap: ComputedSessionRecap;
   recovery: SessionRecoveryContext;

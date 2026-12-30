@@ -221,3 +221,8 @@ main button {min-width:44px;cursor:pointer}
 .primary {background:#22d3ee;color:#07101e}
 .secondary {background:#1b293e;border:1px solid #64748b}
 main :focus {scroll-margin-block: 12rem}
+.workout-strip {position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:20;background:#0c1524;padding:4px 6px 6px;border-radius:14px;border:1px solid #38516a;box-shadow:0 6px 16px #02061488}
+.workout-strip [role=group] {margin-top:4px}
+.workout-strip [role=group] > .relative {flex-wrap:wrap;gap:3px;padding:3px}
+.workout-strip [role=group] .flex-1 {min-width:52px}
+@media(min-width:1024px){.workout-strip{top:0}}

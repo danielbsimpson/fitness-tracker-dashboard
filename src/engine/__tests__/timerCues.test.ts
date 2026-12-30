@@ -36,3 +36,10 @@ describe('Timer countdown warnings', () => {
     expect(dingsFor([9, 2, 2, 0])).toEqual([2]);
   });
 });
+it('keeps one cue sequence when the same timer is displayed again after navigation', () => {
+  const cue = createCountdownCue();
+  for (const seconds of [3, 2, 1]) {
+    expect(cue.shouldDing(seconds)).toBe(true);
+    expect(cue.shouldDing(seconds)).toBe(false);
+  }
+});

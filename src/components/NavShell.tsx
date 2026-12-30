@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SyncStatus } from '../hooks/useCloudSync';
-import { formatMmSs } from '../hooks/useTimers';
+
 import { CountdownFlash } from './CountdownFlash';
 
 export type NavTab = 'today' | 'dashboard' | 'plan' | 'track' | 'more';
@@ -153,7 +153,7 @@ export function NavShell({
 
   const syncMeta = SYNC_STATUS_META[syncStatus];
   const SyncIcon = syncMeta.Icon;
-  const mobileTimerText = timerBadgeText ?? formatMmSs(90);
+  const mobileTimerText = timerBadgeText ?? 'Timer';
 
   const timerFlash = timerRemainingSec !== null && (
     <CountdownFlash running remainingSec={timerRemainingSec} className="rounded-xl" />
