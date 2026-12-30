@@ -467,6 +467,8 @@ export function useCloudSync({
           ...patch,
           lastStatus:
             patch.enabled === false ? 'disabled' : base.lastStatus,
+          lastError:
+            patch.enabled === false ? null : base.lastError,
         };
         const saved = await saveWellnessSyncConfig(user.uid, next);
         setWellnessSyncConfig(saved);

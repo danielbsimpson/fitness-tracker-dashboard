@@ -169,10 +169,8 @@ export function mergeActiveBlockGarminDaily(
       : {};
   const nextGarminDaily = {};
   for (const [k, v] of Object.entries(existingMap)) {
-    const idx = Number(k);
-    if (Number.isInteger(idx) && idx >= FIRST_DAY_INDEX && idx <= lastOffset) {
-      nextGarminDaily[String(idx)] = cleanGarminDay(v);
-    }
+    // Preserve all pre-existing entries (including manual fatigue/notes if timeline shifted)
+    nextGarminDaily[k] = cleanGarminDay(v);
   }
 
   let skippedOutOfRange = 0;
@@ -381,31 +379,38 @@ export async function runScheduledWellnessSync({
     initialTargetState = initialRoot.state ?? null;
   }
 
+  const buildSyncErrorDoc = (summary, errMsg) => ({
+    version: 1,
+    enabled: true,
+    mergeMode: effectiveMode,
+    updatedAt: safeNow,
+    lastSyncAt: safeNow,
+    lastStatus: 'error',
+    lastSummary: summary,
+    lastError: errMsg,
+    lastDaysUpdated: 0,
+    lastFieldsUpdated: 0,
+  });
+
   const range = computeSyncDateRange(initialTargetState?.assumptions, todayIso);
   if (!range) {
     const errMsg = 'Invalid week1Monday date in workbook assumptions.';
+    let writes = 0;
     if (!dryRun) {
-      await syncRef.set(
-        {
-          version: 1,
-          enabled: true,
-          mergeMode: effectiveMode,
-          updatedAt: safeNow,
-          lastSyncAt: safeNow,
-          lastStatus: 'error',
-          lastSummary: 'Sync failed: invalid timeline configuration.',
-          lastError: errMsg,
-          lastDaysUpdated: 0,
-          lastFieldsUpdated: 0,
-        },
-        { merge: true }
-      );
+      writes = await db.runTransaction(async (tx) => {
+        const txSyncSnap = await tx.get(syncRef);
+        if (!txSyncSnap.exists || txSyncSnap.data()?.enabled !== true) return 0;
+        tx.set(syncRef, buildSyncErrorDoc('Sync failed: invalid timeline configuration.', errMsg), {
+          merge: true,
+        });
+        return 1;
+      });
     }
     return {
-      status: 'error',
+      status: writes === 0 && !dryRun ? 'disabled' : 'error',
       mode: effectiveMode,
       dryRun,
-      writes: dryRun ? 0 : 1,
+      writes,
       error: errMsg,
       fetched: 0,
       daysUpdated: 0,
@@ -416,30 +421,41 @@ export async function runScheduledWellnessSync({
     };
   }
 
+  const encodedAuth = Buffer.from(`API_KEY:${apiKey}`).toString('base64');
   const recordFetchError = async (rawErr) => {
-    const sanitized = sanitizeSyncErrorMessage(rawErr, [apiKey, uid]);
+    const sanitized = sanitizeSyncErrorMessage(rawErr, [apiKey, uid, encodedAuth]);
+    let writes = 0;
     if (!dryRun) {
-      await syncRef.set(
-        {
-          version: 1,
-          enabled: true,
-          mergeMode: effectiveMode,
-          updatedAt: safeNow,
-          lastSyncAt: safeNow,
-          lastStatus: 'error',
-          lastSummary: 'Scheduled wellness sync failed. Will retry next run.',
-          lastError: sanitized,
-          lastDaysUpdated: 0,
-          lastFieldsUpdated: 0,
-        },
-        { merge: true }
-      );
+      writes = await db.runTransaction(async (tx) => {
+        const txSyncSnap = await tx.get(syncRef);
+        if (!txSyncSnap.exists || txSyncSnap.data()?.enabled !== true) return 0;
+        tx.set(
+          syncRef,
+          buildSyncErrorDoc('Scheduled wellness sync failed. Will retry next run.', sanitized),
+          { merge: true }
+        );
+        return 1;
+      });
+    }
+    if (writes === 0 && !dryRun) {
+      return {
+        status: 'disabled',
+        mode: effectiveMode,
+        dryRun,
+        writes: 0,
+        fetched: 0,
+        daysUpdated: 0,
+        fieldsUpdated: 0,
+        skippedOutOfRange: 0,
+        skippedInvalidDate: 0,
+        skippedMalformed: 0,
+      };
     }
     return {
       status: 'error',
       mode: effectiveMode,
       dryRun,
-      writes: dryRun ? 0 : 1,
+      writes,
       error: sanitized,
       fetched: 0,
       daysUpdated: 0,
@@ -452,7 +468,7 @@ export async function runScheduledWellnessSync({
 
   let rawJson;
   try {
-    const authHeader = `Basic ${Buffer.from(`API_KEY:${apiKey}`).toString('base64')}`;
+    const authHeader = `Basic ${encodedAuth}`;
     const url = `https://intervals.icu/api/v1/athlete/0/wellness?oldest=${range.oldestIso}&newest=${range.newestIso}`;
     const res = await fetchImpl(url, {
       headers: { Authorization: authHeader },
@@ -460,7 +476,11 @@ export async function runScheduledWellnessSync({
     if (!res?.ok) {
       return await recordFetchError(`Wellness API returned HTTP ${res?.status ?? 'error'}.`);
     }
-    rawJson = await res.json();
+    try {
+      rawJson = await res.json();
+    } catch {
+      return await recordFetchError('Malformed JSON response from wellness API.');
+    }
   } catch (err) {
     return await recordFetchError(err instanceof Error ? err.message : 'Network error fetching wellness data.');
   }
@@ -532,18 +552,10 @@ export async function runScheduledWellnessSync({
       if (!dryRun) {
         tx.set(
           syncRef,
-          {
-            version: 1,
-            enabled: true,
-            mergeMode: effectiveMode,
-            updatedAt: safeNow,
-            lastSyncAt: safeNow,
-            lastStatus: 'error',
-            lastSummary: 'Sync aborted: Firestore bounds exceeded.',
-            lastError: sanitizeSyncErrorMessage(merged.error, [apiKey, uid]),
-            lastDaysUpdated: 0,
-            lastFieldsUpdated: 0,
-          },
+          buildSyncErrorDoc(
+            'Sync aborted: Firestore bounds exceeded.',
+            sanitizeSyncErrorMessage(merged.error, [apiKey, uid, encodedAuth])
+          ),
           { merge: true }
         );
       }

@@ -206,6 +206,24 @@ describe('opt-in scheduled daily wellness sync via Firebase (#29)', () => {
       rpeSource: 'confirmed',
       notes: 'Keep me',
     };
+    b2State.sessionLogs['w1-Tuesday'] = {
+      actualMin: 30,
+      actualMode: 'Elliptical',
+      avgHr: 150,
+      hardMin: 0,
+      status: 'Done',
+      notes: 'Keep session',
+    };
+    b2State.exerciseNotes['w1-bench-press'] = 'Keep note';
+    b2State.treadmillTests[1] = {
+      actualDate: '2027-01-07',
+      final5mHr: 146,
+      rpe: 5,
+      actualSpeed: 3.2,
+      actualIncline: 5,
+      actualMin: 20,
+      notes: 'Keep test',
+    };
     b2State.garminDaily[0] = {
       rhr: 66,
       hrv: 49,
@@ -214,6 +232,16 @@ describe('opt-in scheduled daily wellness sync via Firebase (#29)', () => {
       bodyWtLb: null,
       fatigue: 4,
       notes: 'Tired after flight',
+    };
+    // Pre-existing out-of-range entry with manual note/fatigue must NOT be silently deleted
+    b2State.garminDaily[-20] = {
+      rhr: 64,
+      hrv: null,
+      vo2: null,
+      sleepH: null,
+      bodyWtLb: null,
+      fatigue: 3,
+      notes: 'Historical manual entry',
     };
 
     const { db, store, writes } = createMockFirestore(
@@ -286,6 +314,10 @@ describe('opt-in scheduled daily wellness sync via Firebase (#29)', () => {
     expect(updatedB2.garminDaily[1].bodyWtLb).toBe(180.8);
     expect(updatedB2.garminDaily[1].rhr).toBeNull();
     expect(updatedB2.setLogs['w1-bench-press-s1']?.actualLb).toBe(145);
+    expect(updatedB2.sessionLogs['w1-Tuesday']?.notes).toBe('Keep session');
+    expect(updatedB2.exerciseNotes['w1-bench-press']).toBe('Keep note');
+    expect(updatedB2.treadmillTests[1]?.final5mHr).toBe(146);
+    expect(updatedB2.garminDaily[-20]?.notes).toBe('Historical manual entry');
     expect(Object.keys(updatedB2.garminDaily).length).toBeLessThanOrEqual(280);
 
     // Sync status doc updated with aggregate summary
@@ -434,9 +466,32 @@ describe('opt-in scheduled daily wellness sync via Firebase (#29)', () => {
     });
     expect(retryOk.status).toBe('success');
     expect(errCase.store.get(SYNC_PATH)!.lastError).toBeNull();
+
+    // 4. Concurrent disable during a FAILING fetch must NOT re-enable sync
+    const raceFail = createMockFirestore(makeV2Docs({ enabled: true }));
+    const raceFailRes = await runScheduledWellnessSync({
+      db: raceFail.db,
+      uid: UID,
+      apiKey: API_KEY,
+      fetchImpl: async () => {
+        raceFail.store.set(SYNC_PATH, { ...raceFail.store.get(SYNC_PATH)!, enabled: false });
+        return {
+          ok: false,
+          status: 503,
+          async json() {
+            return {};
+          },
+        };
+      },
+      nowMs: 6000,
+      todayIso: '2027-01-06',
+    });
+    expect(raceFailRes.status).toBe('disabled');
+    expect(raceFailRes.writes).toBe(0);
+    expect(raceFail.store.get(SYNC_PATH)!.enabled).toBe(false);
   });
 
-  it('parses malformed rows cleanly and aligns client config schema with firestore.rules', () => {
+  it('parses malformed rows cleanly, preserves biometrics in fill-empty, enforces 280-key cap, and aligns config schema', () => {
     const parsed = parseIntervalsWellnessJson([
       { id: '2027-01-04', restingHR: 62, sleepSecs: 25200, weight: 80 },
       { id: '2027-02-30', restingHR: 60 },
@@ -448,17 +503,44 @@ describe('opt-in scheduled daily wellness sync via Firebase (#29)', () => {
 
     const state = createDefaultTrainingState();
     state.assumptions.week1Monday = '2027-01-04';
+    state.garminDaily[0] = {
+      rhr: 68, // already filled -> kept in fill-empty
+      hrv: null,
+      vo2: null,
+      sleepH: null,
+      bodyWtLb: null,
+      fatigue: 2,
+      notes: 'Keep',
+    };
     const merged = mergeActiveBlockGarminDaily(state, parsed, 'fill-empty');
     expect(merged.daysUpdated).toBe(1);
     expect(merged.nextGarminDaily[0]).toEqual({
-      rhr: 62,
+      rhr: 68,
       hrv: null,
       vo2: null,
       sleepH: 7,
       bodyWtLb: 176.4,
-      fatigue: null,
-      notes: '',
+      fatigue: 2,
+      notes: 'Keep',
     });
+
+    // 280-key cap error path
+    const bloated = createDefaultTrainingState();
+    bloated.assumptions.week1Monday = '2027-01-04';
+    for (let i = -300; i < -20; i++) {
+      bloated.garminDaily[i] = {
+        rhr: 60,
+        hrv: null,
+        vo2: null,
+        sleepH: null,
+        bodyWtLb: null,
+        fatigue: null,
+        notes: '',
+      };
+    }
+    const capped = mergeActiveBlockGarminDaily(bloated, parsed, 'overwrite-biometrics');
+    expect(capped.ok).toBe(false);
+    expect(capped.error).toContain('280');
 
     const cfg = serializeWellnessSyncConfig(defaultWellnessSyncConfig(), 1798494000000);
     expect(Object.keys(cfg).sort()).toEqual([

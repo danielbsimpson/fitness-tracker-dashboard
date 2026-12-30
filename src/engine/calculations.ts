@@ -466,6 +466,52 @@ function hasProgressBetween(
   return false;
 }
 
+function deriveTargetAdjustment(
+  targetEp: ComputedExercisePlan | undefined,
+  assumptions: GlobalAssumptions
+): {
+  suggestedOverride: NextTargetOverride | null;
+  suggestedLabel: string | null;
+  isApplied: boolean;
+  targetWeek: number | null;
+  targetWeekLabel: string | null;
+} {
+  if (!targetEp) {
+    return {
+      suggestedOverride: null,
+      suggestedLabel: null,
+      isApplied: false,
+      targetWeek: null,
+      targetWeekLabel: null,
+    };
+  }
+  const refLoadLb =
+    targetEp.loadMode === 'Bodyweight'
+      ? null
+      : (targetEp.calculatedBaseTopLb ?? targetEp.baseTopLb);
+  const refReps = targetEp.calculatedTargetFinalReps;
+  const suggestedOverride = computeSuggestedLighterOverride({
+    targetEp,
+    refLoadLb,
+    refReps,
+    assumptions,
+  });
+  const suggestedLabel = suggestedOverride
+    ? formatTargetLabel(targetEp.loadMode, suggestedOverride.loadLb, suggestedOverride.reps)
+    : null;
+  const isApplied = Boolean(
+    targetEp.isTargetOverridden &&
+      isSameTargetOverride(targetEp.targetOverride, suggestedOverride)
+  );
+  return {
+    suggestedOverride,
+    suggestedLabel,
+    isApplied,
+    targetWeek: targetEp.week,
+    targetWeekLabel: weekLabel(targetEp.week),
+  };
+}
+
 function buildPlateauReview(params: {
   history: ComparableDifficultyRecord[];
   isBodyweight: boolean;
@@ -509,78 +555,32 @@ function buildPlateauReview(params: {
     return null;
   }
 
-  const sessions: [PlateauSessionEvidence, PlateauSessionEvidence, PlateauSessionEvidence] = [
-    {
-      ...(last3[0].blockId ? { blockId: last3[0].blockId } : {}),
-      ...(last3[0].blockName ? { blockName: last3[0].blockName } : {}),
-      week: last3[0].week,
-      weekLabel: last3[0].weekLabel,
-      dateIso: last3[0].dateIso,
-      dateLabel: last3[0].dateLabel,
-      finalLb: last3[0].finalLb,
-      finalReps: last3[0].finalReps,
-      finalRpe: last3[0].finalRpe,
-      finalRpeSource: last3[0].finalRpeSource,
-      summary: last3[0].summary,
-    },
-    {
-      ...(last3[1].blockId ? { blockId: last3[1].blockId } : {}),
-      ...(last3[1].blockName ? { blockName: last3[1].blockName } : {}),
-      week: last3[1].week,
-      weekLabel: last3[1].weekLabel,
-      dateIso: last3[1].dateIso,
-      dateLabel: last3[1].dateLabel,
-      finalLb: last3[1].finalLb,
-      finalReps: last3[1].finalReps,
-      finalRpe: last3[1].finalRpe,
-      finalRpeSource: last3[1].finalRpeSource,
-      summary: last3[1].summary,
-    },
-    {
-      ...(last3[2].blockId ? { blockId: last3[2].blockId } : {}),
-      ...(last3[2].blockName ? { blockName: last3[2].blockName } : {}),
-      week: last3[2].week,
-      weekLabel: last3[2].weekLabel,
-      dateIso: last3[2].dateIso,
-      dateLabel: last3[2].dateLabel,
-      finalLb: last3[2].finalLb,
-      finalReps: last3[2].finalReps,
-      finalRpe: last3[2].finalRpe,
-      finalRpeSource: last3[2].finalRpeSource,
-      summary: last3[2].summary,
-    },
-  ];
+  const sessions = last3.map((s) => ({
+    ...(s.blockId ? { blockId: s.blockId } : {}),
+    ...(s.blockName ? { blockName: s.blockName } : {}),
+    week: s.week,
+    weekLabel: s.weekLabel,
+    dateIso: s.dateIso,
+    dateLabel: s.dateLabel,
+    finalLb: s.finalLb,
+    finalReps: s.finalReps,
+    finalRpe: s.finalRpe,
+    finalRpeSource: s.finalRpeSource,
+    summary: s.summary,
+  })) as [PlateauSessionEvidence, PlateauSessionEvidence, PlateauSessionEvidence];
 
-  const refLoadLb = targetEp
-    ? targetEp.loadMode === 'Bodyweight'
-      ? null
-      : (targetEp.calculatedBaseTopLb ?? targetEp.baseTopLb)
-    : null;
-  const refReps = targetEp ? targetEp.calculatedTargetFinalReps : last3[2].finalReps;
-  const suggestedOverride = targetEp
-    ? computeSuggestedLighterOverride({ targetEp, refLoadLb, refReps, assumptions })
-    : null;
-  const suggestedLabel =
-    suggestedOverride && targetEp
-      ? formatTargetLabel(targetEp.loadMode, suggestedOverride.loadLb, suggestedOverride.reps)
-      : null;
-  const isApplied = Boolean(
-    targetEp?.isTargetOverridden &&
-      isSameTargetOverride(targetEp.targetOverride, suggestedOverride)
-  );
+  const adj = deriveTargetAdjustment(targetEp, assumptions);
   const canAdjust = Boolean(targetEp && targetEp.completedSets === 0);
-  const targetWeek = targetEp?.week ?? null;
-  const targetWeekLabel = targetEp ? weekLabel(targetEp.week) : null;
   const reason = `No load, rep, or confirmed RPE improvement across ${sessions[0].weekLabel}, ${sessions[1].weekLabel}, and ${sessions[2].weekLabel} — consider adjusting your next target.`;
 
   return {
     sessions,
-    suggestedOverride,
-    suggestedLabel,
-    targetWeek,
-    targetWeekLabel,
+    suggestedOverride: adj.suggestedOverride,
+    suggestedLabel: adj.suggestedLabel,
+    targetWeek: adj.targetWeek,
+    targetWeekLabel: adj.targetWeekLabel,
     canAdjust,
-    isApplied,
+    isApplied: adj.isApplied,
     reason,
   };
 }
@@ -592,45 +592,34 @@ function buildRepeatedDifficultyReview(params: {
   assumptions: GlobalAssumptions;
 }): RepeatedDifficultyReview {
   const { sessions, alreadyReduced, targetEp, assumptions } = params;
-  const refLoadLb = targetEp
-    ? targetEp.loadMode === 'Bodyweight'
-      ? null
-      : (targetEp.calculatedBaseTopLb ?? targetEp.baseTopLb)
-    : null;
-  const refReps = targetEp
-    ? targetEp.calculatedTargetFinalReps
-    : sessions[1].finalReps;
-  const suggestedOverride =
-    !alreadyReduced && targetEp
-      ? computeSuggestedLighterOverride({ targetEp, refLoadLb, refReps, assumptions })
-      : null;
-  const suggestedLabel =
-    suggestedOverride && targetEp
-      ? formatTargetLabel(targetEp.loadMode, suggestedOverride.loadLb, suggestedOverride.reps)
-      : null;
-  const isApplied = Boolean(
-    targetEp?.isTargetOverridden &&
-      isSameTargetOverride(targetEp.targetOverride, suggestedOverride)
+  const adj = alreadyReduced
+    ? {
+        suggestedOverride: null,
+        suggestedLabel: null,
+        isApplied: false,
+        targetWeek: targetEp?.week ?? null,
+        targetWeekLabel: targetEp ? weekLabel(targetEp.week) : null,
+      }
+    : deriveTargetAdjustment(targetEp, assumptions);
+  const canApply = Boolean(
+    !alreadyReduced && adj.suggestedOverride !== null && targetEp && targetEp.completedSets === 0
   );
-  const canApply = Boolean(!alreadyReduced && suggestedOverride !== null && targetEp && targetEp.completedSets === 0);
-  const targetWeek = targetEp?.week ?? null;
-  const targetWeekLabel = targetEp ? weekLabel(targetEp.week) : null;
   const pairLabel = `${sessions[0].weekLabel} & ${sessions[1].weekLabel}`;
   const reason = alreadyReduced
     ? `Repeated difficulty across ${pairLabel} — automatic reduction already applied; no extra reduction stacked.`
-    : suggestedLabel
-      ? `Repeated difficulty across ${pairLabel} — review optional adjustment to ${suggestedLabel}.`
+    : adj.suggestedLabel
+      ? `Repeated difficulty across ${pairLabel} — review optional adjustment to ${adj.suggestedLabel}.`
       : `Repeated difficulty across ${pairLabel} — review before progressing.`;
 
   return {
     sessions,
     alreadyReduced,
-    suggestedOverride,
-    suggestedLabel,
-    targetWeek,
-    targetWeekLabel,
+    suggestedOverride: adj.suggestedOverride,
+    suggestedLabel: adj.suggestedLabel,
+    targetWeek: adj.targetWeek,
+    targetWeekLabel: adj.targetWeekLabel,
     canApply,
-    isApplied,
+    isApplied: adj.isApplied,
     reason,
   };
 }
@@ -2192,36 +2181,15 @@ export function computeWorkbook(
       nextRegularEp &&
       matchedNextWeek
     ) {
-      const refLoadLb =
-        nextRegularEp.loadMode === 'Bodyweight'
-          ? null
-          : (nextRegularEp.calculatedBaseTopLb ?? nextRegularEp.baseTopLb);
-      const refReps = nextRegularEp.calculatedTargetFinalReps;
-      const suggestedOverride = computeSuggestedLighterOverride({
-        targetEp: nextRegularEp,
-        refLoadLb,
-        refReps,
-        assumptions,
-      });
-      const suggestedLabel = suggestedOverride
-        ? formatTargetLabel(
-            nextRegularEp.loadMode,
-            suggestedOverride.loadLb,
-            suggestedOverride.reps
-          )
-        : null;
-      const isApplied = Boolean(
-        nextRegularEp.isTargetOverridden &&
-          isSameTargetOverride(nextRegularEp.targetOverride, suggestedOverride)
-      );
+      const adj = deriveTargetAdjustment(nextRegularEp, assumptions);
       ep.plateauReview = {
         ...ep.plateauReview,
-        suggestedOverride,
-        suggestedLabel,
-        targetWeek: nextRegularEp.week,
-        targetWeekLabel: weekLabel(nextRegularEp.week),
+        suggestedOverride: adj.suggestedOverride,
+        suggestedLabel: adj.suggestedLabel,
+        targetWeek: adj.targetWeek,
+        targetWeekLabel: adj.targetWeekLabel,
         canAdjust: nextRegularEp.completedSets === 0,
-        isApplied,
+        isApplied: adj.isApplied,
       };
     }
   }

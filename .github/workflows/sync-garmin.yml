@@ -45,7 +45,7 @@ jobs:
           INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           FIREBASE_USER_UID: ${{ secrets.FIREBASE_USER_UID }}
-          SYNC_MODE: ${{ github.event.inputs.mode || 'overwrite-biometrics' }}
+          SYNC_MODE: ${{ github.event.inputs.mode }}
         run: |
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             node scripts/sync-intervals-garmin.mjs --dry-run
