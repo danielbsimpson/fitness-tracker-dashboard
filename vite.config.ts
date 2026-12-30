@@ -20,6 +20,20 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: basePath,
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('/node_modules/')) return;
+            if (/\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+            // Firestore and its regular expression engine exceed the chunk budget together.
+            if (id.includes('/re2js/')) return 're2js';
+            if (id.includes('/@firebase/firestore/')) return 'firestore';
+            if (id.includes('/@firebase/')) return 'firebase';
+          },
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),

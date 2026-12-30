@@ -1,5 +1,5 @@
 import { updateSession } from './engine/workout';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivePhaseBanner } from './components/ActivePhaseBanner';
 import { AuthModal } from './components/AuthModal';
 import { ExerciseSwapModal, type SwapModalContext } from './components/ExerciseSwapModal';
@@ -35,7 +35,6 @@ import {
   type ApplySwapParams,
 } from './engine/swaps';
 import { clearTargetOverride, setTargetOverride } from './engine/targetOverrides';
-import { exportWorkbookToXlsx } from './engine/excelExport';
 import { confirmNextBlockDraft, generateNextBlockDraft } from './engine/nextBlockDraft';
 import {
   mergeGarminDaily,
@@ -84,12 +83,28 @@ import type {
 import { preferredScrollBehavior } from './hooks/feedback';
 import { useCloudSync } from './hooks/useCloudSync';
 import { formatMmSs, useTimers } from './hooks/useTimers';
-import { DashboardView } from './views/DashboardView';
-import { MoreView } from './views/MoreView';
-import { PlanView } from './views/PlanView';
 import { TodayView } from './views/TodayView';
-import { TrackView } from './views/TrackView';
 import { VacationWeekView } from './views/VacationWeekView';
+
+const DashboardView = lazy(() =>
+  import('./views/DashboardView').then((module) => ({ default: module.DashboardView }))
+);
+const MoreView = lazy(() =>
+  import('./views/MoreView').then((module) => ({ default: module.MoreView }))
+);
+const PlanView = lazy(() =>
+  import('./views/PlanView').then((module) => ({ default: module.PlanView }))
+);
+const TrackView = lazy(() =>
+  import('./views/TrackView').then((module) => ({ default: module.TrackView }))
+);
+
+async function exportWorkbookToXlsx(
+  ...args: Parameters<typeof import('./engine/excelExport').exportWorkbookToXlsx>
+) {
+  const exporter = await import('./engine/excelExport');
+  exporter.exportWorkbookToXlsx(...args);
+}
 
 export default function App() {
   const [workbookStore, setWorkbookStore] = useState<MultiBlockWorkbookState>(() =>
@@ -796,89 +811,91 @@ export default function App() {
         />
       )}
 
-      {activeTab === 'dashboard' && (
-        <DashboardView
-          computed={computed}
-          assumptions={state.assumptions}
-          currentWeek={selectedWeek}
-          onJumpToSession={handleJumpToSession}
-          onUpdateAssumptions={handleUpdateAssumptions}
-          isDemoMode={isDemoMode}
-          onEnableDemo={handleEnableDemo}
-          currentBlockName={currentBlock.name}
-          onOpenNextBlockDraft={handleOpenNextBlockDraft}
-          newerBlockName={newerBlock?.name ?? null}
-          onJumpToNewerBlock={newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined}
-        />
-      )}
+      <Suspense fallback={<p role="status">Loading…</p>}>
+        {activeTab === 'dashboard' && (
+          <DashboardView
+            computed={computed}
+            assumptions={state.assumptions}
+            currentWeek={selectedWeek}
+            onJumpToSession={handleJumpToSession}
+            onUpdateAssumptions={handleUpdateAssumptions}
+            isDemoMode={isDemoMode}
+            onEnableDemo={handleEnableDemo}
+            currentBlockName={currentBlock.name}
+            onOpenNextBlockDraft={handleOpenNextBlockDraft}
+            newerBlockName={newerBlock?.name ?? null}
+            onJumpToNewerBlock={newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined}
+          />
+        )}
 
-      {activeTab === 'plan' && (
-        <PlanView
-          selectedWeek={selectedWeek}
-          onReview={(week, day) => {
-            setReviewRequested(true);
-            handleJumpToSession(week, day);
-          }}
-          computed={computed}
-          onUpdateSession={handleUpdateSession}
-          onUpdateSet={handleUpdateSet}
-          onUpdateExerciseNote={handleUpdateExerciseNote}
-          onSetTargetOverride={handleSetTargetOverride}
-          onClearTargetOverride={handleClearTargetOverride}
-          onJumpToSession={handleJumpToSession}
-        />
-      )}
+        {activeTab === 'plan' && (
+          <PlanView
+            selectedWeek={selectedWeek}
+            onReview={(week, day) => {
+              setReviewRequested(true);
+              handleJumpToSession(week, day);
+            }}
+            computed={computed}
+            onUpdateSession={handleUpdateSession}
+            onUpdateSet={handleUpdateSet}
+            onUpdateExerciseNote={handleUpdateExerciseNote}
+            onSetTargetOverride={handleSetTargetOverride}
+            onClearTargetOverride={handleClearTargetOverride}
+            onJumpToSession={handleJumpToSession}
+          />
+        )}
 
-      {activeTab === 'track' && (
-        <TrackView
-          computed={computed}
-          assumptions={state.assumptions}
-          onUpdateGarmin={handleUpdateGarmin}
-          onPreviewGarminCsv={handlePreviewGarminCsv}
-          onImportGarminCsv={handleImportGarminCsv}
-          onUpdateTreadmill={handleUpdateTreadmill}
-          onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
-          cloudSignedIn={Boolean(cloudSync.user)}
-          cloudOnline={cloudSync.isOnline}
-          wellnessSyncConfig={cloudSync.wellnessSyncConfig}
-          wellnessSyncBusy={cloudSync.wellnessSyncBusy}
-          onUpdateWellnessSync={cloudSync.updateWellnessSync}
-          onOpenAuth={() => setAuthModalOpen(true)}
-        />
-      )}
+        {activeTab === 'track' && (
+          <TrackView
+            computed={computed}
+            assumptions={state.assumptions}
+            onUpdateGarmin={handleUpdateGarmin}
+            onPreviewGarminCsv={handlePreviewGarminCsv}
+            onImportGarminCsv={handleImportGarminCsv}
+            onUpdateTreadmill={handleUpdateTreadmill}
+            onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
+            cloudSignedIn={Boolean(cloudSync.user)}
+            cloudOnline={cloudSync.isOnline}
+            wellnessSyncConfig={cloudSync.wellnessSyncConfig}
+            wellnessSyncBusy={cloudSync.wellnessSyncBusy}
+            onUpdateWellnessSync={cloudSync.updateWellnessSync}
+            onOpenAuth={() => setAuthModalOpen(true)}
+          />
+        )}
 
-      {activeTab === 'more' && (
-        <MoreView
-          prefs={prefs}
-          onPreferences={(patch) => {
-            setPrefs((p) => ({ ...p, ...patch }));
-            if (patch.onboardingDismissed === false) window.scrollTo(0, 0);
-          }}
-          onRecovery={() => handleTabChange('track')}
-          state={state}
-          computed={computed}
-          isDemoMode={isDemoMode}
-          onUpdateAssumptions={handleUpdateAssumptions}
-          onUpdateExerciseConfig={handleUpdateExerciseConfig}
-          onApplyPreset={handleApplyPreset}
-          onOpenSwapModal={(slotId) => setSwapModalTarget({ slotId })}
-          onExportXlsx={() => exportWorkbookToXlsx(state, computed, currentBlock)}
-          onExportJson={() => exportWorkbookStoreAsJson(workbookStore)}
-          onImportJson={handleImportJson}
-          onEnableDemo={handleEnableDemo}
-          onExitDemo={handleExitDemo}
-          onResetAll={handleResetAll}
-          syncStatus={cloudSync.syncStatus}
-          userEmail={cloudSync.user?.email ?? null}
-          lastSyncedAt={cloudSync.lastSyncedAt}
-          onOpenAuth={() => setAuthModalOpen(true)}
-          blocks={workbookStore.blocks}
-          activeBlockId={workbookStore.activeBlockId}
-          viewedBlockId={currentBlock.id}
-          onSelectViewedBlock={handleSelectViewedBlock}
-          onExportBlockXlsx={handleExportBlockXlsx}
-        />
-      )}
+        {activeTab === 'more' && (
+          <MoreView
+            prefs={prefs}
+            onPreferences={(patch) => {
+              setPrefs((p) => ({ ...p, ...patch }));
+              if (patch.onboardingDismissed === false) window.scrollTo(0, 0);
+            }}
+            onRecovery={() => handleTabChange('track')}
+            state={state}
+            computed={computed}
+            isDemoMode={isDemoMode}
+            onUpdateAssumptions={handleUpdateAssumptions}
+            onUpdateExerciseConfig={handleUpdateExerciseConfig}
+            onApplyPreset={handleApplyPreset}
+            onOpenSwapModal={(slotId) => setSwapModalTarget({ slotId })}
+            onExportXlsx={() => exportWorkbookToXlsx(state, computed, currentBlock)}
+            onExportJson={() => exportWorkbookStoreAsJson(workbookStore)}
+            onImportJson={handleImportJson}
+            onEnableDemo={handleEnableDemo}
+            onExitDemo={handleExitDemo}
+            onResetAll={handleResetAll}
+            syncStatus={cloudSync.syncStatus}
+            userEmail={cloudSync.user?.email ?? null}
+            lastSyncedAt={cloudSync.lastSyncedAt}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            blocks={workbookStore.blocks}
+            activeBlockId={workbookStore.activeBlockId}
+            viewedBlockId={currentBlock.id}
+            onSelectViewedBlock={handleSelectViewedBlock}
+            onExportBlockXlsx={handleExportBlockXlsx}
+          />
+        )}
+      </Suspense>
 
       <NextBlockDraftModal
         draft={nextBlockDraft}
