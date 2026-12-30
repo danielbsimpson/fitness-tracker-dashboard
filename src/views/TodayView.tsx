@@ -1,5 +1,5 @@
 import {triggerHaptic} from '../hooks/feedback';
-import {elapsedSeconds} from '../engine/workout';
+import {elapsedSeconds,nextSession} from '../engine/workout';
 import {formatMmSs} from '../hooks/useTimers';
 import {
   AlertTriangle,
@@ -498,16 +498,6 @@ export function TodayView({
             : 'from-cyan-500/25 via-sky-500/10 to-transparent border-cyan-400/35 text-cyan-200'
           : 'from-lime-500/20 via-emerald-500/10 to-transparent border-lime-400/30 text-lime-200';
 
-  const handleStatusToggle = (next: SessionStatus) => {
-    const markingDone = next === 'Done' && activeSession.status !== 'Done';
-    onUpdateSession(sessionKey(week, day), {
-      status: activeSession.status === next ? '' : next,
-    });
-    if (markingDone) {
-      setRecapOpen(true);
-    }
-  };
-
   const handleFillExercisePlanned = (ep: ComputedExercisePlan) => {
     let anyLoggedNow = false;
     let skippedInvalid = false;
@@ -838,7 +828,7 @@ export function TodayView({
             {!isDropped && activeSession.status !== 'Done' && activeSession.status !== 'Skipped' ? <>
               <button className="primary" onClick={()=>begin()}>{activeSession.status || totalSetsDone || cardioComplete ? 'Resume Workout':'Start Workout'}</button>
               {!!dayExercises.length && <button className="secondary" onClick={()=>begin(true)}>Cardio first</button>}
-              <button className="secondary" onClick={()=>handleStatusToggle('Done')}>Finish</button>
+              <button className="secondary" onClick={()=>setRecapOpen(true)}>Finish</button>
             </> : activeSession.status === 'Done' ? <button className="secondary text-lime-300" onClick={()=>setRecapOpen(true)}>Completed · View Recap</button> : <strong>{isDropped?'Dropped':'Skipped'}</strong>}
           </div>
         </div>
@@ -855,7 +845,7 @@ export function TodayView({
               aria-label="Session status"
               value={activeSession.status}
               onChange={(e) =>
-                onUpdateSession(activeSession.key, {
+                e.target.value==='Done' ? setRecapOpen(true) : onUpdateSession(activeSession.key, {
                   status: e.target.value as SessionStatus,
                 })
               }
@@ -1185,7 +1175,7 @@ export function TodayView({
           <Elapsed session={activeSession}/>
           <span className="mr-auto">{totalSetsDone}/{totalSetsPlanned} sets</span>
           <button onClick={()=>{setWorking('');window.scrollTo(0,0)}}>Leave</button>
-          <button className="primary" onClick={()=>handleStatusToggle('Done')}>Finish</button>
+          <button className="primary" onClick={()=>setRecapOpen(true)}>Finish</button>
         </div>
         {current && <div className="flex gap-2 items-center">
           <select className="control-input flex-1" aria-label="Jump to exercise" value={current.key} onChange={e=>jump(dayExercises.find(ep=>ep.key===e.target.value)!)}>
@@ -1993,6 +1983,7 @@ export function TodayView({
         })}
       </div>
 
+      <div id="block-review" tabIndex={-1}/>
       {activeSession.phase === 'Reassess' && (
         <ReassessReviewPanel
           reassess={computed.reassess}
@@ -2007,19 +1998,26 @@ export function TodayView({
         open={recapOpen}
         session={activeSession}
         onClose={() => setRecapOpen(false)}
-        onResumeIncomplete={
-          activeSession.recap.incompleteExercises.length > 0
-            ? () => {
-                const firstInc = activeSession.recap.incompleteExercises[0];
-                const ep = dayExercises.find((e) => e.exerciseId === firstInc.exerciseId);
-                if (!ep) return;
-                setManualExpanded((prev) => ({ ...prev, [ep.key]: true }));
-                if (ep.liveFeedback.nextSetKey) {
-                  setPendingScrollSetKey(ep.liveFeedback.nextSetKey);
-                }
-              }
-            : undefined
-        }
+        next={nextSession(computed.sessions,activeSession)}
+        onReview={()=>{
+          setRecapOpen(false);
+          onSelectWeekDay(12,'Friday');
+          requestAnimationFrame(()=>document.getElementById('block-review')?.scrollIntoView({block:'center'}));
+        }}
+        onConfirm={()=>{
+          onUpdateSession(activeSession.key,{status:'Done'});
+          triggerHaptic('milestone',!!haptics);
+          if(dayExercises.some(ep=>ep.key===rest.ownerKey)) restControls.reset();
+        }}
+        onResumeIncomplete={()=>{
+          setRecapOpen(false);
+          const first=dayExercises.find(ep=>!isExerciseComplete(ep));
+          if(first){
+            setWorking(activeSession.key);
+            onUpdateSession(activeSession.key,{status:'In progress'});
+            jump(first);
+          } else if(!cardioComplete) begin(true);
+        }}
       />
     </div>
   );

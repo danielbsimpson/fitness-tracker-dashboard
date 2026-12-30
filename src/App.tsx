@@ -628,7 +628,6 @@ export default function App() {
       handleUpdateSession(sessionKey(selectedWeek, selectedDay), {
         actualMin: minutes,
         actualMode: modeLabel,
-        status: 'Done',
       });
       setTimerOpen(false);
       handleTabChange('today');

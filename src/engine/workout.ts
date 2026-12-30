@@ -1,4 +1,4 @@
-import type { SessionLogInput } from './types';
+import type { ComputedSession, SessionLogInput } from './types';
 
 type Timing = { startedAt?: number; finishedAt?: number };
 
@@ -25,4 +25,8 @@ export function updateSession(previous: SessionLogInput | undefined, patch: Part
     delete next.finishedAt;
   }
   return next;
+}
+
+export function nextSession(sessions: ComputedSession[], current: ComputedSession) {
+  return sessions.find(s => s.calendarDay && s.dateIso > current.dateIso && s.status !== 'Done' && s.status !== 'Skipped');
 }

@@ -1,29 +1,53 @@
-import { AlertCircle, CheckCircle2, Play, Trophy, TrendingUp, X } from 'lucide-react';
+import {useEffect,useRef} from 'react';
+import {elapsedSeconds} from '../engine/workout';
+import {formatMmSs} from '../hooks/useTimers';
+import { AlertCircle, CheckCircle2, Trophy, TrendingUp, X } from 'lucide-react';
 import type { ComputedSession } from '../engine/types';
 
 interface SessionRecapModalProps {
   open: boolean;
   session: ComputedSession;
   onClose: () => void;
-  onResumeIncomplete?: () => void;
+  onResumeIncomplete: () => void;
+  onConfirm: () => void;
+  onReview: () => void;
+  next?: ComputedSession;
 }
 
 export function SessionRecapModal({
   open,
   session,
   onClose,
-  onResumeIncomplete,
+  onResumeIncomplete, onConfirm, onReview, next,
 }: SessionRecapModalProps) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const reviewing=session.status!=='Done';
+  useEffect(()=>{
+    const node=dialog.current;
+    if(open) node?.showModal();
+    return ()=>node?.close();
+  },[open,reviewing]);
   if (!open) return null;
-  const { recap } = session;
+  const {recap}=session;
+  const duration=session.finishedAt ? elapsedSeconds(session,session.finishedAt) : null;
+  const cardio=(session.actualMin ?? 0)>0 ? session.actualMin+' min · '+(session.actualMode || session.plannedCardio) : 'Unlogged';
+  if (reviewing) return <dialog ref={dialog} aria-label="Finish Review" onCancel={onClose} className="session-dialog p-5 space-y-4">
+    <h2 className="text-2xl font-bold">Finish Review</h2>
+    <p>{session.trainingFocus} · {recap.completedSets}/{recap.totalSets} sets</p>
+    {recap.incompleteExercises.map(item=><p key={item.exerciseId} className="text-amber-200">
+      {item.exerciseName} · Unlogged sets {item.unloggedSetNumbers.join(', ')}
+    </p>)}
+    <p>Cardio · {cardio}</p>
+    <p className="text-sm text-slate-300">Missing entries will stay blank.</p>
+    <div className="flex flex-wrap gap-2">
+      <button className="secondary" onClick={onResumeIncomplete}>Resume</button>
+      <button className="primary" onClick={onConfirm}>Confirm Finish</button>
+    </div>
+  </dialog>;
+
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Session Recap"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-    >
+    <dialog className="session-dialog" aria-label="Session Recap" ref={dialog} onCancel={onClose}>
       <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#0D1320] border border-white/12 shadow-2xl">
         <div className="sticky top-0 z-10 px-5 py-4 bg-[#0D1320]/95 backdrop-blur border-b border-white/8 flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -46,6 +70,9 @@ export function SessionRecapModal({
         </div>
 
         <div className="p-5 space-y-5">
+          <p>{duration!==null && <>Duration {formatMmSs(duration)} · </>}Cardio · {cardio}</p>
+          {next ? <section><h4 className="font-bold text-cyan-200">Next workout</h4>{next.dateLabel} · {next.trainingFocus} · {next.gym}</section>
+            : <section>End of block <button className="secondary" onClick={onReview}>Review block · Reassess</button></section>}
           {/* Totals */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-2xl bg-white/[0.04] border border-white/8 p-3 text-center">
@@ -138,19 +165,6 @@ export function SessionRecapModal({
                   <AlertCircle className="w-4 h-4" />
                   Incomplete Work ({recap.incompleteExercises.length})
                 </h4>
-                {onResumeIncomplete && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onResumeIncomplete();
-                    }}
-                    className="min-h-[34px] px-3 rounded-lg bg-cyan-400/20 hover:bg-cyan-400/30 text-cyan-100 border border-cyan-400/40 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Play className="w-3 h-3" />
-                    Resume
-                  </button>
-                )}
               </div>
               <p className="text-[11px] text-slate-400">
                 Unlogged sets were left blank and not auto-filled.
@@ -225,6 +239,6 @@ export function SessionRecapModal({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

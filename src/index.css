@@ -232,3 +232,5 @@ main :focus {scroll-margin-block: 12rem}
 .set-entry input::placeholder {color:#94a3b8}
 .set-entry input::-webkit-inner-spin-button {appearance:none}
 @media(max-width:360px){.set-entry > .grid {grid-template-columns:repeat(auto-fit,minmax(75px,1fr))}}
+.session-dialog {margin:auto;width:min(94vw,32rem);max-height:90dvh;background:#0d1320;color:white;border-radius:1.5rem;overflow-wrap:anywhere}
+.session-dialog::backdrop {background:#03060ec9}
