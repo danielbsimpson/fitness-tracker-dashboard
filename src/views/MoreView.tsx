@@ -28,11 +28,15 @@ import type {
   TrainingBlock,
   TrainingState,
 } from '../engine/types';
-import { SegmentedTabs, parseNullableNumber } from '../components/ui';
+import { parseNullableNumber } from '../components/ui';
 
-type MoreSubTab = 'assumptions' | 'guide' | 'data';
+import type {AppPreferences} from '../engine/storage';
+import {HistoryRow} from '../components/HistoryRow';
 
 interface MoreViewProps {
+  prefs: AppPreferences;
+  onPreferences:(patch:Partial<AppPreferences>)=>void;
+  onRecovery:()=>void;
   state: TrainingState;
   computed: ComputedWorkbook;
   isDemoMode: boolean;
@@ -61,6 +65,7 @@ interface MoreViewProps {
 }
 
 export function MoreView({
+  prefs,onPreferences,onRecovery,
   state,
   computed,
   isDemoMode,
@@ -84,7 +89,7 @@ export function MoreView({
   onSelectViewedBlock,
   onExportBlockXlsx,
 }: MoreViewProps) {
-  const [subTab, setSubTab] = useState<MoreSubTab>('assumptions');
+
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -119,25 +124,13 @@ export function MoreView({
             Configure & Manage
           </p>
           <h2 className="font-display text-2xl font-bold text-white tracking-tight mt-0.5">
-            Settings, Guide & Data
+            More
           </h2>
         </div>
 
-        <SegmentedTabs
-          value={subTab}
-          onChange={setSubTab}
-          options={[
-            { id: 'assumptions', label: 'Assumptions' },
-            { id: 'guide', label: 'START.HERE' },
-            { id: 'data', label: 'Data & Backup' },
-          ]}
-        />
       </div>
-
-      {/* ASSUMPTIONS */}
-      {subTab === 'assumptions' && (
-        <div className="space-y-5">
-          {/* Live HR Zone Summary */}
+<details className="settings-group glass-card rounded-2xl px-4"><summary>Training settings</summary>
+<div className="space-y-4 pb-4">          {/* Live HR Zone Summary */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             <div className="glass-card rounded-2xl p-3.5 text-center border border-white/8">
               <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Active Max HR</div>
@@ -171,11 +164,6 @@ export function MoreView({
             </div>
           </div>
 
-          {/* Global Settings Grid */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
-            <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
-              Global Training Settings
-            </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               <label className="space-y-1">
                 <span className="text-[10px] font-semibold uppercase text-slate-400">Week 1 Monday</span>
@@ -214,6 +202,56 @@ export function MoreView({
                   className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
                 />
               </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-teal-300">Active Phase</span>
+                <select
+                  value={a.activeMacroPhase}
+                  onChange={(e) =>
+                    onUpdateAssumptions({
+                      activeMacroPhase: Number(e.target.value) as 1 | 2 | 3 | 4,
+                    })
+                  }
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-teal-400/25 text-xs text-white cursor-pointer"
+                >
+                  <option value="1">Phase 1 (W0–12)</option>
+                  <option value="2">Phase 2 (W13–24)</option>
+                  <option value="3">Phase 3 (W25–36)</option>
+                  <option value="4">Phase 4 (W37–48+)</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-slate-400">Treadmill mph</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={a.treadmillSpeedMph}
+                  onChange={(e) => onUpdateAssumptions({ treadmillSpeedMph: parseNullableNumber(e.target.value) ?? a.treadmillSpeedMph })}
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-slate-400">Treadmill incline %</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={a.treadmillInclinePct}
+                  onChange={(e) => onUpdateAssumptions({ treadmillInclinePct: parseNullableNumber(e.target.value) ?? a.treadmillInclinePct })}
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-slate-400">Treadmill min</span>
+                <input
+                  type="number"
+                  value={a.treadmillTestMinutes}
+                  onChange={(e) => onUpdateAssumptions({ treadmillTestMinutes: parseNullableNumber(e.target.value) ?? a.treadmillTestMinutes })}
+                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                />
+              </label>
+            </div>
+</div></details>
+<details className="settings-group glass-card rounded-2xl px-4"><summary>Goals and progression</summary>
+<div className="space-y-4 pb-4">            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               <label className="space-y-1">
                 <span className="text-[10px] font-semibold uppercase text-slate-400">Phase 1 RHR Goal</span>
                 <input
@@ -270,35 +308,6 @@ export function MoreView({
                   className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase text-slate-400">Treadmill mph</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={a.treadmillSpeedMph}
-                  onChange={(e) => onUpdateAssumptions({ treadmillSpeedMph: parseNullableNumber(e.target.value) ?? a.treadmillSpeedMph })}
-                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase text-slate-400">Treadmill incline %</span>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={a.treadmillInclinePct}
-                  onChange={(e) => onUpdateAssumptions({ treadmillInclinePct: parseNullableNumber(e.target.value) ?? a.treadmillInclinePct })}
-                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase text-slate-400">Treadmill min</span>
-                <input
-                  type="number"
-                  value={a.treadmillTestMinutes}
-                  onChange={(e) => onUpdateAssumptions({ treadmillTestMinutes: parseNullableNumber(e.target.value) ?? a.treadmillTestMinutes })}
-                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
-                />
-              </label>
             </div>
 
             <div className="pt-3 border-t border-white/8 grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -332,23 +341,6 @@ export function MoreView({
             </div>
 
             <div className="pt-3 border-t border-white/8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase text-teal-300">Active Phase</span>
-                <select
-                  value={a.activeMacroPhase}
-                  onChange={(e) =>
-                    onUpdateAssumptions({
-                      activeMacroPhase: Number(e.target.value) as 1 | 2 | 3 | 4,
-                    })
-                  }
-                  className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-teal-400/25 text-xs text-white cursor-pointer"
-                >
-                  <option value="1">Phase 1 (W0–12)</option>
-                  <option value="2">Phase 2 (W13–24)</option>
-                  <option value="3">Phase 3 (W25–36)</option>
-                  <option value="4">Phase 4 (W37–48+)</option>
-                </select>
-              </label>
               <label className="space-y-1">
                 <span className="text-[10px] font-semibold uppercase text-teal-300">Warm-up Load %</span>
                 <input
@@ -416,9 +408,9 @@ export function MoreView({
                 />
               </label>
             </div>
-          </div>
-
-          {/* No-Rack Weight Limits */}
+</div></details>
+<details className="settings-group glass-card rounded-2xl px-4"><summary>Equipment and gyms</summary>
+<div className="space-y-4 pb-4">          {/* No-Rack Weight Limits */}
           <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
             <div>
               <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
@@ -492,7 +484,7 @@ export function MoreView({
               </h3>
             </div>
             <div className="overflow-x-auto max-h-[60vh]">
-              <table className="w-full text-left text-xs whitespace-nowrap">
+              <table className="history w-full text-left text-xs whitespace-nowrap">
                 <thead className="bg-[#0B101C] text-slate-400 uppercase tracking-wider text-[10px] border-b border-white/10 sticky top-0 z-10">
                   <tr>
                     <th className="px-3 py-3">Exercise</th>
@@ -509,8 +501,8 @@ export function MoreView({
                     const cfg = state.exerciseConfigs[ex.id];
                     const resolved = resolveExerciseVariation(ex, cfg);
                     return (
-                      <tr key={ex.id} className="hover:bg-white/[0.025]">
-                        <td className="px-3 py-2 font-medium text-white">
+                      <HistoryRow key={ex.id} title={resolved.name} info={ex.day}>
+<td data-field="Exercise" className="px-3 py-2 font-medium text-white">
                           <div>{resolved.name}</div>
                           {resolved.isSwapped && (
                             <div className="text-[10px] text-cyan-300/80">
@@ -518,7 +510,7 @@ export function MoreView({
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2">
+                        <td data-field="Swap" className="px-3 py-2">
                           <button
                             type="button"
                             onClick={() => onOpenSwapModal(ex.id)}
@@ -528,9 +520,10 @@ export function MoreView({
                             Swap
                           </button>
                         </td>
-                        <td className="px-3 py-2 text-slate-400">{ex.day.slice(0, 3)}</td>
-                        <td className="px-3 py-2">
+                        <td data-field="Day" className="px-3 py-2 text-slate-400">{ex.day.slice(0, 3)}</td>
+                        <td data-field="Load mode" className="px-3 py-2">
                           <select
+                        aria-label={resolved.name+" · Load mode"}
                             value={cfg.loadMode}
                             onChange={(e) =>
                               onUpdateExerciseConfig(ex.id, {
@@ -545,8 +538,9 @@ export function MoreView({
                             <option value="Bodyweight">Bodyweight</option>
                           </select>
                         </td>
-                        <td className="px-3 py-2">
+                        <td data-field="W1 Top lb" className="px-3 py-2">
                           <input
+                        aria-label={resolved.name+" · W1 Top lb"}
                             type="number"
                             disabled={cfg.loadMode === 'Bodyweight'}
                             placeholder="Blank"
@@ -559,8 +553,9 @@ export function MoreView({
                             className="w-20 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
                           />
                         </td>
-                        <td className="px-3 py-2">
+                        <td data-field="Inc lb" className="px-3 py-2">
                           <input
+                        aria-label={resolved.name+" · Inc lb"}
                             type="number"
                             step="0.5"
                             disabled={cfg.loadMode === 'Bodyweight'}
@@ -574,10 +569,10 @@ export function MoreView({
                             className="w-16 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
                           />
                         </td>
-                        <td className="px-3 py-2 font-tabular text-slate-400">
+                        <td data-field="Ratios" className="px-3 py-2 font-tabular text-slate-400">
                           {cfg.ratios.map((r) => `${(r * 100).toFixed(r * 100 % 1 === 0 ? 0 : 1)}%`).join(' / ')}
                         </td>
-                      </tr>
+                      </HistoryRow>
                     );
                   })}
                 </tbody>
@@ -588,61 +583,16 @@ export function MoreView({
               <p>Use lat pulldown for consistent load tracking; pull-ups: log added load only and note substitution.</p>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* START.HERE GUIDE */}
-      {subTab === 'guide' && (
-        <div className="space-y-4">
-          <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
-            <div className="flex items-center gap-2 text-cyan-300">
-              <BookOpen className="w-4 h-4" />
-              <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
-                10-Step Onboarding Guide
-              </h3>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {GUIDE_STEPS.map((g) => (
-                <div
-                  key={g.step}
-                  className="p-3.5 rounded-xl bg-white/[0.03] border border-white/6 space-y-1"
-                >
-                  <div className="font-display text-xs font-bold text-cyan-300">
-                    {g.step}
-                  </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">{g.detail}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {GUIDE_NOTES.map((n) => (
-              <div
-                key={n.title}
-                className={`glass-card rounded-2xl p-4 space-y-1.5 ${
-                  n.title.includes('Safety') ? 'border border-amber-400/30' : ''
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  {n.title.includes('Safety') && (
-                    <AlertTriangle className="w-4 h-4 text-amber-300" />
-                  )}
-                  <h4 className="font-display font-bold text-white text-sm">
-                    {n.title}
-                  </h4>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">{n.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* DATA & BACKUP */}
-      {subTab === 'data' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="glass-card rounded-2xl p-5 space-y-3 md:col-span-2 border border-cyan-400/25">
+</div></details>
+<details className="settings-group glass-card rounded-2xl px-4"><summary>Timers and notifications</summary>
+<div className="space-y-4 pb-4">
+{([['autoStartRestTimer','Auto-start rest timer'],['timerSoundEnabled','Timer sound'],['hapticsEnabled','Haptics'],['focusModeEnabled','Focus Mode']] as const).map(([field,label])=>
+<label className="flex gap-3 min-h-11 items-center" key={field}>
+<input type="checkbox" className="size-5 accent-cyan-400" checked={prefs[field]} onChange={e=>onPreferences({[field]:e.target.checked})}/>{label}
+</label>)}
+</div></details>
+<details className="settings-group glass-card rounded-2xl px-4"><summary>Integrations</summary>
+<div className="space-y-4 pb-4">          <div className="glass-card rounded-2xl p-5 space-y-3 md:col-span-2 border border-cyan-400/25">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -699,7 +649,9 @@ export function MoreView({
               </button>
             </div>
           </div>
-
+<button className="secondary" onClick={onRecovery}>Scheduled daily wellness sync · Recovery</button></div></details>
+<details className="settings-group glass-card rounded-2xl px-4"><summary>Backup and export</summary>
+<div className="space-y-4 pb-4">        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="glass-card rounded-2xl p-5 space-y-3 md:col-span-2 border border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -856,7 +808,7 @@ export function MoreView({
               Reset All Data
             </h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Clears every logged set, cardio session, Garmin entry, treadmill test, and restores default assumptions.
+              Clears every logged set, cardio session, Garmin entry, treadmill test, and restores default settings.
             </p>
             {!confirmReset ? (
               <button
@@ -890,7 +842,54 @@ export function MoreView({
             )}
           </div>
         </div>
-      )}
+</div></details>
+<details className="settings-group glass-card rounded-2xl px-4"><summary>Help and onboarding</summary>
+<div className="space-y-4 pb-4"><button className="secondary" onClick={()=>onPreferences({onboardingDismissed:false})}>Show setup guide</button>
+        <div className="space-y-4">
+          <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2 text-cyan-300">
+              <BookOpen className="w-4 h-4" />
+              <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
+                Setup and safety
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {GUIDE_STEPS.map((g) => (
+                <div
+                  key={g.step}
+                  className="p-3.5 rounded-xl bg-white/[0.03] border border-white/6 space-y-1"
+                >
+                  <div className="font-display text-xs font-bold text-cyan-300">
+                    {g.step}
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">{g.detail}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {GUIDE_NOTES.map((n) => (
+              <div
+                key={n.title}
+                className={`glass-card rounded-2xl p-4 space-y-1.5 ${
+                  n.title.includes('Safety') ? 'border border-amber-400/30' : ''
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {n.title.includes('Safety') && (
+                    <AlertTriangle className="w-4 h-4 text-amber-300" />
+                  )}
+                  <h4 className="font-display font-bold text-white text-sm">
+                    {n.title}
+                  </h4>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">{n.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+</div></details>
     </div>
   );
 }

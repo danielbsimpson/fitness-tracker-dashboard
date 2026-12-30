@@ -244,3 +244,6 @@ main :focus {scroll-margin-block: 12rem}
  .history tr {border-bottom:1px solid #334155}
  div:has(> table.history) {max-height:none;overflow:visible}
 }
+.settings-group > summary {font-size:1rem;padding:1rem 0;color:#cffafe}
+.settings-group label {min-width:0}
+.settings-group label > span {font-size:.8rem}

@@ -680,6 +680,11 @@ export default function App() {
       viewedBlockId={currentBlock.id}
       onSelectViewedBlock={handleSelectViewedBlock}
     >
+      {!prefs.onboardingDismissed && (activeTab==='today'||activeTab==='more') &&
+        <aside className="rounded-xl bg-cyan-400/10 px-3 py-2 text-sm flex items-center gap-2 mb-2">
+          <p>Set your start date in More → Training settings. Choose a workout on Today to begin.</p>
+          <button className="text-cyan-200 font-semibold" onClick={()=>setPrefs(p=>({...p,onboardingDismissed:true}))}>Dismiss</button>
+        </aside>}
       {activeTab === 'today' && (
         <details className="mb-2 text-sm text-slate-300"><summary>Phase details</summary>
           <ActivePhaseBanner
@@ -805,6 +810,9 @@ export default function App() {
 
       {activeTab === 'more' && (
         <MoreView
+          prefs={prefs}
+          onPreferences={patch=>{setPrefs(p=>({...p,...patch}));if(patch.onboardingDismissed===false)window.scrollTo(0,0)}}
+          onRecovery={()=>handleTabChange('track')}
           state={state}
           computed={computed}
           isDemoMode={isDemoMode}

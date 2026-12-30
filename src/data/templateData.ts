@@ -857,61 +857,12 @@ export function createDefaultTrainingState(): TrainingState {
 }
 
 export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
-  {
-    step: '0. Optional Warm-up Week (W0)',
-    detail:
-      'Use Week 0 before Week 1 Monday to groove technique with 2 light sets (~70% load, RPE 5–6), rehearse treadmill pace, and calibrate HR zones without altering Week 1 starting weights.',
-  },
-  {
-    step: '1. Set your dates',
-    detail:
-      'Assumptions: set Week 1 Monday before logging. Default is Jan 4, 2027 (Week 0 starts 7 days earlier). Reported values, target plate milestones, and maintenance rep range are editable.',
-  },
-  {
-    step: '2. Calibrate loads',
-    detail:
-      'Assumptions: enter heaviest-set loads for accessories (leave unknown blank); use a consistent load convention. Main pyramid weights are provisional.',
-  },
-  {
-    step: '3. Review the session',
-    detail:
-      'Weekly Plan: filter Week and Day. Monday apartment intervals; Tuesday office push; Wednesday office pull; Thursday apartment easy; Friday office legs. Weekends rest, and absorb up to two Break Days: tap Break Day on Today to push the rest of the week back a day. Away for a week? Take it as a Vacation Week: that week and all later ones move back two weeks, with a light Return Warm-up before you resume.',
-  },
-  {
-    step: '4. Log your sets',
-    detail:
-      'Set Log: enter actual load, reps, and RPE for active sets. For bodyweight enter reps and RPE only. For unilateral use load per hand/side and reps per side. Feeling good? Tap Add set on Today for a bonus set: it counts toward volume and best lifts, but not toward your next weight.',
-  },
-  {
-    step: '5. Progress & Maintain',
-    detail:
-      'Exercise Plan: increase weight if all sets are logged, final reps exceed target by one, and RPE is ≤ ceiling. At an apartment no-rack limit, add reps instead of weight. Main lifts (Bench 225, Squat 315, Deadlift 315) automatically switch to Maintain Mode once hitting target weight for 5–8 clean reps.',
-  },
-  {
-    step: '6. Manage volume & swap variations',
-    detail:
-      'W0 runs 2 light warm-up sets (58/wk). Weeks 1–2 trim accessory sets (80/wk); build weeks hit 97/wk; weeks 4, 8, 12 deload (61/wk). Tap Swap on any exercise to rotate joint-friendly, free-weight, or machine variations.',
-  },
-  {
-    step: '7. Log cardio',
-    detail:
-      'Weekly Plan: enter actual minutes, modality, mean HR, hard minutes, status and notes. Interval warm-up/recovery is included in total duration. Weeks 1–4 keep 1× weekly VO2 intervals; Build weeks 5–11 add a 2nd threshold or VO2 booster session (shifted to Friday on Thursday treadmill-test weeks).',
-  },
-  {
-    step: '8. Garmin entries',
-    detail:
-      'Garmin Daily: enter daily RHR, HRV (ms), VO2 max when updated, sleep hours, weight, fatigue and notes. Rolling averages use available observations in trailing calendar-day windows.',
-  },
-  {
-    step: '9. Treadmill tests',
-    detail:
-      'Every two weeks after baseline: use identical workload and final-five-minute HR. Enter actual settings and note deviations; the comparison requires matching speed, incline and duration.',
-  },
-  {
-    step: '10. Dashboard',
-    detail:
-      'Review weekly volume, recorded e1RM and goal comparison, cardio adherence, rolling resting HR, HRV, sleep and treadmill results. No actual data is prefilled.',
-  },
+  {step:'1. Set up in More',detail:'In Training settings, choose your Week 1 Monday and check your heart rate zones. Set your goals and review your equipment and starting loads.'},
+  {step:'2. Review your Program',detail:'Choose a week and open a workout by date. Week 0 is an optional warm-up. Use Workout options on Today to schedule a break or vacation.'},
+  {step:'3. Train on Today',detail:'Start with strength or cardio. Enter weight, reps and effort (RPE). Use reps and effort for bodyweight sets. Exercise options include swaps and planned values.'},
+  {step:'4. Finish your workout',detail:'Review missing sets and cardio before confirming. Open the recap again from Today.'},
+  {step:'5. Check Recovery',detail:'Use Garmin Daily for readings and Treadmill Tests for fixed-workload comparisons. Leave missing measurements blank.'},
+  {step:'6. Review Progress',detail:'Check completed workouts, actual lifts and estimates. Explore weekly trends and the roadmap.'},
 ];
 
 export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
