@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { MACRO_PHASES } from '../data/longTermRoadmap';
+import { MACRO_PHASES, getPhaseRhrRange, getPhaseVo2Target } from '../data/longTermRoadmap';
 import { resolveExerciseVariation } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES, GUIDE_NOTES, GUIDE_STEPS } from '../data/templateData';
 import { CALENDAR_DAYS, describeWeek, weekLabel } from './schedule';
@@ -148,6 +148,8 @@ export function buildWorkbookForXlsx(
     ['Interval upper % max', assumptions.intervalUpperPctMax],
     ['Aerobic low (bpm)', computed.hrZones.aerobicLow],
     ['Aerobic high (bpm)', computed.hrZones.aerobicHigh],
+    ['Threshold low (bpm)', computed.hrZones.thresholdLow],
+    ['Threshold high (bpm)', computed.hrZones.thresholdHigh],
     ['Interval low (bpm)', computed.hrZones.intervalLow],
     ['Interval high (bpm)', computed.hrZones.intervalHigh],
     ['Progression RPE ceiling', assumptions.progressionRpeCeiling],
@@ -463,6 +465,9 @@ export function buildWorkbookForXlsx(
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(guideRows), 'START.HERE');
 
   // 10. 4-Phase Roadmap
+  const vo2Baseline =
+    computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')?.baseline ??
+    assumptions.baselineVo2Max;
   const roadmapRows: Array<Array<string | number>> = [
     [
       'Phase',
@@ -470,6 +475,7 @@ export function buildWorkbookForXlsx(
       'Weeks',
       'RHR Start (bpm)',
       'RHR Target (bpm)',
+      'VO2 Target (ml/kg/min)',
       'VO2 Target Delta',
       'Treadmill Delta',
       'Weekly Cardio',
@@ -477,19 +483,23 @@ export function buildWorkbookForXlsx(
       'Maintenance Rule',
       'Graduation Criteria',
     ],
-    ...MACRO_PHASES.map((p) => [
-      `Phase ${p.phaseNumber}`,
-      p.name,
-      p.weeksRange,
-      p.rhrStartBpm,
-      p.rhrTargetBpm,
-      p.vo2DeltaLabel,
-      p.treadmillTargetDelta,
-      p.weeklyCardioRange,
-      p.strengthStrategy,
-      p.maintenanceRule,
-      p.graduationCriteria.join(' | '),
-    ]),
+    ...MACRO_PHASES.map((p) => {
+      const rhr = getPhaseRhrRange(p, assumptions);
+      return [
+        `Phase ${p.phaseNumber}`,
+        p.name,
+        p.weeksRange,
+        rhr.startBpm,
+        rhr.targetBpm,
+        getPhaseVo2Target(p, assumptions, vo2Baseline),
+        p.vo2DeltaLabel,
+        p.treadmillTargetDelta,
+        p.weeklyCardioRange,
+        p.strengthStrategy,
+        p.maintenanceRule,
+        p.graduationCriteria.join(' | '),
+      ];
+    }),
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(roadmapRows), '4-Phase Roadmap');
   return wb;

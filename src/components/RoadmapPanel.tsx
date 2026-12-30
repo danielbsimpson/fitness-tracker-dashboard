@@ -22,6 +22,7 @@ import {
   GraduationChecklist,
   StrengthStrategy,
   rhrTargetLabel,
+  vo2TargetLabel,
 } from './PhaseSections';
 import { CHART_TOOLTIP_STYLE, fmtNum } from './ui';
 
@@ -36,18 +37,51 @@ export function RoadmapPanel({
   assumptions,
   onUpdateAssumptions,
 }: RoadmapPanelProps) {
-  const latestRhr =
-    computed.dashboard.recoveryMilestones.find((m) => m.id === 'rhr')?.latest ?? null;
-  const latestVo2 =
-    computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')?.latest ?? null;
+  const rhrMilestone = computed.dashboard.recoveryMilestones.find((m) => m.id === 'rhr');
+  const vo2Milestone = computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2');
+  const latestRhr = rhrMilestone?.latest ?? null;
+  const latestVo2 = vo2Milestone?.latest ?? null;
+  const effectiveBaselineVo2 = vo2Milestone?.baseline ?? assumptions.baselineVo2Max;
 
-  const trajectory = buildMacroTrajectoryData(assumptions, latestRhr, latestVo2);
+  const trajectory = buildMacroTrajectoryData(
+    assumptions,
+    latestRhr,
+    latestVo2,
+    effectiveBaselineVo2
+  );
   const repRange = `${assumptions.strengthMaintenanceMinReps}–${assumptions.strengthMaintenanceMaxReps}`;
 
   return (
     <div className="space-y-6">
       {/* Hero Long-Term Goals Strip */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <div className="glass-card rounded-2xl p-4 sm:p-5 border border-lime-400/35">
+          <div className="flex items-center gap-2 text-lime-300 text-[11px] font-bold uppercase tracking-wider">
+            <Flame className="w-4 h-4" />
+            <span>VO2 Max Trajectory</span>
+          </div>
+          <div className="font-tabular text-xl sm:text-2xl font-bold text-white mt-2">
+            {effectiveBaselineVo2 !== null ? fmtNum(effectiveBaselineVo2, 1) : 'Garmin base'} → {assumptions.longTermVo2Target}
+            <span className="text-xs font-normal text-slate-400 ml-1">ml/kg/min</span>
+          </div>
+          <p className="text-xs text-slate-400 mt-1">
+            4-phase progression: {effectiveBaselineVo2 === null ? '~' : ''}{trajectory[0].targetVo2} → {trajectory[1].targetVo2} → {trajectory[2].targetVo2} → {trajectory[3].targetVo2} → {trajectory[4].targetVo2} ml/kg/min
+          </p>
+          <div className="text-[11px] font-tabular text-lime-200 mt-2.5 pt-2 border-t border-white/6">
+            {latestVo2 !== null ? (
+              <>
+                Latest: <strong>{fmtNum(latestVo2, 1)} ml/kg/min</strong>
+                {' · '}
+                {latestVo2 >= assumptions.longTermVo2Target
+                  ? '4-phase goal reached ✓'
+                  : `${fmtNum(assumptions.longTermVo2Target - latestVo2, 1)} to goal`}
+              </>
+            ) : (
+              <strong>Log Garmin VO2 to anchor baseline</strong>
+            )}
+          </div>
+        </div>
+
         <div className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-400/25">
           <div className="flex items-center gap-2 text-cyan-300 text-[11px] font-bold uppercase tracking-wider">
             <HeartPulse className="w-4 h-4" />
@@ -57,27 +91,10 @@ export function RoadmapPanel({
             {assumptions.baselineRhr} → {assumptions.longTermRhrTarget} bpm
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            4-phase progression: {assumptions.baselineRhr} → 60 → 56 → {assumptions.longTermRhrTarget} → ≤{Math.max(42, assumptions.longTermRhrTarget - 2)} bpm
+            4-phase progression: {trajectory[0].targetRhr} → {trajectory[1].targetRhr} → {trajectory[2].targetRhr} → {trajectory[3].targetRhr} → ≤{trajectory[4].targetRhr} bpm
           </p>
           <div className="text-[11px] font-tabular text-cyan-200 mt-2.5 pt-2 border-t border-white/6">
             Current 7d avg: <strong>{latestRhr !== null ? `${fmtNum(latestRhr, 1)} bpm` : 'Log Garmin daily'}</strong>
-          </div>
-        </div>
-
-        <div className="glass-card rounded-2xl p-4 sm:p-5 border border-lime-400/25">
-          <div className="flex items-center gap-2 text-lime-300 text-[11px] font-bold uppercase tracking-wider">
-            <Flame className="w-4 h-4" />
-            <span>VO2 Max Trajectory</span>
-          </div>
-          <div className="font-tabular text-xl sm:text-2xl font-bold text-white mt-2">
-            {assumptions.baselineVo2Max !== null ? `${fmtNum(assumptions.baselineVo2Max, 1)}` : '~45.5'} → {assumptions.longTermVo2Target}
-            <span className="text-xs font-normal text-slate-400 ml-1">ml/kg/min</span>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Target +8–10 ml/kg/min across 48 weeks via Zone 2 base & Norwegian 4×4 intervals
-          </p>
-          <div className="text-[11px] font-tabular text-lime-200 mt-2.5 pt-2 border-t border-white/6">
-            Latest reading: <strong>{latestVo2 !== null ? `${fmtNum(latestVo2, 1)} ml/kg/min` : 'Log Garmin VO2'}</strong>
           </div>
         </div>
 
@@ -237,23 +254,26 @@ export function RoadmapPanel({
 
               {/* Targets Row */}
               <div className="grid grid-cols-3 gap-2 text-center font-tabular">
+                <div className="p-2.5 rounded-xl bg-[#090D16] border border-lime-400/20">
+                  <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">VO2 Max</div>
+                  <div className="text-xs sm:text-sm font-bold text-lime-300 mt-0.5">
+                    {vo2TargetLabel(phase, assumptions, effectiveBaselineVo2)}
+                  </div>
+                  <div className="text-[9px] text-slate-500 mt-0.5">{phase.vo2DeltaLabel}</div>
+                </div>
                 <div className="p-2.5 rounded-xl bg-[#090D16] border border-white/8">
                   <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">RHR</div>
                   <div className="text-xs sm:text-sm font-bold text-cyan-300 mt-0.5">
                     {rhrTargetLabel(phase, assumptions)}
                   </div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[#090D16] border border-white/8">
-                  <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">VO2 Max</div>
-                  <div className="text-xs sm:text-sm font-bold text-lime-300 mt-0.5">
-                    {phase.vo2DeltaLabel}
-                  </div>
+                  <div className="text-[9px] text-slate-500 mt-0.5">bpm</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#090D16] border border-white/8">
                   <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">Cardio / Wk</div>
                   <div className="text-[11px] sm:text-xs font-bold text-white mt-0.5">
                     {phase.weeklyCardioRange.replace(' min/wk', 'm')}
                   </div>
+                  <div className="text-[9px] text-slate-500 mt-0.5">planned</div>
                 </div>
               </div>
 

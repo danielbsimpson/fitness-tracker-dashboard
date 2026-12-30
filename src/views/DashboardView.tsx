@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Target } from 'lucide-react';
 import { useState } from 'react';
 import { PhasePanel } from '../components/PhasePanel';
 import { ReassessReviewPanel } from '../components/ReassessReviewPanel';
@@ -6,13 +6,21 @@ import { RoadmapPanel } from '../components/RoadmapPanel';
 import { TelemetryPanel } from '../components/TelemetryPanel';
 import { SegmentedTabs } from '../components/ui';
 import { MACRO_PHASES } from '../data/longTermRoadmap';
-import type { ComputedWorkbook, GlobalAssumptions, MacroPhaseBlueprint } from '../engine/types';
+import { computeTimeHorizonProgress } from '../engine/dashboardProgress';
+import type {
+  ComputedWorkbook,
+  DayOfWeek,
+  GlobalAssumptions,
+  MacroPhaseBlueprint,
+} from '../engine/types';
 
 type DashboardTab = `phase-${MacroPhaseBlueprint['phaseNumber']}` | 'roadmap' | 'reassess';
 
 interface DashboardViewProps {
   computed: ComputedWorkbook;
   assumptions: GlobalAssumptions;
+  currentWeek?: number;
+  onJumpToSession?: (week: number, day: DayOfWeek) => void;
   onUpdateAssumptions: (patch: Partial<GlobalAssumptions>) => void;
   isDemoMode: boolean;
   onEnableDemo: () => void;
@@ -25,6 +33,8 @@ interface DashboardViewProps {
 export function DashboardView({
   computed,
   assumptions,
+  currentWeek,
+  onJumpToSession,
   onUpdateAssumptions,
   isDemoMode,
   onEnableDemo,
@@ -44,6 +54,12 @@ export function DashboardView({
     adherence.setsDone > 0 ||
     adherence.cardioMinDone > 0 ||
     computed.weeklyMetrics.some((w) => w.rhr7dEnd !== null);
+
+  const activeHorizon = isActivePhase
+    ? computeTimeHorizonProgress(computed, assumptions, currentWeek)
+    : null;
+
+  const vo2Milestone = computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2');
 
   return (
     <div className="space-y-5">
@@ -65,7 +81,9 @@ export function DashboardView({
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300/80">
             {phase
-              ? `Phase ${phase.phaseNumber} · ${phase.weeksRange}`
+              ? isActivePhase && activeHorizon
+                ? `Phase ${phase.phaseNumber} · ${activeHorizon.focusWeekInfo.label} · ${activeHorizon.month.label} · ${phase.weeksRange}`
+                : `Phase ${phase.phaseNumber} · ${phase.weeksRange}`
               : tab === 'reassess'
                 ? 'End-of-Block Review & Forecast'
                 : '48-Week Cardiovascular & Strength Journey'}
@@ -91,10 +109,34 @@ export function DashboardView({
         )}
       </div>
 
-      {phase ? (
+      {phase && isActivePhase ? (
+        <>
+          <TelemetryPanel
+            computed={computed}
+            assumptions={assumptions}
+            currentWeek={currentWeek}
+            onJumpToSession={onJumpToSession}
+          />
+          <div className="pt-4 border-t border-white/10 space-y-3">
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-cyan-300" />
+              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+                Phase {phase.phaseNumber} Goals &amp; Training Blueprint
+              </h3>
+            </div>
+            <PhasePanel
+              phase={phase}
+              assumptions={assumptions}
+              vo2Milestone={vo2Milestone}
+              onSetActive={() => onUpdateAssumptions({ activeMacroPhase: phase.phaseNumber })}
+            />
+          </div>
+        </>
+      ) : phase ? (
         <PhasePanel
           phase={phase}
           assumptions={assumptions}
+          vo2Milestone={vo2Milestone}
           onSetActive={() => onUpdateAssumptions({ activeMacroPhase: phase.phaseNumber })}
         />
       ) : tab === 'reassess' ? (
@@ -112,8 +154,6 @@ export function DashboardView({
           onUpdateAssumptions={onUpdateAssumptions}
         />
       )}
-
-      {isActivePhase && <TelemetryPanel computed={computed} />}
     </div>
   );
 }

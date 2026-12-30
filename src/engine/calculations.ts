@@ -5,7 +5,12 @@ import {
   TREADMILL_TEST_WEEKS,
 } from '../data/templateData';
 import { getVariationsForSlot, resolveVariationSelection } from '../data/exerciseVariations';
-import { getMacroPhase, getPhaseRhrRange } from '../data/longTermRoadmap';
+import {
+  getMacroPhase,
+  getPhaseRhrRange,
+  getPhaseTreadmillDropBpm,
+  getPhaseVo2Target,
+} from '../data/longTermRoadmap';
 import {
   APT_DB_GAP_LOW_LB,
   APT_DB_MAX_LB,
@@ -195,17 +200,28 @@ export function computeHrZones(a: GlobalAssumptions): ComputedHrZones {
     a.baselineRhr + (activeMaxHr - a.baselineRhr) * a.aerobicUpperHrr,
     0
   );
+  const thresholdLow = excelRound(activeMaxHr * 0.82, 0);
+  const thresholdHigh = excelRound(activeMaxHr * 0.88, 0);
   const intervalLow = excelRound(activeMaxHr * a.intervalLowerPctMax, 0);
   const intervalHigh = excelRound(activeMaxHr * a.intervalUpperPctMax, 0);
+  const rawRecoveryHigh = aerobicLow - 1;
+  const rawRecoveryLow = excelRound(
+    a.baselineRhr + (activeMaxHr - a.baselineRhr) * Math.max(0.4, a.aerobicLowerHrr - 0.1),
+    0
+  );
+  const recoveryHigh = Math.max(a.baselineRhr + 10, rawRecoveryHigh);
+  const recoveryLow = Math.max(a.baselineRhr + 5, Math.min(recoveryHigh - 5, rawRecoveryLow));
   return {
     estimatedMaxHr,
     activeMaxHr,
     aerobicLow,
     aerobicHigh,
+    thresholdLow,
+    thresholdHigh,
     intervalLow,
     intervalHigh,
-    recoveryLow: 120,
-    recoveryHigh: 135,
+    recoveryLow,
+    recoveryHigh,
   };
 }
 
@@ -326,7 +342,7 @@ function isSameTargetOverride(
 }
 
 function makeEmptyRecoveryMetric(
-  key: 'sleep' | 'hrv' | 'rhr',
+  key: 'sleep' | 'hrv' | 'rhr' | 'vo2',
   label: string,
   unit: string,
   baseline: number | null = null
@@ -788,15 +804,19 @@ export function computeWorkbook(
     const hrLow =
       tpl.hrZoneType === 'interval'
         ? hrZones.intervalLow
-        : tpl.hrZoneType === 'conversational'
-          ? hrZones.aerobicLow
-          : hrZones.recoveryLow;
+        : tpl.hrZoneType === 'threshold'
+          ? hrZones.thresholdLow
+          : tpl.hrZoneType === 'conversational'
+            ? hrZones.aerobicLow
+            : hrZones.recoveryLow;
     const hrHigh =
       tpl.hrZoneType === 'interval'
         ? hrZones.intervalHigh
-        : tpl.hrZoneType === 'conversational'
-          ? hrZones.aerobicHigh
-          : hrZones.recoveryHigh;
+        : tpl.hrZoneType === 'threshold'
+          ? hrZones.thresholdHigh
+          : tpl.hrZoneType === 'conversational'
+            ? hrZones.aerobicHigh
+            : hrZones.recoveryHigh;
     const row: ComputedSession = {
       key,
       week: tpl.week,
@@ -839,6 +859,7 @@ export function computeWorkbook(
         sleep: makeEmptyRecoveryMetric('sleep', 'Sleep', 'h'),
         hrv: makeEmptyRecoveryMetric('hrv', 'HRV', 'ms'),
         rhr: makeEmptyRecoveryMetric('rhr', 'RHR', 'bpm', assumptions.baselineRhr),
+        vo2: makeEmptyRecoveryMetric('vo2', 'VO2 Max', 'ml/kg/min', assumptions.baselineVo2Max),
         todayFatigue: null,
         latestFatigue: null,
         isHighFatigue: false,
@@ -2491,6 +2512,40 @@ export function computeWorkbook(
       assumptions.baselineRhr
     );
 
+    let latestVo2Idx = -1;
+    let firstVo2Idx = -1;
+    for (let i = 0; i <= sIdx; i++) {
+      if (garminDays[i].vo2 !== null) {
+        if (firstVo2Idx === -1) firstVo2Idx = i;
+        latestVo2Idx = i;
+      }
+    }
+    const vo2: RecoveryMetricSnapshot =
+      latestVo2Idx === -1
+        ? makeEmptyRecoveryMetric('vo2', 'VO2 Max', 'ml/kg/min', assumptions.baselineVo2Max)
+        : (() => {
+            const latestRow = garminDays[latestVo2Idx];
+            const value = latestRow.vo2!;
+            const daysAgo = garminDays[sIdx].dayIndex - latestRow.dayIndex;
+            const baseline =
+              assumptions.baselineVo2Max ??
+              (firstVo2Idx !== -1 && firstVo2Idx < latestVo2Idx
+                ? garminDays[firstVo2Idx].vo2!
+                : null);
+            return {
+              key: 'vo2',
+              label: 'VO2 Max',
+              unit: 'ml/kg/min',
+              value,
+              baseline,
+              delta: baseline !== null ? value - baseline : null,
+              dateIso: latestRow.dateIso,
+              dateLabel: latestRow.dateLabel,
+              daysAgo,
+              isStale: daysAgo > 14,
+            };
+          })();
+
     const todayFatigue =
       todayRow.fatigue !== null && Number.isFinite(todayRow.fatigue) ? todayRow.fatigue : null;
     let latestFatigue: SessionRecoveryContext['latestFatigue'] = null;
@@ -2552,6 +2607,7 @@ export function computeWorkbook(
       sleep,
       hrv,
       rhr,
+      vo2,
       todayFatigue,
       latestFatigue,
       isHighFatigue,
@@ -2718,7 +2774,17 @@ export function computeWorkbook(
       break;
     }
   }
+  let firstLoggedVo2: number | null = null;
+  let vo2ReadingCount = 0;
+  for (const d of garminDays) {
+    if (d.vo2 !== null && Number.isFinite(d.vo2)) {
+      if (firstLoggedVo2 === null) firstLoggedVo2 = d.vo2;
+      vo2ReadingCount++;
+    }
+  }
   const latestVo2 = lastNonNull(garminDays, (d) => d.vo2);
+  const effectiveBaselineVo2 = assumptions.baselineVo2Max ?? firstLoggedVo2;
+  const activeMacroBlueprint = getMacroPhase(assumptions.activeMacroPhase);
   const w1Test = treadmillByWeek.get(1);
   const baselineTreadmillHr =
     w1Test && w1Test.matchedSettings === 'Yes' ? w1Test.final5mHr : null;
@@ -2836,26 +2902,28 @@ export function computeWorkbook(
     ],
     recoveryMilestones: [
       {
+        id: 'vo2',
+        label: 'VO2 max',
+        unit: 'ml/kg/min',
+        baseline: effectiveBaselineVo2,
+        latest: latestVo2,
+        target: getPhaseVo2Target(activeMacroBlueprint, assumptions, effectiveBaselineVo2),
+        change:
+          latestVo2 !== null &&
+          (assumptions.baselineVo2Max !== null || vo2ReadingCount >= 2) &&
+          effectiveBaselineVo2 !== null
+            ? latestVo2 - effectiveBaselineVo2
+            : null,
+      },
+      {
         id: 'rhr',
         label: 'Resting HR (7d mean)',
         unit: 'bpm',
         baseline: assumptions.baselineRhr,
         latest: latestRhr7d,
-        target: getPhaseRhrRange(getMacroPhase(assumptions.activeMacroPhase), assumptions).targetBpm,
+        target: getPhaseRhrRange(activeMacroBlueprint, assumptions).targetBpm,
         change:
           latestRhr7d !== null ? latestRhr7d - assumptions.baselineRhr : null,
-      },
-      {
-        id: 'vo2',
-        label: 'VO2 max',
-        unit: 'ml/kg/min',
-        baseline: assumptions.baselineVo2Max,
-        latest: latestVo2,
-        target: null,
-        change:
-          latestVo2 !== null && assumptions.baselineVo2Max !== null
-            ? latestVo2 - assumptions.baselineVo2Max
-            : null,
       },
       {
         id: 'treadmill',
@@ -2863,7 +2931,10 @@ export function computeWorkbook(
         unit: 'bpm',
         baseline: baselineTreadmillHr,
         latest: latestTreadmillHr,
-        target: null,
+        target:
+          baselineTreadmillHr !== null
+            ? baselineTreadmillHr - getPhaseTreadmillDropBpm(activeMacroBlueprint.phaseNumber)
+            : null,
         change:
           latestTreadmillHr !== null && baselineTreadmillHr !== null
             ? latestTreadmillHr - baselineTreadmillHr
@@ -3366,7 +3437,6 @@ export function computeWorkbook(
     };
   });
 
-  const activeMacroBlueprint = getMacroPhase(assumptions.activeMacroPhase);
   const reassess: ComputedReassessReview = {
     exerciseComparisons,
     big3Progression,
@@ -3402,11 +3472,153 @@ export function computeWorkbook(
 
 export function buildIntervalProtocolForWeek(
   week: number,
-  hrZones: ComputedHrZones
+  hrZones: ComputedHrZones,
+  day?: DayOfWeek
 ): IntervalProtocol {
   const { kind } = describeWeek(week);
   const intervalLabel = `${hrZones.intervalLow}–${hrZones.intervalHigh} bpm`;
+  const thresholdLabel = `${hrZones.thresholdLow}–${hrZones.thresholdHigh} bpm`;
   const easyLabel = `${hrZones.aerobicLow}–${hrZones.aerobicHigh} bpm`;
+
+  if (week === 5 && day === 'Thursday') {
+    return {
+      id: 'threshold-w5',
+      title: 'Threshold Tempo (2 × 8 min)',
+      summary: '7m warm-up · 2×8m threshold / 3m easy · 4m cooldown',
+      weeksLabel: 'Week 5 · Thu',
+      totalMinutes: 30,
+      steps: [
+        { label: 'Warm-up', kind: 'warmup', durationSec: 7 * 60, targetHrLabel: easyLabel },
+        { label: 'Threshold 1/2', kind: 'hard', durationSec: 8 * 60, targetHrLabel: thresholdLabel },
+        { label: 'Easy Recovery', kind: 'recovery', durationSec: 3 * 60, targetHrLabel: easyLabel },
+        { label: 'Threshold 2/2', kind: 'hard', durationSec: 8 * 60, targetHrLabel: thresholdLabel },
+        { label: 'Cooldown', kind: 'cooldown', durationSec: 4 * 60, targetHrLabel: `Easy < ${hrZones.aerobicLow} bpm` },
+      ],
+    };
+  }
+
+  if (week === 6 && day === 'Friday') {
+    return {
+      id: 'threshold-w6',
+      title: 'Threshold Tempo (2 × 8 min)',
+      summary: '4m warm-up · 2×8m threshold / 3m easy · 2m cooldown',
+      weeksLabel: 'Week 6 · Fri',
+      totalMinutes: 25,
+      steps: [
+        { label: 'Warm-up', kind: 'warmup', durationSec: 4 * 60, targetHrLabel: easyLabel },
+        { label: 'Threshold 1/2', kind: 'hard', durationSec: 8 * 60, targetHrLabel: thresholdLabel },
+        { label: 'Easy Recovery', kind: 'recovery', durationSec: 3 * 60, targetHrLabel: easyLabel },
+        { label: 'Threshold 2/2', kind: 'hard', durationSec: 8 * 60, targetHrLabel: thresholdLabel },
+        { label: 'Cooldown', kind: 'cooldown', durationSec: 2 * 60, targetHrLabel: `Easy < ${hrZones.aerobicLow} bpm` },
+      ],
+    };
+  }
+
+  if (week === 7 && day === 'Thursday') {
+    const steps: IntervalStep[] = [
+      { label: 'Warm-up', kind: 'warmup', durationSec: 10 * 60, targetHrLabel: easyLabel },
+    ];
+    for (let i = 1; i <= 4; i++) {
+      steps.push({
+        label: `VO2 Booster ${i}/4`,
+        kind: 'hard',
+        durationSec: 2 * 60,
+        targetHrLabel: intervalLabel,
+      });
+      if (i < 4) {
+        steps.push({
+          label: `Recovery ${i}/3`,
+          kind: 'recovery',
+          durationSec: 2 * 60,
+          targetHrLabel: easyLabel,
+        });
+      }
+    }
+    steps.push({
+      label: 'Cooldown',
+      kind: 'cooldown',
+      durationSec: 6 * 60,
+      targetHrLabel: `Easy < ${hrZones.aerobicLow} bpm`,
+    });
+    return {
+      id: 'vo2-booster-w7',
+      title: 'VO2 Booster (4 × 2 min)',
+      summary: '10m warm-up · 4×2m hard / 3×2m recovery · 6m cooldown',
+      weeksLabel: 'Week 7 · Thu',
+      totalMinutes: 30,
+      steps,
+    };
+  }
+
+  if (week === 9 && day === 'Thursday') {
+    return {
+      id: 'threshold-w9',
+      title: 'Threshold Tempo (2 × 10 min)',
+      summary: '7m warm-up · 2×10m threshold / 4m easy · 4m cooldown',
+      weeksLabel: 'Week 9 · Thu',
+      totalMinutes: 35,
+      steps: [
+        { label: 'Warm-up', kind: 'warmup', durationSec: 7 * 60, targetHrLabel: easyLabel },
+        { label: 'Threshold 1/2', kind: 'hard', durationSec: 10 * 60, targetHrLabel: thresholdLabel },
+        { label: 'Easy Recovery', kind: 'recovery', durationSec: 4 * 60, targetHrLabel: easyLabel },
+        { label: 'Threshold 2/2', kind: 'hard', durationSec: 10 * 60, targetHrLabel: thresholdLabel },
+        { label: 'Cooldown', kind: 'cooldown', durationSec: 4 * 60, targetHrLabel: `Easy < ${hrZones.aerobicLow} bpm` },
+      ],
+    };
+  }
+
+  if (week === 10 && day === 'Friday') {
+    return {
+      id: 'threshold-w10',
+      title: 'Threshold Tempo (2 × 10 min)',
+      summary: '4m warm-up · 2×10m threshold / 3m easy · 3m cooldown',
+      weeksLabel: 'Week 10 · Fri',
+      totalMinutes: 30,
+      steps: [
+        { label: 'Warm-up', kind: 'warmup', durationSec: 4 * 60, targetHrLabel: easyLabel },
+        { label: 'Threshold 1/2', kind: 'hard', durationSec: 10 * 60, targetHrLabel: thresholdLabel },
+        { label: 'Easy Recovery', kind: 'recovery', durationSec: 3 * 60, targetHrLabel: easyLabel },
+        { label: 'Threshold 2/2', kind: 'hard', durationSec: 10 * 60, targetHrLabel: thresholdLabel },
+        { label: 'Cooldown', kind: 'cooldown', durationSec: 3 * 60, targetHrLabel: `Easy < ${hrZones.aerobicLow} bpm` },
+      ],
+    };
+  }
+
+  if (week === 11 && day === 'Thursday') {
+    const steps: IntervalStep[] = [
+      { label: 'Warm-up', kind: 'warmup', durationSec: 10 * 60, targetHrLabel: easyLabel },
+    ];
+    for (let i = 1; i <= 4; i++) {
+      steps.push({
+        label: `VO2 Booster ${i}/4`,
+        kind: 'hard',
+        durationSec: 3 * 60,
+        targetHrLabel: intervalLabel,
+      });
+      if (i < 4) {
+        steps.push({
+          label: `Recovery ${i}/3`,
+          kind: 'recovery',
+          durationSec: 2 * 60,
+          targetHrLabel: easyLabel,
+        });
+      }
+    }
+    steps.push({
+      label: 'Cooldown',
+      kind: 'cooldown',
+      durationSec: 7 * 60,
+      targetHrLabel: `Easy < ${hrZones.aerobicLow} bpm`,
+    });
+    return {
+      id: 'vo2-booster-w11',
+      title: 'VO2 Booster (4 × 3 min)',
+      summary: '10m warm-up · 4×3m hard / 3×2m recovery · 7m cooldown',
+      weeksLabel: 'Week 11 · Thu',
+      totalMinutes: 35,
+      steps,
+    };
+  }
 
   // Return weeks ease back in with Week 0's primer, which also stands in during a vacation
   if (week === 0 || kind !== 'training') {

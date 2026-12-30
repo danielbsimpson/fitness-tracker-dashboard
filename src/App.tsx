@@ -219,8 +219,8 @@ export default function App() {
   const selectedWeekInfo = describeWeek(selectedWeek);
 
   const suggestedWeekProtocol = useMemo(
-    () => buildIntervalProtocolForWeek(selectedWeek, computed.hrZones),
-    [selectedWeek, computed.hrZones]
+    () => buildIntervalProtocolForWeek(selectedWeek, computed.hrZones, selectedDay),
+    [selectedWeek, computed.hrZones, selectedDay]
   );
 
   const treadmillProtocol = useMemo(
@@ -675,7 +675,11 @@ export default function App() {
     >
       {activeTab === 'today' && (
         <div className="mb-5">
-          <ActivePhaseBanner assumptions={state.assumptions} week={selectedWeek} />
+          <ActivePhaseBanner
+            assumptions={state.assumptions}
+            week={selectedWeek}
+            vo2Milestone={computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')}
+          />
         </div>
       )}
 
@@ -745,6 +749,8 @@ export default function App() {
         <DashboardView
           computed={computed}
           assumptions={state.assumptions}
+          currentWeek={selectedWeek}
+          onJumpToSession={handleJumpToSession}
           onUpdateAssumptions={handleUpdateAssumptions}
           isDemoMode={isDemoMode}
           onEnableDemo={handleEnableDemo}

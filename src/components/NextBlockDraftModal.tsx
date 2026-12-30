@@ -171,13 +171,14 @@ export function NextBlockDraftModal({
           </div>
 
           {/* Goals & Equipment Limits */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {(
               [
                 ['benchGoalLb', 'Bench Goal (lb)'],
                 ['squatGoalLb', 'Squat Goal (lb)'],
                 ['deadliftGoalLb', 'Deadlift Goal (lb)'],
                 ['rhrAspiration', 'RHR Target (bpm)'],
+                ['longTermVo2Target', 'VO2 Goal (4-Phase)'],
                 ['noRackPressLimitLb', 'No-Rack Press Cap (lb)'],
                 ['noRackSquatLimitLb', 'No-Rack Squat Cap (lb)'],
               ] as const

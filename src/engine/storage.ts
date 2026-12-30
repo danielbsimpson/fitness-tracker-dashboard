@@ -212,6 +212,23 @@ function normalizeSetLogs(raw: unknown): TrainingState['setLogs'] {
   return out;
 }
 
+export function hasUntouchedLegacyCardioDefaults(
+  rawAssumptions: Partial<typeof DEFAULT_ASSUMPTIONS> | null | undefined
+): boolean {
+  if (!rawAssumptions || typeof rawAssumptions !== 'object') return false;
+  const { baselineRhr, rhrAspiration, longTermRhrTarget } = rawAssumptions;
+  const hasAnyLegacyKey =
+    baselineRhr !== undefined ||
+    rhrAspiration !== undefined ||
+    longTermRhrTarget !== undefined;
+  if (!hasAnyLegacyKey) return false;
+  return (
+    (baselineRhr === undefined || baselineRhr === 67) &&
+    (rhrAspiration === undefined || rhrAspiration === 60) &&
+    (longTermRhrTarget === undefined || longTermRhrTarget === 52)
+  );
+}
+
 export function validateAndNormalizeState(raw: unknown): TrainingState | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
@@ -221,9 +238,22 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
 
   const defaults = createDefaultTrainingState();
   const rawAssumptions = obj.assumptions as Partial<typeof DEFAULT_ASSUMPTIONS>;
+  const migratedAssumptions: Partial<typeof DEFAULT_ASSUMPTIONS> =
+    hasUntouchedLegacyCardioDefaults(rawAssumptions)
+      ? {
+          ...rawAssumptions,
+          baselineRhr: DEFAULT_ASSUMPTIONS.baselineRhr,
+          rhrAspiration: DEFAULT_ASSUMPTIONS.rhrAspiration,
+          longTermRhrTarget: DEFAULT_ASSUMPTIONS.longTermRhrTarget,
+          ...(rawAssumptions.longTermVo2Target === undefined ||
+          rawAssumptions.longTermVo2Target === 54
+            ? { longTermVo2Target: DEFAULT_ASSUMPTIONS.longTermVo2Target }
+            : {}),
+        }
+      : rawAssumptions;
   const assumptions = {
     ...DEFAULT_ASSUMPTIONS,
-    ...rawAssumptions,
+    ...migratedAssumptions,
     ...sanitizeSchedule(rawAssumptions),
     ...sanitizeNoRackLimits(rawAssumptions),
   };

@@ -235,8 +235,8 @@ export function useCloudSync({
             setLastSyncedAt(cloudDoc.updatedAt);
             setSyncStatus(navigator.onLine ? 'synced' : 'offline');
             initialSyncDoneRef.current = true;
-            // Persist legacy v1 -> v2 upgrade in Firestore seamlessly
-            if (cloudDoc.migratedFromLegacy && !isDemoRef.current) {
+            // Persist legacy v1 -> v2 or untouched cardio default migration seamlessly
+            if ((cloudDoc.migratedFromLegacy || cloudDoc.migratedAssumptions) && !isDemoRef.current) {
               await performUpload(nextUser.uid, cloudDoc.store, true);
             }
           } else {

@@ -1,4 +1,4 @@
-import { getMacroPhase, getPhaseRhrRange } from '../data/longTermRoadmap';
+import { getMacroPhase, getPhaseRhrRange, getPhaseVo2Target } from '../data/longTermRoadmap';
 import { EXERCISE_TEMPLATES, createDefaultTrainingState } from '../data/templateData';
 import { appendBlock, getActiveBlock, getBlockById, setActiveBlockId } from './blocks';
 import {
@@ -60,7 +60,7 @@ export function generateNextBlockDraft(
   );
   const week1Monday = nextMondayDt ? formatIsoUtc(nextMondayDt) : assumptions.week1Monday;
 
-  // Suggest advancing macro phase if all Big 3 lifts are maintaining OR current phase RHR target is reached
+  // Suggest advancing macro phase if all Big 3 lifts are maintaining OR current phase RHR/VO2 target is reached
   const currentPhaseBlueprint = getMacroPhase(assumptions.activeMacroPhase);
   const phaseRhrRange = getPhaseRhrRange(currentPhaseBlueprint, assumptions);
   const rhrMilestone = reassess.roadmap.recoveryMilestones.find((m) => m.id === 'rhr');
@@ -68,9 +68,19 @@ export function generateNextBlockDraft(
     rhrMilestone?.latest !== null &&
     rhrMilestone?.latest !== undefined &&
     rhrMilestone.latest <= phaseRhrRange.targetBpm;
+  const vo2Milestone = reassess.roadmap.recoveryMilestones.find((m) => m.id === 'vo2');
+  const vo2PhaseTarget = getPhaseVo2Target(
+    currentPhaseBlueprint,
+    assumptions,
+    vo2Milestone?.baseline ?? assumptions.baselineVo2Max
+  );
+  const vo2TargetReached =
+    vo2Milestone?.latest !== null &&
+    vo2Milestone?.latest !== undefined &&
+    vo2Milestone.latest >= vo2PhaseTarget;
   const allBig3Maintaining = reassess.big3Progression.every((lift) => lift.isMaintaining);
   const activeMacroPhase: 1 | 2 | 3 | 4 =
-    assumptions.activeMacroPhase < 4 && (allBig3Maintaining || rhrTargetReached)
+    assumptions.activeMacroPhase < 4 && (allBig3Maintaining || rhrTargetReached || vo2TargetReached)
       ? ((assumptions.activeMacroPhase + 1) as 1 | 2 | 3 | 4)
       : assumptions.activeMacroPhase;
 
@@ -250,6 +260,15 @@ export function generateNextBlockDraft(
       `Protect weekend buffer days — ${reassess.consistency.droppedWorkouts} workout${reassess.consistency.droppedWorkouts === 1 ? ' was' : 's were'} dropped in ${sourceBlock.name}.`
     );
   }
+  if (vo2Milestone?.latest !== null && vo2Milestone?.latest !== undefined && !vo2TargetReached) {
+    focusSuggestions.push(
+      `Drive VO2 max from ${vo2Milestone.latest.toFixed(1)} toward Phase ${currentPhaseBlueprint.phaseNumber} target ${vo2PhaseTarget.toFixed(1)} ml/kg/min (long-term ${assumptions.longTermVo2Target}).`
+    );
+  } else if (vo2Milestone?.latest == null) {
+    focusSuggestions.push(
+      `Log Garmin VO2 max readings to anchor your baseline toward the ${vo2PhaseTarget.toFixed(1)} ml/kg/min phase target (long-term ${assumptions.longTermVo2Target}).`
+    );
+  }
   const nextPhaseMeta = getMacroPhase(activeMacroPhase);
   focusSuggestions.push(nextPhaseMeta.focusSummary);
 
@@ -265,6 +284,7 @@ export function generateNextBlockDraft(
     squatGoalLb: assumptions.squatGoalLb,
     deadliftGoalLb: assumptions.deadliftGoalLb,
     rhrAspiration: assumptions.rhrAspiration,
+    longTermVo2Target: assumptions.longTermVo2Target,
     noRackPressLimitLb: assumptions.noRackPressLimitLb,
     noRackSquatLimitLb: assumptions.noRackSquatLimitLb,
     focusSuggestions,
@@ -341,6 +361,7 @@ export function confirmNextBlockDraft(
       squatGoalLb: draft.squatGoalLb,
       deadliftGoalLb: draft.deadliftGoalLb,
       rhrAspiration: draft.rhrAspiration,
+      longTermVo2Target: draft.longTermVo2Target,
       noRackPressLimitLb: draft.noRackPressLimitLb,
       noRackSquatLimitLb: draft.noRackSquatLimitLb,
       breakDays: {},

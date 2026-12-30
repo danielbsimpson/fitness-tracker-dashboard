@@ -1,26 +1,33 @@
 import { CheckCircle2, Zap } from 'lucide-react';
-import type { GlobalAssumptions, MacroPhaseBlueprint } from '../engine/types';
+import type { GlobalAssumptions, MacroPhaseBlueprint, RecoveryMilestone } from '../engine/types';
 import {
   CardioProtocol,
   CardioSplitBar,
   GraduationChecklist,
   StrengthStrategy,
   rhrTargetLabel,
+  vo2TargetLabel,
 } from './PhaseSections';
 
 interface PhasePanelProps {
   phase: MacroPhaseBlueprint;
   assumptions: GlobalAssumptions;
+  vo2Milestone?: RecoveryMilestone;
   onSetActive: () => void;
 }
 
 /** Everything that defines one macro phase, on its own dashboard tab. */
-export function PhasePanel({ phase, assumptions, onSetActive }: PhasePanelProps) {
+export function PhasePanel({ phase, assumptions, vo2Milestone, onSetActive }: PhasePanelProps) {
   const activePhaseNumber = assumptions.activeMacroPhase;
   const isActive = phase.phaseNumber === activePhaseNumber;
   const targets = [
+    {
+      label: 'VO2 max',
+      value: vo2TargetLabel(phase, assumptions, vo2Milestone?.baseline),
+      unit: `ml/kg/min · ${phase.vo2DeltaLabel}`,
+      cls: 'text-lime-300',
+    },
     { label: 'Resting HR', value: rhrTargetLabel(phase, assumptions), unit: 'bpm', cls: 'text-cyan-300' },
-    { label: 'VO2 max', value: phase.vo2DeltaLabel, unit: 'vs baseline', cls: 'text-lime-300' },
     {
       label: 'Treadmill HR',
       value: phase.treadmillTargetDelta,
@@ -40,7 +47,7 @@ export function PhasePanel({ phase, assumptions, onSetActive }: PhasePanelProps)
         {isActive ? (
           <p className="inline-flex items-center gap-2 text-xs font-semibold text-lime-200">
             <CheckCircle2 className="w-4 h-4 text-lime-400" />
-            This is your active phase. Live telemetry is below.
+            Active phase goals &amp; training blueprint — live progress and charts are above.
           </p>
         ) : (
           <>

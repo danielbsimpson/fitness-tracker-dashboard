@@ -175,4 +175,47 @@ describe('offline recovery context and high-fatigue review on Today (#26)', () =
       tueStarted.recovery.suggestedAdjustments.some((a) => a.exerciseId === 'bench-press')
     ).toBe(false);
   });
+
+  it('tracks VO2 max baseline delta with a 14-day staleness window', () => {
+    const state = createDefaultTrainingState();
+    // Week 0 Monday is dayIndex -7; Week 1 Tuesday is dayIndex 1 (8 days later -> NOT stale for VO2)
+    state.garminDaily[-7] = {
+      rhr: null,
+      hrv: null,
+      vo2: 47.0,
+      sleepH: null,
+      bodyWtLb: null,
+      fatigue: null,
+      notes: '',
+    };
+    const wbFresh = computeWorkbook(state);
+    const w1Tue = wbFresh.sessions.find((s) => s.week === 1 && s.day === 'Tuesday')!;
+    expect(w1Tue.recovery.vo2.value).toBe(47.0);
+    expect(w1Tue.recovery.vo2.daysAgo).toBe(8);
+    expect(w1Tue.recovery.vo2.isStale).toBe(false);
+    expect(w1Tue.recovery.vo2.baseline).toBeNull();
+    expect(w1Tue.recovery.vo2.delta).toBeNull();
+
+    // Week 3 Tuesday is dayIndex 15 (22 days later -> STALE for VO2)
+    const w3Tue = wbFresh.sessions.find((s) => s.week === 3 && s.day === 'Tuesday')!;
+    expect(w3Tue.recovery.vo2.daysAgo).toBe(22);
+    expect(w3Tue.recovery.vo2.isStale).toBe(true);
+
+    // Second VO2 reading anchors baseline to earliest logged reading (47.0)
+    state.garminDaily[1] = {
+      rhr: null,
+      hrv: null,
+      vo2: 48.5,
+      sleepH: null,
+      bodyWtLb: null,
+      fatigue: null,
+      notes: '',
+    };
+    const wbDelta = computeWorkbook(state);
+    const w1TueDelta = wbDelta.sessions.find((s) => s.week === 1 && s.day === 'Tuesday')!;
+    expect(w1TueDelta.recovery.vo2.value).toBe(48.5);
+    expect(w1TueDelta.recovery.vo2.baseline).toBe(47.0);
+    expect(w1TueDelta.recovery.vo2.delta).toBe(1.5);
+    expect(w1TueDelta.recovery.vo2.isStale).toBe(false);
+  });
 });

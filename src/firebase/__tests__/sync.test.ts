@@ -5,6 +5,7 @@ import { computeWorkbook } from '../../engine/calculations';
 import { markVacationWeek } from '../../engine/schedule';
 import { validateAndNormalizeState } from '../../engine/storage';
 import {
+  deserializeMultiBlockCloudDocs,
   hasUserLoggedData,
   serializeWorkbookPayload,
   stripUndefinedDeep,
@@ -314,5 +315,115 @@ describe('Firebase sync serialization helpers', () => {
       topLoadLb: 135,
     });
     expect(migrated.sessionLogs['w2-Wednesday']).toBeUndefined();
+  });
+
+  it('migrates untouched legacy cardio defaults (67/60/52/54) to (56/52/45/52) without clobbering custom edits', () => {
+    const baseState = {
+      version: 1,
+      exerciseConfigs: {},
+      sessionLogs: {},
+      setLogs: {},
+      exerciseNotes: {},
+      garminDaily: {},
+      treadmillTests: {},
+    };
+
+    // 1. Untouched legacy 67/60/52/54 migrates to 56/52/45/52
+    const untouched = validateAndNormalizeState({
+      ...baseState,
+      assumptions: {
+        week1Monday: '2027-01-04',
+        baselineRhr: 67,
+        rhrAspiration: 60,
+        longTermRhrTarget: 52,
+        longTermVo2Target: 54,
+      },
+    })!;
+    expect(untouched.assumptions.baselineRhr).toBe(56);
+    expect(untouched.assumptions.rhrAspiration).toBe(52);
+    expect(untouched.assumptions.longTermRhrTarget).toBe(45);
+    expect(untouched.assumptions.longTermVo2Target).toBe(52);
+
+    // 2. Cloud v2 deserialization flags migratedAssumptions: true
+    const cloudUntouched = deserializeMultiBlockCloudDocs(
+      { version: 2, updatedAt: 1000, activeBlockId: 'block-1', blockOrder: ['block-1'] },
+      [
+        {
+          version: 1,
+          id: 'block-1',
+          blockNumber: 1,
+          name: 'Block 1',
+          createdAt: 1000,
+          updatedAt: 1000,
+          state: {
+            ...baseState,
+            assumptions: { week1Monday: '2027-01-04', baselineRhr: 67, rhrAspiration: 60, longTermRhrTarget: 52 },
+          },
+        },
+      ]
+    )!;
+    expect(cloudUntouched.migratedAssumptions).toBe(true);
+    expect(cloudUntouched.store.blocks[0].state.assumptions.baselineRhr).toBe(56);
+    expect(cloudUntouched.store.blocks[0].state.assumptions.longTermRhrTarget).toBe(45);
+    expect(cloudUntouched.store.blocks[0].state.assumptions.longTermVo2Target).toBe(52);
+
+    // 3. Untouched RHR 67/60/52 with custom VO2 target 60 migrates RHR and preserves VO2=60
+    const customVo2 = validateAndNormalizeState({
+      ...baseState,
+      assumptions: {
+        week1Monday: '2027-01-04',
+        baselineRhr: 67,
+        rhrAspiration: 60,
+        longTermRhrTarget: 52,
+        longTermVo2Target: 60,
+      },
+    })!;
+    expect(customVo2.assumptions.baselineRhr).toBe(56);
+    expect(customVo2.assumptions.rhrAspiration).toBe(52);
+    expect(customVo2.assumptions.longTermRhrTarget).toBe(45);
+    expect(customVo2.assumptions.longTermVo2Target).toBe(60);
+
+    // 4. Custom RHR values prevent migration and leave migratedAssumptions: false
+    const customRhrState = {
+      ...baseState,
+      assumptions: {
+        week1Monday: '2027-01-04',
+        baselineRhr: 58,
+        rhrAspiration: 52,
+        longTermRhrTarget: 45,
+        longTermVo2Target: 54,
+      },
+    };
+    const customRhr = validateAndNormalizeState(customRhrState)!;
+    expect(customRhr.assumptions.baselineRhr).toBe(58);
+    expect(customRhr.assumptions.longTermVo2Target).toBe(54);
+    const cloudCustom = deserializeMultiBlockCloudDocs(
+      { version: 2, updatedAt: 2000, activeBlockId: 'block-1', blockOrder: ['block-1'] },
+      [
+        {
+          version: 1,
+          id: 'block-1',
+          blockNumber: 1,
+          name: 'Block 1',
+          createdAt: 2000,
+          updatedAt: 2000,
+          state: customRhrState,
+        },
+      ]
+    )!;
+    expect(cloudCustom.migratedAssumptions).toBe(false);
+
+    // 5. Post-migration state (56/52/45) with intentionally edited VO2 goal 54 is NOT overwritten
+    const postMigrationCustomVo2 = validateAndNormalizeState({
+      ...baseState,
+      assumptions: {
+        week1Monday: '2027-01-04',
+        baselineRhr: 56,
+        rhrAspiration: 52,
+        longTermRhrTarget: 45,
+        longTermVo2Target: 54,
+      },
+    })!;
+    expect(postMigrationCustomVo2.assumptions.longTermVo2Target).toBe(54);
   });
 });

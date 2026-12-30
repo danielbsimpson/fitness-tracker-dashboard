@@ -268,4 +268,29 @@ describe('Reassess draft next-block generator and confirmation (#31)', () => {
     expect(d3FromBlock1.draftBlockId).toBe('block-3');
     expect(d3FromBlock1.alreadyGeneratedBlockId).toBeNull();
   });
+
+  it('carries forward longTermVo2Target edits and suggests advancing phase when VO2 target is reached', () => {
+    const b1 = createDefaultTrainingState();
+    b1.assumptions.activeMacroPhase = 1;
+    b1.assumptions.baselineVo2Max = 42;
+    b1.assumptions.longTermVo2Target = 52;
+    // Phase 1 target from 42 -> 52 is 45.0
+    b1.garminDaily[50] = {
+      rhr: 55,
+      hrv: 50,
+      vo2: 45.5,
+      sleepH: 7.5,
+      bodyWtLb: null,
+      fatigue: 2,
+      notes: '',
+    };
+    const store = makeStore(b1);
+    const draft = generateNextBlockDraft(store, 'block-1');
+    expect(draft.activeMacroPhase).toBe(2);
+    expect(draft.longTermVo2Target).toBe(52);
+
+    const edited = { ...draft, longTermVo2Target: 55 };
+    const { createdBlock } = confirmNextBlockDraft(store, edited, 4000);
+    expect(createdBlock.state.assumptions.longTermVo2Target).toBe(55);
+  });
 });

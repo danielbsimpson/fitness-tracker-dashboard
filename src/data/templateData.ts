@@ -25,7 +25,7 @@ export const TREADMILL_TEST_WEEKS = [1, 2, 4, 6, 8, 10, 12] as const;
 export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
   week1Monday: '2027-01-04',
   age: 37,
-  baselineRhr: 67,
+  baselineRhr: 56,
   maxHrOverride: null,
   aerobicLowerHrr: 0.6,
   aerobicUpperHrr: 0.7,
@@ -34,7 +34,7 @@ export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
   progressionRpeCeiling: 8,
   reduceLoadFraction: 0.05,
   deloadLoadFactor: 0.85,
-  rhrAspiration: 60,
+  rhrAspiration: 52,
   baselineVo2Max: null,
   treadmillSpeedMph: 3.2,
   treadmillInclinePct: 5,
@@ -52,8 +52,8 @@ export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
   warmupLoadFactor: 0.7,
   strengthMaintenanceMinReps: 5,
   strengthMaintenanceMaxReps: 8,
-  longTermRhrTarget: 52,
-  longTermVo2Target: 54,
+  longTermRhrTarget: 45,
+  longTermVo2Target: 52,
   noRackPressLimitLb: 135,
   noRackSquatLimitLb: 135,
   breakDays: {},
@@ -703,7 +703,7 @@ const DAY_META: Record<
   Thursday: {
     dayOffset: 3,
     gym: 'Apartment',
-    focus: 'Aerobic + supplementary upper',
+    focus: 'Aerobic / VO2 + supplementary upper',
   },
   Friday: { dayOffset: 4, gym: 'Office', focus: 'Legs / squat' },
 };
@@ -750,7 +750,7 @@ const RAW_WEEKLY_CARDIO: Record<number, RawCardio[]> = {
     ['Treadmill intervals', 35, 'Intervals 4 × 3 min', 'interval'],
     ['Muay Thai + elliptical', 25, 'Conversational', 'conversational'],
     ['Muay Thai + manual treadmill', 25, 'Conversational', 'conversational'],
-    ['Elliptical + bike', 25, 'Conversational', 'conversational'],
+    ['Threshold tempo (bike / elliptical)', 30, 'Threshold 2 × 8 min', 'threshold'],
     ['Technical Muay Thai', 15, 'Easy recovery', 'recovery'],
   ],
   6: [
@@ -758,13 +758,13 @@ const RAW_WEEKLY_CARDIO: Record<number, RawCardio[]> = {
     ['Muay Thai + StairMaster', 30, 'Conversational', 'conversational'],
     ['Muay Thai + treadmill', 30, 'Conversational', 'conversational'],
     ['Easy jog/walk', 25, 'Conversational', 'conversational'],
-    ['Easy bike', 15, 'Easy recovery', 'recovery'],
+    ['Threshold tempo bike / erg', 25, 'Threshold 2 × 8 min', 'threshold'],
   ],
   7: [
     ['Bike intervals', 35, 'Intervals 4 × 3 min', 'interval'],
     ['Muay Thai + treadmill', 30, 'Conversational', 'conversational'],
     ['Muay Thai + elliptical', 30, 'Conversational', 'conversational'],
-    ['StairMaster + incline walk', 30, 'Conversational', 'conversational'],
+    ['VO2 booster intervals (incline / bike)', 30, 'Intervals 4 × 2 min', 'interval'],
     ['Easy Muay Thai', 15, 'Easy recovery', 'recovery'],
   ],
   8: [
@@ -778,7 +778,7 @@ const RAW_WEEKLY_CARDIO: Record<number, RawCardio[]> = {
     ['Manual treadmill intervals', 40, 'Intervals 4 × 4 min', 'interval'],
     ['Muay Thai + elliptical', 30, 'Conversational', 'conversational'],
     ['Muay Thai + StairMaster', 30, 'Conversational', 'conversational'],
-    ['Treadmill + bike', 30, 'Conversational', 'conversational'],
+    ['Threshold tempo (treadmill / bike)', 35, 'Threshold 2 × 10 min', 'threshold'],
     ['Technical Muay Thai', 20, 'Easy recovery', 'recovery'],
   ],
   10: [
@@ -786,13 +786,13 @@ const RAW_WEEKLY_CARDIO: Record<number, RawCardio[]> = {
     ['Muay Thai + manual treadmill', 30, 'Conversational', 'conversational'],
     ['Muay Thai + elliptical', 35, 'Conversational', 'conversational'],
     ['Incline treadmill + bike', 30, 'Conversational', 'conversational'],
-    ['Easy bike', 20, 'Easy recovery', 'recovery'],
+    ['Threshold tempo bike / erg', 30, 'Threshold 2 × 10 min', 'threshold'],
   ],
   11: [
     ['Bike or treadmill intervals', 40, 'Intervals 4 × 4 min', 'interval'],
     ['Muay Thai + StairMaster', 35, 'Conversational', 'conversational'],
     ['Muay Thai + treadmill', 35, 'Conversational', 'conversational'],
-    ['Elliptical + bike', 35, 'Conversational', 'conversational'],
+    ['VO2 booster intervals (elliptical / bike)', 35, 'Intervals 4 × 3 min', 'interval'],
     ['Muay Thai + incline walk', 20, 'Easy recovery', 'recovery'],
   ],
   12: [
@@ -895,7 +895,7 @@ export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
   {
     step: '7. Log cardio',
     detail:
-      'Weekly Plan: enter actual minutes, modality, mean HR, hard minutes, status and notes. Interval warm-up/recovery is included in total duration. Do not add a second hard interval day initially.',
+      'Weekly Plan: enter actual minutes, modality, mean HR, hard minutes, status and notes. Interval warm-up/recovery is included in total duration. Weeks 1–4 keep 1× weekly VO2 intervals; Build weeks 5–11 add a 2nd threshold or VO2 booster session (shifted to Friday on Thursday treadmill-test weeks).',
   },
   {
     step: '8. Garmin entries',
@@ -921,7 +921,7 @@ export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Interval structure',
-    body: 'Weeks 1–3: 10m warm-up, 4×2m hard, 3×2m recovery, 6m cooldown. Weeks 5–7: 10m warm-up, 4×3m hard, 3×2m recovery, 7m cooldown. Weeks 9–11: 10m warm-up, 4×4m hard, 3×3m recovery, 5m cooldown. Deload: 10m warm-up, 3×2m hard, 2×2m recovery, 5m cooldown.',
+    body: 'Weeks 1–3: 10m warm-up, 4×2m hard, 3×2m recovery, 6m cooldown. Weeks 5–7: 10m warm-up, 4×3m hard, 3×2m recovery, 7m cooldown. Weeks 9–11: 10m warm-up, 4×4m hard, 3×3m recovery, 5m cooldown. Deload: 10m warm-up, 3×2m hard, 2×2m recovery, 5m cooldown. Build weeks 5–11 add a 2nd quality session: Threshold tempo (2×8m W5–6, 2×10m W9–10 @ 82–88% Max HR) and VO2 boosters (4×2m W7, 4×3m W11 @ 90–95% Max HR).',
   },
   {
     title: 'Rest between sets',
@@ -929,7 +929,7 @@ export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Safety & interpretation',
-    body: '65–70 bpm is within normal adult resting range. HR targets are estimates. Stop for chest pain, faintness, unusual breathlessness or sustained palpitations and seek medical assessment. Avoid max attempts while fatigued.',
+    body: '50–70 bpm is typical for conditioned adults; well-trained resting HR can trend into the mid-40s. HR targets are estimates. Stop for chest pain, faintness, unusual breathlessness or sustained palpitations and seek medical assessment. Avoid max attempts while fatigued.',
   },
   {
     title: 'Data conventions',
@@ -937,7 +937,7 @@ export const GUIDE_NOTES: Array<{ title: string; body: string }> = [
   },
   {
     title: '4-Phase Long-Term Roadmap',
-    body: 'This 12-week plan is Phase 1 (Foundation & Strength Drive). Phases 2–4 progressively expand Zone 2 volume, lactate threshold, and polarized 80/20 VO2 work to drive RHR toward ≤ 50–52 bpm while maintaining 2/3-plate lifts inside 5–8 reps.',
+    body: 'This 12-week plan is Phase 1 (VO2 Foundation & Strength Drive). Phases 2–4 progressively expand Zone 2 volume, lactate threshold, and polarized VO2 peak work to drive RHR from ~56 toward ≤ 45 bpm and VO2 max toward 52 ml/kg/min while maintaining 2/3-plate lifts inside 5–8 reps.',
   },
   {
     title: 'Calendar & notes',

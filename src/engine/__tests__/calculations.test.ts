@@ -8,6 +8,11 @@ import {
   sessionKey,
 } from '../calculations';
 import { getVariationsForSlot } from '../../data/exerciseVariations';
+import {
+  MACRO_PHASES,
+  buildMacroTrajectoryData,
+  getPhaseVo2Target,
+} from '../../data/longTermRoadmap';
 import { createDefaultTrainingState } from '../../data/templateData';
 import type { TrainingState } from '../types';
 
@@ -16,11 +21,15 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
     const state = createDefaultTrainingState();
     const wb = computeWorkbook(state);
 
-    // HR zones (Age 37, Baseline RHR 67)
+    // HR zones (Age 37, Baseline RHR 56)
     expect(wb.hrZones.estimatedMaxHr).toBe(182);
     expect(wb.hrZones.activeMaxHr).toBe(182);
-    expect(wb.hrZones.aerobicLow).toBe(136);
-    expect(wb.hrZones.aerobicHigh).toBe(148);
+    expect(wb.hrZones.recoveryLow).toBe(119);
+    expect(wb.hrZones.recoveryHigh).toBe(131);
+    expect(wb.hrZones.aerobicLow).toBe(132);
+    expect(wb.hrZones.aerobicHigh).toBe(144);
+    expect(wb.hrZones.thresholdLow).toBe(149);
+    expect(wb.hrZones.thresholdHigh).toBe(160);
     expect(wb.hrZones.intervalLow).toBe(164);
     expect(wb.hrZones.intervalHigh).toBe(173);
 
@@ -31,9 +40,9 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
     expect(wb.treadmillTests).toHaveLength(7);
     expect(wb.weeklyMetrics).toHaveLength(13);
 
-    // Adherence planned totals (W0 adds 5 sessions, 80 min cardio, 58 warm-up sets)
+    // Adherence planned totals (W0 adds 5 sessions, 80 min cardio, 58 warm-up sets; Build W5-11 add +30m)
     expect(wb.dashboard.adherence.sessionsPlanned).toBe(65);
-    expect(wb.dashboard.adherence.cardioMinPlanned).toBe(1585);
+    expect(wb.dashboard.adherence.cardioMinPlanned).toBe(1615);
     expect(wb.dashboard.adherence.setsPlanned).toBe(1080);
     expect(wb.dashboard.adherence.sessionsDone).toBe(0);
 
@@ -173,25 +182,28 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
 
   it('computes Garmin trailing 7d/28d rolling averages and Dashboard latest lookup', () => {
     const state = createDefaultTrainingState();
-    state.garminDaily[0] = { rhr: 68, hrv: 45, vo2: 44, sleepH: 7.0, bodyWtLb: 185, fatigue: 3, notes: '' };
-    state.garminDaily[2] = { rhr: 64, hrv: 50, vo2: null, sleepH: 8.0, bodyWtLb: null, fatigue: null, notes: '' };
-    state.garminDaily[8] = { rhr: 60, hrv: 55, vo2: 45.5, sleepH: 7.5, bodyWtLb: null, fatigue: null, notes: '' };
+    state.garminDaily[0] = { rhr: 58, hrv: 45, vo2: 44, sleepH: 7.0, bodyWtLb: 185, fatigue: 3, notes: '' };
+    state.garminDaily[2] = { rhr: 54, hrv: 50, vo2: null, sleepH: 8.0, bodyWtLb: null, fatigue: null, notes: '' };
+    state.garminDaily[8] = { rhr: 50, hrv: 55, vo2: 45.5, sleepH: 7.5, bodyWtLb: null, fatigue: null, notes: '' };
 
     const wb = computeWorkbook(state);
-    // Day 2: window [0..2], non-null RHR = [68, 64] -> 66.0
+    // Day 2: window [0..2], non-null RHR = [58, 54] -> 56.0
     const getG = (di: number) => wb.garminDays.find((d) => d.dayIndex === di)!;
-    expect(getG(2).rhr7dAvg).toBe(66);
-    // Day 8 (W2 Tue): 7d window [2..8], non-null RHR = [64, 60] -> 62.0; 28d window [0..8] = [68, 64, 60] -> 64.0
-    expect(getG(8).rhr7dAvg).toBe(62);
-    expect(getG(8).rhr28dAvg).toBe(64);
-    // Weekly Metrics W1 Sunday end = day 6 (7d avg of [68, 64] = 66)
-    expect(wb.weeklyMetrics.find((m) => m.week === 1)!.rhr7dEnd).toBe(66);
+    expect(getG(2).rhr7dAvg).toBe(56);
+    // Day 8 (W2 Tue): 7d window [2..8], non-null RHR = [54, 50] -> 52.0; 28d window [0..8] = [58, 54, 50] -> 54.0
+    expect(getG(8).rhr7dAvg).toBe(52);
+    expect(getG(8).rhr28dAvg).toBe(54);
+    // Weekly Metrics W1 Sunday end = day 6 (7d avg of [58, 54] = 56)
+    expect(wb.weeklyMetrics.find((m) => m.week === 1)!.rhr7dEnd).toBe(56);
     // Dashboard latest RHR 7d uses last row with non-null RHR (day 8)
     const rhrMilestone = wb.dashboard.recoveryMilestones.find((m) => m.id === 'rhr')!;
-    expect(rhrMilestone.latest).toBe(62);
-    expect(rhrMilestone.change).toBe(-5);
+    expect(rhrMilestone.latest).toBe(52);
+    expect(rhrMilestone.change).toBe(-4);
     const vo2Milestone = wb.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')!;
+    expect(vo2Milestone.baseline).toBe(44);
     expect(vo2Milestone.latest).toBe(45.5);
+    expect(vo2Milestone.change).toBe(1.5);
+    expect(vo2Milestone.target).toBe(46.4);
   });
 
   it('verifies Treadmill Tests matched settings and baseline HR delta', () => {
@@ -243,6 +255,7 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
     const tm = wb.dashboard.recoveryMilestones.find((m) => m.id === 'treadmill')!;
     expect(tm.baseline).toBe(148);
     expect(tm.latest).toBe(143);
+    expect(tm.target).toBe(143);
     expect(tm.change).toBe(-5);
     expect(wb.dashboard.adherence.sessionsDone).toBe(1);
     expect(wb.dashboard.adherence.cardioMinDone).toBe(30);
@@ -384,11 +397,86 @@ describe('resting HR target', () => {
   };
 
   it('is the editable aspiration while Phase 1 is active', () => {
-    expect(rhrTarget({ activeMacroPhase: 1, rhrAspiration: 58 })).toBe(58);
+    expect(rhrTarget({ activeMacroPhase: 1, rhrAspiration: 50 })).toBe(50);
   });
 
-  it('is the active phase target from Phase 2 on', () => {
-    expect(rhrTarget({ activeMacroPhase: 2, rhrAspiration: 58 })).toBe(56);
-    expect(rhrTarget({ activeMacroPhase: 3, rhrAspiration: 58 })).toBe(52);
+  it('follows phase targets for Phases 2–3 and longTermRhrTarget for Phase 4', () => {
+    expect(rhrTarget({ activeMacroPhase: 2, rhrAspiration: 50 })).toBe(49);
+    expect(rhrTarget({ activeMacroPhase: 3, rhrAspiration: 50 })).toBe(47);
+    expect(rhrTarget({ activeMacroPhase: 4 })).toBe(45);
+    expect(rhrTarget({ activeMacroPhase: 4, longTermRhrTarget: 44 })).toBe(44);
+  });
+});
+
+describe('VO2 max trajectory and Phase 1 Build-week 2nd quality sessions', () => {
+  it('computes 4-phase RHR (56→45) and VO2 max (42→52) trajectories with blank or anchored baselines', () => {
+    const state = createDefaultTrainingState();
+    const blankTraj = buildMacroTrajectoryData(state.assumptions, null, null);
+    expect(blankTraj.map((p) => p.targetRhr)).toEqual([56, 52, 49, 47, 45]);
+    expect(blankTraj.map((p) => p.targetVo2)).toEqual([42, 45, 47.5, 50.5, 52]);
+    expect(blankTraj[0].actualVo2).toBeNull();
+
+    const anchoredTraj = buildMacroTrajectoryData(state.assumptions, 54, 41.5, 40);
+    expect(anchoredTraj[0].actualVo2).toBe(40);
+    expect(anchoredTraj[1].actualVo2).toBe(41.5);
+    expect(anchoredTraj.map((p) => p.targetVo2)).toEqual([
+      40,
+      getPhaseVo2Target(MACRO_PHASES[0], state.assumptions, 40),
+      getPhaseVo2Target(MACRO_PHASES[1], state.assumptions, 40),
+      getPhaseVo2Target(MACRO_PHASES[2], state.assumptions, 40),
+      52,
+    ]);
+    expect(anchoredTraj.map((p) => p.targetVo2)).toEqual([40, 43.6, 46.6, 50.2, 52]);
+
+    // Explicit baselineVo2Max overrides fallback
+    const explicit = { ...state.assumptions, baselineVo2Max: 44 };
+    const explicitTraj = buildMacroTrajectoryData(explicit, null, null);
+    expect(explicitTraj[0].actualVo2).toBe(44);
+    expect(explicitTraj.map((p) => p.targetVo2)).toEqual([44, 46.4, 48.4, 50.8, 52]);
+  });
+
+  it('adds 2nd quality sessions in Build weeks W5–11 while keeping Thursday treadmill tests clean', () => {
+    const state = createDefaultTrainingState();
+    const wb = computeWorkbook(state);
+    const getSession = (week: number, day: string) =>
+      wb.sessions.find((s) => s.week === week && s.day === day)!;
+
+    expect(getSession(5, 'Thursday').hrZoneType).toBe('threshold');
+    expect(getSession(5, 'Thursday').hrLow).toBe(wb.hrZones.thresholdLow);
+    expect(getSession(5, 'Thursday').hrHigh).toBe(wb.hrZones.thresholdHigh);
+
+    // Test weeks shift the 2nd quality session to Friday
+    expect(getSession(6, 'Thursday').hrZoneType).toBe('conversational');
+    expect(getSession(6, 'Friday').hrZoneType).toBe('threshold');
+    expect(getSession(10, 'Thursday').hrZoneType).toBe('conversational');
+    expect(getSession(10, 'Friday').hrZoneType).toBe('threshold');
+
+    // W7 & W11 feature VO2 booster intervals on Thursday
+    expect(getSession(7, 'Thursday').hrZoneType).toBe('interval');
+    expect(getSession(9, 'Thursday').hrZoneType).toBe('threshold');
+    expect(getSession(11, 'Thursday').hrZoneType).toBe('interval');
+
+    // Day-aware protocol helper returns distinct protocols while preserving 2-arg calls
+    const monW5 = buildIntervalProtocolForWeek(5, wb.hrZones);
+    const thuW5 = buildIntervalProtocolForWeek(5, wb.hrZones, 'Thursday');
+    const friW6 = buildIntervalProtocolForWeek(6, wb.hrZones, 'Friday');
+    const thuW7 = buildIntervalProtocolForWeek(7, wb.hrZones, 'Thursday');
+    const thuW9 = buildIntervalProtocolForWeek(9, wb.hrZones, 'Thursday');
+    const friW10 = buildIntervalProtocolForWeek(10, wb.hrZones, 'Friday');
+    const thuW11 = buildIntervalProtocolForWeek(11, wb.hrZones, 'Thursday');
+
+    expect(monW5.id).toBe('w5-7');
+    expect(thuW5.id).toBe('threshold-w5');
+    expect(thuW5.totalMinutes).toBe(30);
+    expect(friW6.id).toBe('threshold-w6');
+    expect(friW6.totalMinutes).toBe(25);
+    expect(thuW7.id).toBe('vo2-booster-w7');
+    expect(thuW7.totalMinutes).toBe(30);
+    expect(thuW9.id).toBe('threshold-w9');
+    expect(thuW9.totalMinutes).toBe(35);
+    expect(friW10.id).toBe('threshold-w10');
+    expect(friW10.totalMinutes).toBe(30);
+    expect(thuW11.id).toBe('vo2-booster-w11');
+    expect(thuW11.totalMinutes).toBe(35);
   });
 });

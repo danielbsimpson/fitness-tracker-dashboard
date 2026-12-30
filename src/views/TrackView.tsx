@@ -107,6 +107,8 @@ export function TrackView({
   const todayGarmin =
     computed.garminDays.find((d) => d.dayIndex === todayInfo.dayIndex) ??
     computed.garminDays[0];
+  const latestVo2 =
+    computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')?.latest ?? null;
 
   const filteredGarmin = computed.garminDays.filter((d) =>
     weekFilter === 'all' ? true : d.week === Number(weekFilter)
@@ -147,9 +149,14 @@ export function TrackView({
                   Quick Log · {todayGarmin.dateLabel} ({weekLabel(todayGarmin.week)})
                 </h3>
               </div>
-              <span className="font-tabular text-xs text-cyan-300">
-                7d RHR: {fmtNum(todayGarmin.rhr7dAvg, 1)}
-              </span>
+              <div className="flex flex-wrap items-center gap-3 font-tabular text-xs">
+                <span className="text-lime-300">
+                  Latest VO2: {fmtNum(latestVo2, 1)}
+                </span>
+                <span className="text-cyan-300">
+                  7d RHR: {fmtNum(todayGarmin.rhr7dAvg, 1)}
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -158,7 +165,7 @@ export function TrackView({
                 <input
                   type="number"
                   inputMode="numeric"
-                  placeholder="65"
+                  placeholder="56"
                   value={todayGarmin.rhr ?? ''}
                   onChange={(e) =>
                     onUpdateGarmin(todayGarmin.dayIndex, {
@@ -189,7 +196,7 @@ export function TrackView({
                   type="number"
                   inputMode="decimal"
                   step="0.1"
-                  placeholder="46"
+                  placeholder="42"
                   value={todayGarmin.vo2 ?? ''}
                   onChange={(e) =>
                     onUpdateGarmin(todayGarmin.dayIndex, {

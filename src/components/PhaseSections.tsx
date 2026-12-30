@@ -1,5 +1,5 @@
 import { Circle, Dumbbell, Target } from 'lucide-react';
-import { getPhaseRhrRange } from '../data/longTermRoadmap';
+import { getPhaseRhrRange, getPhaseVo2Target } from '../data/longTermRoadmap';
 import type { GlobalAssumptions, MacroPhaseBlueprint } from '../engine/types';
 
 /** Building blocks of a macro phase, shared by its own dashboard tab and the Roadmap cards. */
@@ -10,6 +10,20 @@ export function rhrTargetLabel(
 ): string {
   const { startBpm, targetBpm } = getPhaseRhrRange(phase, assumptions);
   return phase.phaseNumber === 4 ? `≤${targetBpm}` : `${startBpm}→${targetBpm}`;
+}
+
+export function vo2TargetLabel(
+  phase: MacroPhaseBlueprint,
+  assumptions: GlobalAssumptions,
+  effectiveBaselineVo2?: number | null
+): string {
+  const fmtVo2 = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const baseline = effectiveBaselineVo2 ?? assumptions.baselineVo2Max;
+  const target = getPhaseVo2Target(phase, assumptions, baseline);
+  if (baseline !== null && phase.phaseNumber === 1) {
+    return `${fmtVo2(baseline)}→${fmtVo2(target)}`;
+  }
+  return phase.phaseNumber === 4 ? `≥${fmtVo2(target)}` : `→ ${fmtVo2(target)}`;
 }
 
 export function CardioSplitBar({ phase }: { phase: MacroPhaseBlueprint }) {

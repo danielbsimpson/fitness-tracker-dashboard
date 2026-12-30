@@ -451,7 +451,7 @@ export function ReassessReviewPanel({
               </div>
               <div className="font-tabular text-[10px] text-slate-400">
                 Base: {m.baseline === null ? 'Unavailable' : `${m.id === 'vo2' ? m.baseline.toFixed(1) : Math.round(m.baseline)} ${m.unit}`}
-                {m.target !== null ? ` · Target: ${Math.round(m.target)} ${m.unit}` : ''}
+                {m.target !== null ? ` · Target: ${m.id === 'vo2' ? m.target.toFixed(1) : Math.round(m.target)} ${m.unit}` : ''}
                 {m.change !== null ? ` (${fmtSigned(m.change, m.unit, m.id === 'vo2' ? 1 : 0)})` : ''}
               </div>
             </div>

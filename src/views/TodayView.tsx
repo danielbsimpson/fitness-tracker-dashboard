@@ -437,6 +437,7 @@ export function TodayView({
   const isReturnWeek = weekKind === 'return';
   const isWarmupWeek = week === 0 || isReturnWeek;
   const isIntervalDay = activeSession.hrZoneType === 'interval';
+  const isThresholdDay = activeSession.hrZoneType === 'threshold';
   const isWarmupPrimerDay = isWarmupWeek && day === 'Monday';
   const isTreadmillTestDay =
     day === 'Thursday' &&
@@ -458,11 +459,13 @@ export function TodayView({
   const hrZoneColor =
     activeSession.hrZoneType === 'interval'
       ? 'from-rose-500/25 via-amber-500/15 to-transparent border-rose-400/35 text-rose-200'
-      : activeSession.hrZoneType === 'conversational'
-        ? isWarmupWeek
-          ? 'from-teal-500/25 via-cyan-500/10 to-transparent border-teal-400/35 text-teal-200'
-          : 'from-cyan-500/25 via-sky-500/10 to-transparent border-cyan-400/35 text-cyan-200'
-        : 'from-lime-500/20 via-emerald-500/10 to-transparent border-lime-400/30 text-lime-200';
+      : activeSession.hrZoneType === 'threshold'
+        ? 'from-amber-500/25 via-orange-500/15 to-transparent border-amber-400/35 text-amber-200'
+        : activeSession.hrZoneType === 'conversational'
+          ? isWarmupWeek
+            ? 'from-teal-500/25 via-cyan-500/10 to-transparent border-teal-400/35 text-teal-200'
+            : 'from-cyan-500/25 via-sky-500/10 to-transparent border-cyan-400/35 text-cyan-200'
+          : 'from-lime-500/20 via-emerald-500/10 to-transparent border-lime-400/30 text-lime-200';
 
   const handleStatusToggle = (next: SessionStatus) => {
     const markingDone = next === 'Done' && activeSession.status !== 'Done';
@@ -934,11 +937,14 @@ export function TodayView({
         };
         const formatDelta = (m: RecoveryMetricSnapshot) => {
           if (m.delta === null || !Number.isFinite(m.delta)) return null;
-          const rounded = Math.abs(m.delta) < 10 ? m.delta.toFixed(1) : String(Math.round(m.delta));
+          const rounded =
+            m.key === 'vo2' || Math.abs(m.delta) < 10
+              ? m.delta.toFixed(1)
+              : String(Math.round(m.delta));
           const sign = m.delta > 0 ? '+' : '';
-          return `${sign}${rounded}${m.unit}`;
+          return `${sign}${rounded}${m.key === 'vo2' ? '' : m.unit}`;
         };
-        const metrics: RecoveryMetricSnapshot[] = [rec.sleep, rec.hrv, rec.rhr];
+        const metrics: RecoveryMetricSnapshot[] = [rec.vo2, rec.rhr, rec.hrv, rec.sleep];
         const showHighFatiguePrompt =
           rec.isHighFatigue && !dismissedFatigueSessions[activeSession.key];
         const unappliedOptions = rec.suggestedAdjustments.filter((o) => !o.isAlreadyApplied);
@@ -982,9 +988,11 @@ export function TodayView({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {metrics.map((m) => {
                 const deltaText = formatDelta(m);
+                const isVo2 = m.key === 'vo2';
+                const oneDecimal = m.key === 'sleep' || isVo2;
                 return (
                   <div
                     key={m.key}
@@ -993,10 +1001,12 @@ export function TodayView({
                         ? 'bg-white/[0.02] border-white/6 text-slate-500'
                         : m.isStale
                           ? 'bg-amber-500/[0.05] border-amber-400/25 text-slate-200'
-                          : 'bg-white/[0.04] border-white/10 text-slate-100'
+                          : isVo2
+                            ? 'bg-lime-500/[0.07] border-lime-400/30 text-lime-50'
+                            : 'bg-white/[0.04] border-white/10 text-slate-100'
                     }`}
                   >
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                    <div className={`text-[10px] uppercase tracking-wider font-semibold ${isVo2 ? 'text-lime-300' : 'text-slate-400'}`}>
                       {m.label}
                     </div>
                     {m.value === null ? (
@@ -1004,22 +1014,22 @@ export function TodayView({
                         <div className="text-[11px] text-slate-500">Unavailable</div>
                         {m.baseline !== null && (
                           <div className="font-tabular text-[10px] text-slate-500 truncate">
-                            Base {m.key === 'sleep' ? m.baseline.toFixed(1) : Math.round(m.baseline)}
-                            {m.unit}
+                            Base {oneDecimal ? m.baseline.toFixed(1) : Math.round(m.baseline)}
+                            {isVo2 ? '' : m.unit}
                           </div>
                         )}
                       </div>
                     ) : (
                       <>
                         <div className="font-tabular font-bold text-sm leading-tight mt-0.5">
-                          {m.key === 'sleep' ? m.value.toFixed(1) : Math.round(m.value)}
+                          {oneDecimal ? m.value.toFixed(1) : Math.round(m.value)}
                           <span className="text-[10px] font-normal text-slate-400 ml-0.5">
-                            {m.unit}
+                            {isVo2 ? '' : m.unit}
                           </span>
                         </div>
                         <div className="font-tabular text-[10px] text-slate-400 truncate mt-0.5">
                           {m.baseline !== null
-                            ? `Avg ${m.key === 'sleep' ? m.baseline.toFixed(1) : Math.round(m.baseline)}${m.unit}${deltaText ? ` (${deltaText})` : ''}`
+                            ? `${isVo2 ? 'Base' : 'Avg'} ${oneDecimal ? m.baseline.toFixed(1) : Math.round(m.baseline)}${isVo2 ? '' : m.unit}${deltaText ? ` (${deltaText})` : ''}`
                             : 'No baseline yet'}
                         </div>
                         <div
@@ -1203,11 +1213,21 @@ export function TodayView({
           <div className="p-4 sm:p-5">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <HeartPulse className="w-4 h-4" />
                   <span className="text-[11px] font-bold uppercase tracking-wider">
                     Cardio Target · {activeSession.intensity}
                   </span>
+                  {isIntervalDay && (
+                    <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/35 text-[10px] font-bold uppercase tracking-wider">
+                      VO2 Max Focus
+                    </span>
+                  )}
+                  {isThresholdDay && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/35 text-[10px] font-bold uppercase tracking-wider">
+                      VO2 / Threshold Builder
+                    </span>
+                  )}
                 </div>
                 <h3 className="font-display text-lg font-bold text-white">
                   {activeSession.plannedCardio}
@@ -1221,18 +1241,24 @@ export function TodayView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {(isIntervalDay || isWarmupPrimerDay) && (
+                {(isIntervalDay || isThresholdDay || isWarmupPrimerDay) && (
                   <button
                     type="button"
                     onClick={onLaunchIntervalTimer}
                     className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs cursor-pointer min-h-[44px] ${
                       isWarmupPrimerDay
                         ? 'bg-teal-400 text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.3)] hover:bg-teal-300'
-                        : 'bg-rose-500 text-white shadow-[0_0_20px_rgba(244,63,94,0.35)] hover:bg-rose-400'
+                        : isThresholdDay
+                          ? 'bg-amber-400 text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.3)] hover:bg-amber-300'
+                          : 'bg-rose-500 text-white shadow-[0_0_20px_rgba(244,63,94,0.35)] hover:bg-rose-400'
                     }`}
                   >
                     <Play className="w-3.5 h-3.5" />
-                    {isWarmupPrimerDay ? 'Launch Warm-up Timer' : 'Launch Interval Timer'}
+                    {isWarmupPrimerDay
+                      ? 'Launch Warm-up Timer'
+                      : isThresholdDay
+                        ? 'Launch Threshold Timer'
+                        : 'Launch Interval Timer'}
                   </button>
                 )}
                 {isTreadmillTestDay && (
@@ -1301,7 +1327,7 @@ export function TodayView({
                 <input
                   type="number"
                   inputMode="decimal"
-                  placeholder={isIntervalDay ? '8' : '—'}
+                  placeholder={isIntervalDay ? '8' : isThresholdDay ? '16' : '—'}
                   value={activeSession.hardMin ?? ''}
                   onChange={(e) =>
                     onUpdateSession(activeSession.key, {

@@ -60,7 +60,7 @@ export interface SetValidationErrors {
 }
 export type SetStatus = '' | 'Logged' | 'Incomplete' | 'Invalid' | 'Optional / off';
 export type SessionStatus = '' | 'In progress' | 'Done' | 'Skipped';
-export type HrZoneType = 'interval' | 'conversational' | 'recovery';
+export type HrZoneType = 'interval' | 'threshold' | 'conversational' | 'recovery';
 
 export interface GlobalAssumptions {
   week1Monday: string; // YYYY-MM-DD
@@ -385,6 +385,8 @@ export interface ComputedHrZones {
   activeMaxHr: number;
   aerobicLow: number;
   aerobicHigh: number;
+  thresholdLow: number;
+  thresholdHigh: number;
   intervalLow: number;
   intervalHigh: number;
   recoveryLow: number;
@@ -439,7 +441,7 @@ export interface ComputedSessionRecap {
 }
 
 export interface RecoveryMetricSnapshot {
-  key: 'sleep' | 'hrv' | 'rhr';
+  key: 'sleep' | 'hrv' | 'rhr' | 'vo2';
   label: string;
   unit: string;
   value: number | null;
@@ -466,6 +468,7 @@ export interface SessionRecoveryContext {
   sleep: RecoveryMetricSnapshot;
   hrv: RecoveryMetricSnapshot;
   rhr: RecoveryMetricSnapshot;
+  vo2: RecoveryMetricSnapshot;
   todayFatigue: number | null;
   latestFatigue: {
     value: number;
@@ -985,6 +988,7 @@ export interface NextBlockDraft {
   squatGoalLb: number;
   deadliftGoalLb: number;
   rhrAspiration: number;
+  longTermVo2Target: number;
   noRackPressLimitLb: number;
   noRackSquatLimitLb: number;
   focusSuggestions: string[];

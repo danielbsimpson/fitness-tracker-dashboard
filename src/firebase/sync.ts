@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import { createDefaultTrainingState } from '../data/templateData';
 import {
+  hasUntouchedLegacyCardioDefaults,
   makeInitialTrainingBlock,
   validateAndNormalizeState,
 } from '../engine/storage';
@@ -60,6 +61,7 @@ export interface CloudMultiBlockWorkbookDoc {
   updatedAt: number;
   store: MultiBlockWorkbookState;
   migratedFromLegacy: boolean;
+  migratedAssumptions?: boolean;
 }
 
 export interface DataSummary {
@@ -260,6 +262,10 @@ export function deserializeMultiBlockCloudDocs(
 
   // Legacy v1 single-block cloud document
   if (rootData.version === 1 && rootData.state) {
+    const rawState = rootData.state as Record<string, unknown>;
+    const migratedAssumptions = hasUntouchedLegacyCardioDefaults(
+      rawState.assumptions as Record<string, unknown> | undefined
+    );
     const normalized = validateAndNormalizeState(rootData.state);
     if (!normalized) return null;
     const updatedAt =
@@ -275,6 +281,7 @@ export function deserializeMultiBlockCloudDocs(
         blocks: [makeInitialTrainingBlock(normalized, updatedAt)],
       },
       migratedFromLegacy: true,
+      migratedAssumptions,
     };
   }
 
@@ -285,10 +292,19 @@ export function deserializeMultiBlockCloudDocs(
       : [];
     const byId = new Map<string, TrainingBlock>();
     const fallbackNow = Date.now();
+    let migratedAssumptions = false;
     for (const rawDoc of rawBlockDocs) {
       if (!rawDoc || typeof rawDoc !== 'object') continue;
       const id = typeof rawDoc.id === 'string' ? rawDoc.id : '';
       if (!id) continue;
+      const rawState = rawDoc.state as Record<string, unknown> | undefined;
+      if (
+        hasUntouchedLegacyCardioDefaults(
+          rawState?.assumptions as Record<string, unknown> | undefined
+        )
+      ) {
+        migratedAssumptions = true;
+      }
       const state = validateAndNormalizeState(rawDoc.state);
       if (!state) continue;
       const blockNumber =
@@ -341,6 +357,7 @@ export function deserializeMultiBlockCloudDocs(
         blocks: orderedBlocks,
       },
       migratedFromLegacy: false,
+      migratedAssumptions,
     };
   }
 

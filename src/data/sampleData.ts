@@ -13,7 +13,7 @@ import {
  */
 export function createSampleTrainingState(): TrainingState {
   const state = createDefaultTrainingState();
-  state.assumptions.baselineVo2Max = 45.0;
+  state.assumptions.baselineVo2Max = 42.0;
 
   // Calibrate starting top loads for sample preview
   const sampleAccessoryTops: Record<string, number> = {
@@ -112,12 +112,12 @@ export function createSampleTrainingState(): TrainingState {
   }
 
   // Populate Week 0 Garmin Daily (-7..-1) plus 28 days of Weeks 1–4
-  const w0Rhr = [68, 67, 68, 67, 66, 67, 67];
+  const w0Rhr = [57, 56, 57, 56, 55, 56, 56];
   for (let i = -7; i < 0; i++) {
     state.garminDaily[i] = {
       rhr: w0Rhr[i + 7],
       hrv: 44 + ((i + 7) % 3),
-      vo2: i === -7 ? 45.0 : null,
+      vo2: i === -7 ? 42.0 : null,
       sleepH: Number((7.2 + ((i + 7) % 4) * 0.1).toFixed(1)),
       bodyWtLb: Number((185.0 - (i + 7) * 0.05).toFixed(1)),
       fatigue: 2,
@@ -126,17 +126,17 @@ export function createSampleTrainingState(): TrainingState {
   }
 
   const rhrPattern = [
-    67, 66, 67, 65, 66, 65, 66,
-    65, 65, 64, 65, 64, 63, 64,
-    64, 63, 64, 63, 62, 63, 62,
-    63, 62, 61, 62, 61, 61, 62,
+    56, 56, 55, 56, 55, 55, 55,
+    55, 54, 55, 54, 54, 54, 54,
+    54, 53, 54, 53, 53, 53, 53,
+    53, 53, 52, 53, 52, 52, 52,
   ];
   for (let i = 0; i < 28; i++) {
     const week = Math.floor(i / 7) + 1;
     state.garminDaily[i] = {
       rhr: rhrPattern[i],
       hrv: 46 + Math.round(i * 0.45) + (i % 3 === 0 ? 3 : -1),
-      vo2: i % 5 === 0 ? Number((45.0 + week * 0.5).toFixed(1)) : null,
+      vo2: i % 5 === 0 ? Number((42.0 + week * 0.5).toFixed(1)) : null,
       sleepH: Number((7.1 + ((i * 7) % 11) * 0.08).toFixed(1)),
       bodyWtLb: Number((184.5 - i * 0.06).toFixed(1)),
       fatigue: week === 4 ? 2 : i % 7 === 4 ? 4 : 3,

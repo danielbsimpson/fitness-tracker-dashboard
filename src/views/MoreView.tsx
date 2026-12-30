@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 import type { SyncStatus } from '../hooks/useCloudSync';
 import { VARIATION_PRESETS, resolveExerciseVariation } from '../data/exerciseVariations';
 import {
+  DEFAULT_ASSUMPTIONS,
   EXERCISE_TEMPLATES,
   GUIDE_NOTES,
   GUIDE_STEPS,
@@ -137,7 +138,7 @@ export function MoreView({
       {subTab === 'assumptions' && (
         <div className="space-y-5">
           {/* Live HR Zone Summary */}
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             <div className="glass-card rounded-2xl p-3.5 text-center border border-white/8">
               <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Active Max HR</div>
               <div className="font-tabular text-xl font-bold text-white mt-0.5">{hrZones.activeMaxHr} bpm</div>
@@ -152,8 +153,15 @@ export function MoreView({
                 {Math.round(a.aerobicLowerHrr * 100)}–{Math.round(a.aerobicUpperHrr * 100)}% HRR
               </div>
             </div>
+            <div className="glass-card rounded-2xl p-3.5 text-center border border-amber-400/25">
+              <div className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">Threshold</div>
+              <div className="font-tabular text-xl font-bold text-white mt-0.5">
+                {hrZones.thresholdLow}–{hrZones.thresholdHigh}
+              </div>
+              <div className="text-[10px] text-slate-500">82–88% Max</div>
+            </div>
             <div className="glass-card rounded-2xl p-3.5 text-center border border-rose-400/25">
-              <div className="text-[10px] uppercase tracking-wider text-rose-300 font-semibold">Intervals</div>
+              <div className="text-[10px] uppercase tracking-wider text-rose-300 font-semibold">VO2 Intervals</div>
               <div className="font-tabular text-xl font-bold text-white mt-0.5">
                 {hrZones.intervalLow}–{hrZones.intervalHigh}
               </div>
@@ -207,7 +215,7 @@ export function MoreView({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase text-slate-400">RHR Aspiration</span>
+                <span className="text-[10px] font-semibold uppercase text-slate-400">Phase 1 RHR Goal</span>
                 <input
                   type="number"
                   value={a.rhrAspiration}
@@ -387,7 +395,7 @@ export function MoreView({
                   value={a.longTermRhrTarget}
                   onChange={(e) =>
                     onUpdateAssumptions({
-                      longTermRhrTarget: parseNullableNumber(e.target.value) ?? 52,
+                      longTermRhrTarget: parseNullableNumber(e.target.value) ?? DEFAULT_ASSUMPTIONS.longTermRhrTarget,
                     })
                   }
                   className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-cyan-400/25 font-tabular text-sm text-white"
@@ -401,7 +409,7 @@ export function MoreView({
                   value={a.longTermVo2Target}
                   onChange={(e) =>
                     onUpdateAssumptions({
-                      longTermVo2Target: parseNullableNumber(e.target.value) ?? 54,
+                      longTermVo2Target: parseNullableNumber(e.target.value) ?? DEFAULT_ASSUMPTIONS.longTermVo2Target,
                     })
                   }
                   className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-lime-400/25 font-tabular text-sm text-white"
