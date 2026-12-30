@@ -448,13 +448,26 @@ main :focus {
 .workout-strip [role='group'] {
   margin-top: 4px;
 }
-.workout-strip [role='group'] > .relative {
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px;
+.workout-strip:not(.exercise-identity) {
+  padding: 4px;
 }
-.workout-strip [role='group'] .flex-1 {
-  min-width: 52px;
+.workout-strip .rest-summary {
+  padding: 2px 4px;
+  gap: 4px;
+}
+.workout-strip .rest-summary > .flex-1 {
+  min-width: 54px;
+}
+@media (max-width: 480px) {
+  .workout-strip .rest-summary > svg {
+    display: none;
+  }
+  .workout-strip .rest-actions {
+    gap: 2px;
+  }
+  .workout-strip .rest-actions button {
+    padding-inline: 6px;
+  }
 }
 @media (min-width: 1024px) {
   .workout-strip {
@@ -505,6 +518,68 @@ main :focus {
 }
 .history-heading {
   display: none;
+}
+/* Match header and body by field because mobile rows have an extra heading cell. */
+@media (min-width: 768px) {
+  .program-scroll {
+    --week-width: 3.75rem;
+    --date-width: 7rem;
+    --lift-width: 12rem;
+    --set-width: 3.5rem;
+    --date-end: calc(var(--week-width) + var(--date-width));
+    --lift-end: calc(var(--date-end) + var(--lift-width));
+    scroll-padding-inline-start: var(--date-end);
+    scroll-padding-top: 3rem;
+  }
+  .program-exercises {
+    scroll-padding-inline-start: var(--lift-end);
+  }
+  .program-sets {
+    --week-width: 3rem;
+    --date-width: 4rem;
+    --lift-width: 10rem;
+    --set-width: 3rem;
+    scroll-padding-inline-start: calc(var(--lift-end) + var(--set-width));
+  }
+  .program-scroll [data-field='Wk'] {
+    --column-width: var(--week-width);
+    left: 0;
+  }
+  .program-scroll [data-field='Date'],
+  .program-sets [data-field='Day'] {
+    --column-width: var(--date-width);
+    left: var(--week-width);
+  }
+  .program-scroll [data-field='Exercise'] {
+    --column-width: var(--lift-width);
+    left: var(--date-end);
+  }
+  .program-sets [data-field='Set'] {
+    --column-width: var(--set-width);
+    left: var(--lift-end);
+  }
+  .program-scroll :is([data-field='Wk'], [data-field='Date'], [data-field='Exercise']),
+  .program-sets :is([data-field='Day'], [data-field='Set']) {
+    position: sticky;
+    z-index: 1;
+    width: var(--column-width);
+    min-width: var(--column-width);
+    max-width: var(--column-width);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    background: var(--alpine-card);
+  }
+  .program-scroll thead th[data-field] {
+    background: var(--alpine-sidebar);
+  }
+  .program-sets :is([data-field='Wk'], [data-field='Day'], [data-field='Set']) {
+    padding-inline: 6px;
+  }
+  .program-weekly [data-field='Date'],
+  .program-exercises [data-field='Exercise'],
+  .program-sets [data-field='Set'] {
+    box-shadow: 1px 0 var(--alpine-line), 5px 0 8px -4px #0006;
+  }
 }
 @media (max-width: 767px) {
   .history,
@@ -574,7 +649,16 @@ main .history input[type='number'] {
 main .set-entry input {
   font-size: 1rem;
 }
+.short-screen-exercise {
+  display: none;
+}
 @media (max-height: 620px) {
+  .exercise-identity {
+    display: none;
+  }
+  .short-screen-exercise {
+    display: block;
+  }
   .workout-strip {
     position: relative;
     top: 0;
@@ -593,6 +677,16 @@ main .set-entry > .grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.25rem), 1fr));
 }
 @media (max-width: 359px) {
+  .workout-strip .rest-summary {
+    padding-inline: 1px;
+    gap: 1px;
+  }
+  .workout-strip .rest-summary > .flex-1 {
+    min-width: 46px;
+  }
+  .workout-strip .rest-actions {
+    gap: 1px;
+  }
   .workout-strip .text-sm {
     font-size: 0.8rem;
   }

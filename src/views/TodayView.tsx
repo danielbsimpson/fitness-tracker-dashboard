@@ -773,43 +773,44 @@ export function TodayView({
   ) : undefined;
   return (
     <div className="space-y-4">
-      {inWorkout && (
+      {current && !inWorkout && (
+        <div className="workout-strip exercise-identity text-sm font-semibold break-words">
+          {current.exerciseName}
+        </div>
+      )}
+      {inWorkout && current && (
         <div className="workout-strip">
-          <div className="flex items-center gap-2 flex-wrap text-sm py-1">
-            <Elapsed session={activeSession} />
-            <span className="mr-auto text-[var(--alpine-muted)] font-tabular">
-              {totalSetsDone}/{totalSetsPlanned} sets
-            </span>
-          </div>
-          {current && (
-            <div className="flex gap-2 items-center">
-              <label className="relative flex-1 min-w-0 flex items-center justify-between gap-1 control-input px-3">
-                <span className="text-sm font-semibold break-words min-w-0">
-                  {current.exerciseName}
-                </span>
-                <ChevronDown className="shrink-0 size-4 text-[var(--alpine-muted)]" aria-hidden="true" />
-                <select
-                  className="absolute inset-0 w-full h-full opacity-0"
-                  aria-label="Jump to exercise"
-                  value={current.key}
-                  onChange={(e) => jump(dayExercises.find((ep) => ep.key === e.target.value)!)}
-                >
-                  {dayExercises.map((ep) => (
-                    <option key={ep.key} value={ep.key}>
-                      {ep.exerciseName} · {ep.completedSets}/{ep.totalSets}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                className="text-xs text-[var(--alpine-accent)] font-semibold px-2"
-                aria-pressed={focusMode}
-                onClick={onToggleFocus}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-1 items-center">
+            <label className="relative min-w-0 flex items-center justify-between gap-1 control-input px-2">
+              <span className="text-sm font-semibold break-words min-w-0">
+                {current.exerciseName}
+              </span>
+              <ChevronDown className="shrink-0 size-4 text-[var(--alpine-muted)]" aria-hidden="true" />
+              <select
+                className="absolute inset-0 w-full h-full opacity-0"
+                aria-label="Jump to exercise"
+                value={current.key}
+                onChange={(e) => jump(dayExercises.find((ep) => ep.key === e.target.value)!)}
               >
-                Focus Mode {focusMode ? 'on' : 'off'}
-              </button>
+                {dayExercises.map((ep) => (
+                  <option key={ep.key} value={ep.key}>
+                    {ep.exerciseName} · {ep.completedSets}/{ep.totalSets}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="text-xs text-center font-tabular text-[var(--alpine-muted)] px-1">
+              <Elapsed session={activeSession} />
+              <span className="block">{totalSetsDone}/{totalSetsPlanned} sets</span>
             </div>
-          )}
+            <button
+              className="text-xs text-[var(--alpine-accent)] font-semibold px-1"
+              aria-pressed={focusMode}
+              onClick={onToggleFocus}
+            >
+              Focus Mode <span className="block sm:inline">{focusMode ? 'on' : 'off'}</span>
+            </button>
+          </div>
           {timerExercise && renderRestTimer(timerExercise)}
         </div>
       )}
@@ -2021,7 +2022,7 @@ export function TodayView({
 
                   {activeSet && (
                     <div className="px-4 py-3 bg-[var(--alpine-tint)]/65 text-sm text-[var(--alpine-text)]">
-                      Current set {activeSet.setNumber} · {ep.loadMode}
+                      Current set {activeSet.setNumber} target · {ep.loadMode}
                       <strong className="block text-2xl font-bold font-tabular text-[var(--alpine-accent)]">
                         {formatTargetLabel(ep.loadMode, activeSet.planLb, activeSet.planReps ?? 0)}
                       </strong>

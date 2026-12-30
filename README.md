@@ -37,3 +37,5 @@ npm test
 npm run dev
 npm run build
 ```
+
+For the workout and Program browser checks, run `npx playwright install chromium` once and then `npm run test:browser`. To use an installed copy of Chrome, set `BROWSER_CHANNEL=chrome` instead of installing Chromium. The checks use isolated browser storage and start a local server on port 5193.

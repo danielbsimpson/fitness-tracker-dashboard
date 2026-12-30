@@ -10,7 +10,8 @@
     "build:firebase": "tsc --noEmit && vite build --mode firebase",
     "deploy:firebase": "npm run build:firebase && npx -y firebase-tools@latest deploy --only hosting,firestore:rules --project fitness-tracker-dashboar-3ffc2",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "firebase": "^13.5.1",
@@ -21,6 +22,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.1.7",
     "@types/react": "^19.1.4",
     "@types/react-dom": "^19.1.4",

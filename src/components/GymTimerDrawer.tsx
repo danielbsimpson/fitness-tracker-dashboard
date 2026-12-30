@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import {
   CheckCircle2,
   Pause,
@@ -68,7 +69,21 @@ export function GymTimerDrawer({
   onToggleSound,
   onLogProtocolToSession,
 }: GymTimerDrawerProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    node.showModal();
+    return () => node.close();
+  }, [open]);
+
   if (!open) return null;
+
+  const dismiss = () => {
+    // Close while still mounted so the browser restores the invoking control.
+    dialog.current?.close();
+    onClose();
+  };
 
   const restPct = rest.totalSec > 0 ? Math.max(0, Math.min(1, rest.remainingSec / rest.totalSec)) : 0;
   const radius = 84;
@@ -90,13 +105,21 @@ export function GymTimerDrawer({
           : '#b3dca2';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+    <dialog
+      ref={dialog}
+      aria-labelledby="gym-timers-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+      className="fixed inset-0 m-auto w-full max-w-none h-dvh max-h-none bg-transparent text-inherit open:flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+    >
       <div className="w-full sm:max-w-md glass-card rounded-t-[var(--alpine-panel-radius)] sm:rounded-[var(--alpine-panel-radius)] border border-[var(--alpine-line)] overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--alpine-line)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Timer className="w-4 h-4 text-[var(--alpine-accent)]" />
-            <h2 className="font-display font-bold text-white text-base">Gym Timers</h2>
+            <h2 id="gym-timers-title" className="font-display font-bold text-white text-base">Gym Timers</h2>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -109,7 +132,7 @@ export function GymTimerDrawer({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={dismiss}
               aria-label="Close gym timers"
               title="Close"
               className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer"
@@ -423,6 +446,6 @@ export function GymTimerDrawer({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

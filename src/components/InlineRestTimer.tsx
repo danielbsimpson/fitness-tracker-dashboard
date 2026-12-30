@@ -90,7 +90,7 @@ export function InlineRestTimer({
           className="rounded-[var(--alpine-control-radius)]"
         />
       )}
-      <div className="relative flex flex-wrap items-center gap-1.5 p-2 pl-3">
+      <div className="rest-summary relative flex flex-wrap items-center gap-1.5 p-2 pl-3">
         <Timer
           className={`w-4 h-4 shrink-0 ${isDone ? 'text-[#b3dca2]' : 'text-[var(--alpine-accent)]'}`}
           aria-hidden="true"
@@ -114,7 +114,7 @@ export function InlineRestTimer({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+        <div className="rest-actions flex flex-wrap items-center gap-1.5 ml-auto">
           {isMine && !isDone && (
             <button
               type="button"

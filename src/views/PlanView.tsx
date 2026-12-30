@@ -232,12 +232,12 @@ export function PlanView({
       {/* WEEKLY PLAN TABLE */}
       {subTab === 'weekly' && (
         <div className="glass-card rounded-[var(--alpine-panel-radius)] overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="program-scroll program-weekly overflow-x-auto max-h-[70vh]">
             <table className="history w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-[var(--alpine-sidebar)] text-[var(--alpine-muted)] uppercase tracking-wider text-[10px] border-b border-[var(--alpine-line)]">
+              <thead className="sticky top-0 z-10 bg-[var(--alpine-sidebar)] text-[var(--alpine-muted)] uppercase tracking-wider text-[10px] border-b border-[var(--alpine-line)]">
                 <tr>
-                  <th className="px-3 py-3">Wk</th>
-                  <th className="px-3 py-3">Date</th>
+                  <th data-field="Wk" className="px-3 py-3">Wk</th>
+                  <th data-field="Date" className="px-3 py-3">Date</th>
                   <th className="px-3 py-3">Day</th>
                   <th className="px-3 py-3">Gym</th>
                   <th className="px-3 py-3">Phase</th>
@@ -255,8 +255,8 @@ export function PlanView({
                 {weeklyRows.map(({ id, isVacation, sessions }) =>
                   isVacation ? (
                     <tr key={id} className="bg-orange-500/[0.06] text-orange-200">
-                      <td className="px-3 py-2.5 font-tabular font-bold">{weekLabel(id)}</td>
-                      <td className="px-3 py-2.5 font-tabular">
+                      <td data-field="Wk" className="px-3 py-2.5 font-tabular font-bold">{weekLabel(id)}</td>
+                      <td data-field="Date" className="px-3 py-2.5 font-tabular">
                         {computed.weeklyMetrics.find((m) => m.week === id)?.weekStartLabel}
                       </td>
                       <td className="px-3 py-2.5" colSpan={11}>
@@ -428,14 +428,14 @@ export function PlanView({
       {/* EXERCISE PLAN TABLE */}
       {subTab === 'exercise' && (
         <div className="glass-card rounded-[var(--alpine-panel-radius)] overflow-hidden">
-          <div className="overflow-x-auto max-h-[70vh]">
+          <div className="program-scroll program-exercises overflow-x-auto max-h-[70vh]">
             <table className="history w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-[var(--alpine-sidebar)] text-[var(--alpine-muted)] uppercase tracking-wider text-[10px] border-b border-[var(--alpine-line)] sticky top-0 z-10">
+              <thead className="sticky top-0 z-10 bg-[var(--alpine-sidebar)] text-[var(--alpine-muted)] uppercase tracking-wider text-[10px] border-b border-[var(--alpine-line)]">
                 <tr>
-                  <th className="px-3 py-3">Wk</th>
-                  <th className="px-3 py-3">Date</th>
+                  <th data-field="Wk" className="px-3 py-3">Wk</th>
+                  <th data-field="Date" className="px-3 py-3">Date</th>
                   <th className="px-3 py-3">Phase</th>
-                  <th className="px-3 py-3">Exercise</th>
+                  <th data-field="Exercise" className="px-3 py-3">Exercise</th>
                   <th className="px-3 py-3">Mode</th>
                   <th className="px-3 py-3">Sets</th>
                   <th className="px-3 py-3">Base</th>
@@ -714,14 +714,14 @@ export function PlanView({
               inspect any specific set.
             </div>
           )}
-          <div className="overflow-x-auto max-h-[70vh]">
+          <div className="program-scroll program-sets overflow-x-auto max-h-[70vh]">
             <table className="history w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-[var(--alpine-sidebar)] text-[var(--alpine-muted)] uppercase tracking-wider text-[10px] border-b border-[var(--alpine-line)] sticky top-0 z-10">
+              <thead className="sticky top-0 z-10 bg-[var(--alpine-sidebar)] text-[var(--alpine-muted)] uppercase tracking-wider text-[10px] border-b border-[var(--alpine-line)]">
                 <tr>
-                  <th className="px-3 py-3">Wk</th>
-                  <th className="px-3 py-3">Day</th>
-                  <th className="px-3 py-3">Exercise</th>
-                  <th className="px-3 py-3">Set</th>
+                  <th data-field="Wk" className="px-3 py-3">Wk</th>
+                  <th data-field="Day" className="px-3 py-3">Day</th>
+                  <th data-field="Exercise" className="px-3 py-3">Exercise</th>
+                  <th data-field="Set" className="px-3 py-3">Set</th>
                   <th className="px-3 py-3">Active</th>
                   <th className="px-3 py-3">Plan lb</th>
                   <th className="px-3 py-3">Plan reps</th>

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { TodayView } from '../../views/TodayView';
+import { SetRow } from '../SetRow';
 import { createDefaultTrainingState } from '../../data/templateData';
 import { markBreakDay, removeBreakDay } from '../../engine/schedule';
 import { computeWorkbook, sessionKey } from '../../engine/calculations';
@@ -19,6 +20,32 @@ function renderToday(extra: Partial<React.ComponentProps<typeof TodayView>> = {}
   };
   return renderToStaticMarkup(<TodayView {...(props as React.ComponentProps<typeof TodayView>)} />);
 }
+
+it('distinguishes a planned set from actual input and discloses planned defaults', () => {
+  const plan = computeWorkbook(createDefaultTrainingState()).exercisePlans.find(
+    (ep) => ep.week === 0 && ep.day === 'Wednesday' && ep.exerciseName === 'Conventional deadlift'
+  )!;
+  const render = (actualLb: number | null, actualReps: number | null, rpe: number | null = null) =>
+    renderToStaticMarkup(
+      <SetRow
+        exerciseName={plan.exerciseName}
+        set={{ ...plan.sets[0], actualLb, actualReps, rpe }}
+        onUpdate={() => {}}
+        onLogSet={() => {}}
+        onTypedSetLogged={() => {}}
+        onConfirmRpe={() => {}}
+      />
+    );
+  const blank = render(null, null);
+  expect(blank).toContain('Target · 155 lb × 8');
+  expect(blank).toContain('Log planned set');
+  expect(blank).not.toContain('placeholder="155"');
+  expect(render(135, null)).toContain('Uses planned reps · 8');
+  const entered = render(135, 7);
+  expect(entered).toContain('Your entry · 135 lb × 7');
+  expect(entered).toContain('Log entered set');
+  expect(render(null, null, 7)).toContain('Your entry · RPE 7');
+});
 
 it('opens directly on cardio with the week and phase inside Details', () => {
   const html = renderToday({ week: 0, day: 'Tuesday', onMarkBreakDay: () => {} });

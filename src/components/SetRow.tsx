@@ -59,6 +59,8 @@ export function SetRow({
   const [isEditing, setIsEditing] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const rowRef = useRef<HTMLDivElement | null>(null);
+  const weightRef = useRef<HTMLInputElement>(null);
+  const repsRef = useRef<HTMLInputElement>(null);
   const settleTimer = useRef<number | null>(null);
   // False once the set has been logged and folded, so later corrections are not "new"
   const isNewSet = useRef(true);
@@ -100,6 +102,26 @@ export function SetRow({
 
   const isBw = set.loadMode === 'Bodyweight';
   const hasNumbers = set.actualLb !== null || set.actualReps !== null || set.rpe !== null;
+  const missingWeight = !isBw && set.actualLb === null;
+  const missingReps = set.actualReps === null;
+  const needsInput =
+    (missingWeight && set.planLb === null) || (missingReps && set.planReps === null);
+  const entry = [
+    isBw ? 'Bodyweight' : set.actualLb !== null ? `${fmtLb(set.actualLb)} lb` : null,
+    set.actualReps !== null ? (missingWeight ? `${set.actualReps} reps` : `× ${set.actualReps}`) : null,
+    set.rpe !== null ? `RPE ${set.rpe}` : null,
+  ].filter(Boolean).join(' ');
+  const action = set.hasValidationError
+    ? 'Fix invalid entry'
+    : set.isLogged
+      ? 'Save set'
+      : needsInput
+        ? 'Enter missing values'
+        : !hasNumbers
+          ? 'Log planned set'
+          : missingWeight || missingReps
+            ? 'Log with planned values'
+            : 'Log entered set';
   const label = `${exerciseName} set ${set.setNumber}`;
   const prevText = formatPreviousSet(set);
   const renderDeltaAndPrev = (className: string) =>
@@ -177,13 +199,9 @@ export function SetRow({
       // Values are already saved via onUpdate; confirm and fold without clearing RPE
       announceTypedSet();
     } else {
-      const willBeLogged =
-        (isBw || set.actualLb !== null || set.planLb !== null) &&
-        (set.actualReps !== null || set.planReps !== null);
-      if (!willBeLogged) {
-        rowRef.current
-          ?.querySelector<HTMLInputElement>('input:not(:disabled):placeholder-shown')
-          ?.focus();
+      if (needsInput) {
+        const field = missingWeight && set.planLb === null ? weightRef : repsRef;
+        field.current?.focus();
         return;
       }
       isNewSet.current = false;
@@ -242,12 +260,13 @@ export function SetRow({
       }`}
     >
       <div className="set-entry">
-        <div className="flex items-center justify-between gap-2">
+        <strong className="short-screen-exercise">{exerciseName}</strong>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <strong className={isNextSet ? 'text-[var(--alpine-accent)]' : 'text-[var(--alpine-text)]'}>
             Set {set.setNumber} {isNextSet && '· Next'}
           </strong>
           <span className="font-tabular text-[var(--alpine-muted)]">
-            {isBw ? 'Bodyweight' : fmtLb(set.planLb) + ' lb'} × {set.planReps}
+            Target · {isBw ? 'Bodyweight' : fmtLb(set.planLb) + ' lb'} × {set.planReps ?? '—'}
           </span>
         </div>
         <div className={`flex-1 grid gap-2 ${isBw ? 'grid-cols-2' : 'grid-cols-3'}`}>
@@ -259,8 +278,9 @@ export function SetRow({
                 type="number"
                 inputMode="decimal"
                 aria-label={`${label} weight`}
+                ref={weightRef}
                 aria-invalid={Boolean(set.validationErrors.actualLb)}
-                placeholder={set.planLb !== null ? fmtLb(set.planLb) : 'lb'}
+                placeholder="lb"
                 value={set.actualLb ?? ''}
                 onChange={(e) => typeInto({ actualLb: parseNullableNumber(e.target.value) })}
                 className={set.validationErrors.actualLb ? invalidInputCls : inputCls}
@@ -273,8 +293,9 @@ export function SetRow({
               type="number"
               inputMode="numeric"
               aria-label={`${label} reps`}
+              ref={repsRef}
               aria-invalid={Boolean(set.validationErrors.actualReps)}
-              placeholder={set.planReps !== null ? String(set.planReps) : 'reps'}
+              placeholder="reps"
               value={set.actualReps ?? ''}
               onChange={(e) => typeInto({ actualReps: parseNullableNumber(e.target.value) })}
               className={set.validationErrors.actualReps ? invalidInputCls : inputCls}
@@ -301,27 +322,31 @@ export function SetRow({
           </label>
         </div>
 
+        {hasNumbers && !set.hasValidationError && (
+          <div className="text-sm text-[var(--alpine-text)]">
+            Your entry · {entry}
+            {missingWeight && set.planLb !== null && (
+              <div>Uses planned weight · {fmtLb(set.planLb)} lb</div>
+            )}
+            {missingReps && set.planReps !== null && (
+              <div>Uses planned reps · {set.planReps}</div>
+            )}
+          </div>
+        )}
         <button
           type="button"
           onClick={() => handleComplete(set.rpe ?? undefined)}
           disabled={set.hasValidationError}
-          aria-label={set.isLogged ? `Complete ${label}` : `Log ${label}`}
-          title={
-            set.hasValidationError
-              ? 'Fix invalid entry before logging'
-              : set.isLogged
-                ? 'Done — collapse set'
-                : 'Log set'
-          }
+          aria-label={`${action} · ${label}`}
           className={`w-full gap-2 h-11 rounded-[var(--alpine-control-radius)] shrink-0 flex items-center justify-center border transition-all ${
             set.hasValidationError
               ? 'bg-rose-500/15 text-rose-200 border-rose-400/60 cursor-not-allowed'
               : set.isLogged
                 ? 'bg-[#b3dca2] text-[#132b43] border-[#b3dca2] font-bold cursor-pointer'
-                : 'bg-[var(--alpine-tint)]/45 hover:bg-[var(--alpine-tint)] text-[var(--alpine-muted)] hover:text-[var(--alpine-accent)] border-[var(--alpine-line)] font-semibold cursor-pointer'
+                : 'bg-[var(--alpine-accent)] hover:brightness-105 text-[var(--alpine-on-accent)] border-transparent font-bold cursor-pointer'
           }`}
         >
-          <Check className="w-5 h-5" aria-hidden="true" /> {set.isLogged ? 'Save set' : 'Log set'}
+          <Check className="w-5 h-5" aria-hidden="true" /> {action}
         </button>
       </div>
 
