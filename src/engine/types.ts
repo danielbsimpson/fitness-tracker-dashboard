@@ -158,6 +158,12 @@ export interface ExerciseVariation {
    * are not a bench press or back squat, so they never count toward the Big 3 goals.
    */
   noRackLift?: NoRackLift;
+  /**
+   * Set on non-standard Total-load variations inside a Big 3 slot (e.g., Spoto bench,
+   * deficit deadlift, RDL, pin squat, Smith/machine swaps) so permanent swaps do not
+   * skew Big 3 e1RM trends, goal milestones, or goal forecasts.
+   */
+  excludeFromBig3?: boolean;
 }
 
 export interface VariationPreset {

@@ -560,7 +560,7 @@ export function MoreView({
                 Rotate accessory exercises in one tap while keeping your 3 main barbell lifts.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
               {VARIATION_PRESETS.map((preset) => (
                 <button
                   key={preset.id}

@@ -365,6 +365,12 @@ function getVariationNoRackLift(exerciseId: string, activeVariationId: string) {
   return getVariationsForSlot(exerciseId).find((v) => v.id === activeVariationId)?.noRackLift;
 }
 
+function getVariationExcludeFromBig3(exerciseId: string, activeVariationId: string): boolean {
+  return Boolean(
+    getVariationsForSlot(exerciseId).find((v) => v.id === activeVariationId)?.excludeFromBig3
+  );
+}
+
 export function computeSuggestedLighterOverride(params: {
   targetEp: ComputedExercisePlan;
   refLoadLb: number | null;
@@ -1095,8 +1101,9 @@ export function computeWorkbook(
       const inc = sessionSwap ? sessionSwap.incrementLb : plannedInc;
       const ratios =
         config.ratios.length >= 3 ? config.ratios : ex.defaultRatios;
-      // Floor presses, front squats and Zercher squats never count toward the goals, at any gym
-      const goalWeightLb = resolvedVar.noRackLift
+      // Floor presses, front squats, Zercher squats, and specialty swaps never count toward the goals
+      const isExcludedFromBig3 = Boolean(resolvedVar.noRackLift || resolvedVar.excludeFromBig3);
+      const goalWeightLb = isExcludedFromBig3
         ? null
         : getGoalWeightForExercise(ex.id, assumptions);
 
@@ -1257,9 +1264,9 @@ export function computeWorkbook(
       }
       planTopLb = clampToEquipmentCap(planTopLb, effectiveEquipmentCap);
 
-      // Neither single-session swaps nor no-rack lifts count toward Big 3 e1RM / milestones
+      // Single-session swaps, no-rack lifts, and specialty variations do not count toward Big 3 e1RM / milestones
       const effectiveTracksE1rm =
-        !isSessionSwap && !resolvedVar.noRackLift && ex.tracksE1rm && loadMode === 'Total';
+        !isSessionSwap && !isExcludedFromBig3 && ex.tracksE1rm && loadMode === 'Total';
 
       const addedSets = Math.min(
         state.sessionLogs[sk]?.addedSets?.[ex.id] ?? 0,
@@ -1300,7 +1307,9 @@ export function computeWorkbook(
         if (isAdded && !isBodyweight) {
           planLb = clampToEquipmentCap(
             lastPlanned.actualLb ?? lastPlanned.planLb,
-            effectiveEquipmentCap.kind === 'no-rack' ? effectiveEquipmentCap : NO_EQUIPMENT_CAP
+            effectiveEquipmentCap.kind === 'no-rack' || effectiveEquipmentCap.kind === 'apt-pulley'
+              ? effectiveEquipmentCap
+              : NO_EQUIPMENT_CAP
           );
         } else if (
           isPlanned &&
@@ -3254,7 +3263,7 @@ export function computeWorkbook(
     const goalLb = ms.goalLb;
     const baseAssumptions = [
       'Uses the median load change between consecutive final sets across the last 4 qualifying regular workouts (Introduce/Build, all planned sets logged).',
-      'Excludes Warm-up, Deload, Reassess, Return weeks, one-day swaps, and no-rack variations.',
+      'Excludes Warm-up, Deload, Reassess, Return weeks, one-day swaps, no-rack lifts, and non-Big-3 specialty variations.',
       'Assumes steady progress continues at that pace; actual gains vary with fatigue, recovery, and programming.',
     ];
 
@@ -3293,6 +3302,9 @@ export function computeWorkbook(
     const activeVarNoRack = activeEp
       ? getVariationNoRackLift(exerciseId, activeEp.activeVariationId)
       : undefined;
+    const activeVarExcludedFromBig3 = activeEp
+      ? getVariationExcludeFromBig3(exerciseId, activeEp.activeVariationId)
+      : false;
     const activeCap = activeEp
       ? resolveEquipmentCap({
           gym: activeEp.gym,
@@ -3315,6 +3327,7 @@ export function computeWorkbook(
       !activeEp.tracksE1rm ||
       activeEp.loadMode !== 'Total' ||
       Boolean(activeVarNoRack) ||
+      activeVarExcludedFromBig3 ||
       cappedBelowGoal;
 
     if (isUnattainable) {
@@ -3336,11 +3349,13 @@ export function computeWorkbook(
         assumptions: baseAssumptions,
         reason: activeVarNoRack
           ? `Current variation (${activeEp?.exerciseName}) is a no-rack lift and does not track toward the ${fmtLb(goalLb)} lb goal.`
-          : cappedBelowGoal
-            ? `Active equipment limit (${activeCap.reason ?? `${fmtLb(activeCap.limitLb)} lb cap`}) is below the ${fmtLb(goalLb)} lb goal.`
-            : goalLb <= 0
-              ? 'Set a positive goal weight to enable trend forecasting.'
-              : `Current variation does not track toward the ${fmtLb(goalLb)} lb barbell goal.`,
+          : activeVarExcludedFromBig3
+            ? `Current variation (${activeEp?.exerciseName}) is a specialty lift excluded from the ${fmtLb(goalLb)} lb Big 3 goal.`
+            : cappedBelowGoal
+              ? `Active equipment limit (${activeCap.reason ?? `${fmtLb(activeCap.limitLb)} lb cap`}) is below the ${fmtLb(goalLb)} lb goal.`
+              : goalLb <= 0
+                ? 'Set a positive goal weight to enable trend forecasting.'
+                : `Current variation does not track toward the ${fmtLb(goalLb)} lb barbell goal.`,
       };
     }
 

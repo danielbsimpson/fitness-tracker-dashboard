@@ -11,6 +11,7 @@ import {
   applyVariationPresetSafely,
   findLastLoggedTopLoadForVariation,
   getApartmentDbRackWarning,
+  isVariationAvailableAtGym,
   revertSessionExerciseSwap,
   setSessionGymOverride,
 } from '../swaps';
@@ -33,8 +34,12 @@ describe('Gym equipment catalog & defaults (Slice 1)', () => {
   });
 
   it('excludes unavailable equipment and enforces accurate Apartment vs Office gymFit tags', () => {
+    const seenIds = new Set<string>();
     for (const [slotId, vars] of Object.entries(EXERCISE_VARIATIONS)) {
       for (const v of vars) {
+        expect(seenIds.has(v.id), `Duplicate variation id "${v.id}" in ${slotId}`).toBe(false);
+        seenIds.add(v.id);
+
         const text = `${v.name} | ${v.equipment} | ${v.cue}`;
         expect(text, `${slotId}/${v.id} uses forbidden equipment`).not.toMatch(
           FORBIDDEN_EQUIPMENT_RE
@@ -49,6 +54,17 @@ describe('Gym equipment catalog & defaults (Slice 1)', () => {
         if (/decline/i.test(v.equipment) || /decline/i.test(v.name)) {
           expect(v.gymFit, `${slotId}/${v.id} Decline bench must be Apartment only`).toBe('Apartment');
         }
+        if (/home pulley/i.test(v.equipment) || /home pulley/i.test(v.name)) {
+          expect(v.gymFit, `${slotId}/${v.id} Home pulley must be Apartment only`).toBe('Apartment');
+          expect(
+            `${v.equipment} ${v.name}`,
+            `${slotId}/${v.id} Home pulley must not trigger DB/KB cap regex`
+          ).not.toMatch(/dumbbell|\bdb\b|kettlebell|\bkb\b/i);
+          expect(
+            text,
+            `${slotId}/${v.id} Home pulley must match confirmed high-pulley single/dual handles`
+          ).not.toMatch(/\blow pulley\b|home pulley \(low\)|\blat bar\b|\bstraight bar\b|\brope\b/i);
+        }
         if (/\brack\b|ez-bar/i.test(v.equipment)) {
           expect(v.gymFit, `${slotId}/${v.id} racks and EZ-bars must be Office only`).toBe('Office');
         }
@@ -62,10 +78,17 @@ describe('Gym equipment catalog & defaults (Slice 1)', () => {
   it('maps every VARIATION_PRESETS entry to an existing variation ID', () => {
     for (const preset of VARIATION_PRESETS) {
       for (const [slotId, varId] of Object.entries(preset.mapping)) {
+        const slot = EXERCISE_TEMPLATES.find((e) => e.id === slotId);
+        expect(slot, `Preset "${preset.id}" references missing slot "${slotId}"`).toBeTruthy();
         const vars = getVariationsForSlot(slotId);
+        const variation = vars.find((v) => v.id === varId);
         expect(
-          vars.some((v) => v.id === varId),
+          Boolean(variation),
           `Preset "${preset.id}" maps ${slotId} -> missing "${varId}"`
+        ).toBe(true);
+        expect(
+          isVariationAvailableAtGym(variation!.gymFit, slot!.gym),
+          `Preset "${preset.id}" maps ${slotId} (${slot!.gym}) -> incompatible "${varId}" (${variation!.gymFit})`
         ).toBe(true);
       }
     }

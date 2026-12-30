@@ -28,20 +28,38 @@ export function getApartmentDbRackWarning(
   sets?: ComputedSetLog[]
 ): string | null {
   if (gym !== 'Apartment' || loadMode === 'Bodyweight') return null;
-  const isDbOrKb =
-    loadMode === 'Per hand' ||
-    /dumbbell|\bdb\b|kettlebell|\bkb\b/i.test(`${equipment} ${name}`);
-  if (!isDbOrKb) return null;
 
-  const isKb = /kettlebell|\bkb\b/i.test(`${equipment} ${name}`);
   const maxSetLb = sets
     ? sets.reduce<number | null>((acc, s) => {
         if (!s.planActive || s.planLb === null || !Number.isFinite(s.planLb)) return acc;
         return acc === null || s.planLb > acc ? s.planLb : acc;
       }, null)
     : null;
+  const maxActualLb = sets
+    ? sets.reduce<number | null>((acc, s) => {
+        if (!s.planActive || s.actualLb === null || !Number.isFinite(s.actualLb)) return acc;
+        return acc === null || s.actualLb > acc ? s.actualLb : acc;
+      }, null)
+    : null;
   const refLb =
     planTopLb !== null && Number.isFinite(planTopLb) ? planTopLb : maxSetLb;
+
+  if (isApartmentPulley(gym, loadMode, equipment, name)) {
+    if (maxActualLb !== null && maxActualLb > APT_PULLEY_MAX_LB) {
+      return `Single-pulley safety limit is ${APT_PULLEY_MAX_LB} lb (logged ${maxActualLb} lb). Keep loads ≤ ${APT_PULLEY_MAX_LB} lb and add reps or slow tempo instead.`;
+    }
+    if (refLb !== null && refLb > APT_PULLEY_MAX_LB) {
+      return `Single-pulley safety limit is ${APT_PULLEY_MAX_LB} lb (planned ${refLb} lb). Build reps at ${APT_PULLEY_MAX_LB} lb or slow tempo instead.`;
+    }
+    return null;
+  }
+
+  const isDbOrKb =
+    loadMode === 'Per hand' ||
+    /dumbbell|\bdb\b|kettlebell|\bkb\b/i.test(`${equipment} ${name}`);
+  if (!isDbOrKb) return null;
+
+  const isKb = /kettlebell|\bkb\b/i.test(`${equipment} ${name}`);
   if (refLb === null) return null;
 
   if (isKb) {
@@ -125,9 +143,10 @@ export function sanitizeNoRackLimits(raw: Partial<NoRackLimits>): NoRackLimits {
 export const APT_KB_MAX_LB = 50;
 export const APT_DB_GAP_LOW_LB = 50;
 export const APT_DB_MAX_LB = 75;
+export const APT_PULLEY_MAX_LB = 75;
 
 export interface EquipmentCapInfo {
-  kind: 'none' | 'no-rack' | 'apt-kb' | 'apt-db';
+  kind: 'none' | 'no-rack' | 'apt-kb' | 'apt-db' | 'apt-pulley';
   limitLb: number | null;
   reason: string | null;
   trackToken: string;
@@ -139,6 +158,19 @@ export const NO_EQUIPMENT_CAP: EquipmentCapInfo = {
   reason: null,
   trackToken: 'none',
 };
+
+export function isApartmentPulley(
+  gym: GymLocation,
+  loadMode: LoadMode,
+  equipment: string,
+  name: string
+): boolean {
+  return (
+    gym === 'Apartment' &&
+    loadMode !== 'Bodyweight' &&
+    /home pulley/i.test(`${equipment} ${name}`)
+  );
+}
 
 function isApartmentKettlebell(
   gym: GymLocation,
@@ -161,6 +193,7 @@ function isApartmentDumbbell(
   noRackLift: NoRackLift | undefined
 ): boolean {
   if (gym !== 'Apartment' || loadMode === 'Bodyweight' || noRackLift) return false;
+  if (isApartmentPulley(gym, loadMode, equipment, name)) return false;
   if (isApartmentKettlebell(gym, loadMode, equipment, name)) return false;
   return loadMode === 'Per hand' || /dumbbell|\bdb\b/i.test(`${equipment} ${name}`);
 }
@@ -186,6 +219,20 @@ export function resolveEquipmentCap(params: {
       limitLb,
       reason: `${limitLb} lb no-rack limit`,
       trackToken: `no-rack:${limitLb}`,
+    };
+  }
+
+  if (isApartmentPulley(gym, loadMode, equipment, name)) {
+    const step =
+      incrementLb && incrementLb > 0
+        ? Math.floor(APT_PULLEY_MAX_LB / incrementLb) * incrementLb
+        : APT_PULLEY_MAX_LB;
+    const limitLb = step > 0 ? step : APT_PULLEY_MAX_LB;
+    return {
+      kind: 'apt-pulley',
+      limitLb,
+      reason: `${limitLb} lb Apartment pulley safety limit`,
+      trackToken: `apt-pulley:${limitLb}`,
     };
   }
 
@@ -370,6 +417,8 @@ export function validateTargetOverride(
       });
       if (cap.kind === 'no-rack' && cap.limitLb !== null && loadLb > cap.limitLb) {
         loadError = `Exceeds ${cap.limitLb} lb no-rack limit`;
+      } else if (cap.kind === 'apt-pulley' && cap.limitLb !== null && loadLb > cap.limitLb) {
+        loadError = `Exceeds ${cap.limitLb} lb Apartment pulley safety limit`;
       } else if (cap.kind === 'apt-kb' && cap.limitLb !== null && loadLb > cap.limitLb) {
         loadError = `Exceeds ${cap.limitLb} lb Apartment kettlebell max`;
       } else if (cap.kind === 'apt-db') {

@@ -12,7 +12,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { getVariationsForSlot } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES } from '../data/templateData';
-import { getNoRackLimitLb } from '../engine/gymRules';
+import { APT_PULLEY_MAX_LB, getNoRackLimitLb, isApartmentPulley } from '../engine/gymRules';
 import { weekLabel } from '../engine/schedule';
 import {
   findLastLoggedTopLoadForVariation,
@@ -174,6 +174,19 @@ export function ExerciseSwapModal({
   const noRackLimitLb = showCustom
     ? null
     : getNoRackLimitLb(chosenVariation?.noRackLift, activeGym, assumptions);
+  const isHomePulleyCapped =
+    !showCustom &&
+    Boolean(
+      chosenVariation &&
+        isApartmentPulley(
+          activeGym,
+          chosenVariation.loadMode,
+          chosenVariation.equipment,
+          chosenVariation.name
+        )
+    );
+  const isSpecialtyBig3 =
+    !showCustom && Boolean(slot.tracksE1rm && chosenVariation?.excludeFromBig3);
 
   const applyRecallForVariation = (v: ExerciseVariation) => {
     if (v.loadMode === 'Bodyweight') {
@@ -617,6 +630,18 @@ export function ExerciseSwapModal({
                     <p className="text-[11px] text-slate-300">
                       No safety bars here, so this is never planned above {noRackLimitLb} lb. Change
                       the limit in More.
+                    </p>
+                  )}
+                  {isHomePulleyCapped && (
+                    <p className="text-[11px] text-amber-200/90">
+                      Single-pulley safety limit: never planned above {APT_PULLEY_MAX_LB} lb. Build
+                      reps once you hit {APT_PULLEY_MAX_LB} lb.
+                    </p>
+                  )}
+                  {isSpecialtyBig3 && (
+                    <p className="text-[11px] text-slate-300">
+                      Specialty lift — tracked on its own progression, excluded from Big 3 e1RM and
+                      goal weight.
                     </p>
                   )}
                 </div>

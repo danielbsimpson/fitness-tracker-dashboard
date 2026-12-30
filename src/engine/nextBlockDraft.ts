@@ -11,6 +11,7 @@ import {
   isAllPlannedLogged,
 } from './calculations';
 import { getVariationsForSlot, resolveVariationSelection } from '../data/exerciseVariations';
+import { APT_PULLEY_MAX_LB, isApartmentPulley } from './gymRules';
 import { lastDayIndex } from './schedule';
 import { validateAndNormalizeState } from './storage';
 import type {
@@ -193,7 +194,7 @@ export function generateNextBlockDraft(
       adjustmentNote = `3-session plateau (${flag.weekLabel}) — consider adjusting load/reps or rotating variation.`;
     }
 
-    // Double-check no-rack safety note if custom variation matches a no-rack lift
+    // Double-check no-rack and Apartment single-pulley safety limits
     const varMeta = getVariationsForSlot(ex.id).find((v) => v.id === resolvedVar.activeVariationId);
     if (varMeta?.noRackLift && startingTopLoadLb !== null) {
       const limit =
@@ -204,6 +205,13 @@ export function generateNextBlockDraft(
         startingTopLoadLb = limit;
         adjustmentNote = `${adjustmentNote ? `${adjustmentNote} ` : ''}Capped to ${limit} lb apartment no-rack limit.`;
       }
+    } else if (
+      startingTopLoadLb !== null &&
+      isApartmentPulley(fallbackEp?.gym ?? ex.gym, loadMode, resolvedVar.equipment, resolvedVar.name) &&
+      startingTopLoadLb > APT_PULLEY_MAX_LB
+    ) {
+      startingTopLoadLb = APT_PULLEY_MAX_LB;
+      adjustmentNote = `${adjustmentNote ? `${adjustmentNote} ` : ''}Capped to ${APT_PULLEY_MAX_LB} lb Apartment pulley safety limit.`;
     }
 
     return {
