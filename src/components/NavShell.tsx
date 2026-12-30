@@ -67,27 +67,27 @@ const SYNC_STATUS_META: Record<
 > = {
   synced: {
     text: 'Synced',
-    cls: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
+    cls: 'bg-lime-500/15 text-[#b3dca2] border-[#b3dca2]/50',
     Icon: CheckCircle2,
-    iconCls: 'w-4 h-4 text-lime-300 shrink-0',
+    iconCls: 'w-4 h-4 text-[#b3dca2] shrink-0',
   },
   syncing: {
     text: 'Syncing',
-    cls: 'bg-cyan-500/15 text-cyan-100 border-cyan-400/65',
+    cls: 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/55',
     Icon: Loader2,
-    iconCls: 'w-4 h-4 animate-spin text-cyan-200 shrink-0',
+    iconCls: 'w-4 h-4 animate-spin text-[var(--alpine-accent)] shrink-0',
   },
   connecting: {
     text: 'Connecting',
-    cls: 'bg-cyan-500/15 text-cyan-100 border-cyan-400/65',
+    cls: 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/55',
     Icon: Loader2,
-    iconCls: 'w-4 h-4 animate-spin text-cyan-200 shrink-0',
+    iconCls: 'w-4 h-4 animate-spin text-[var(--alpine-accent)] shrink-0',
   },
   offline: {
     text: 'Offline',
-    cls: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
+    cls: 'bg-amber-500/15 text-[#eaca9f] border-[#eaca9f]/50',
     Icon: CloudOff,
-    iconCls: 'w-4 h-4 text-amber-300 shrink-0',
+    iconCls: 'w-4 h-4 text-[#eaca9f] shrink-0',
   },
   error: {
     text: 'Sync err',
@@ -97,9 +97,9 @@ const SYNC_STATUS_META: Record<
   },
   'signed-out': {
     text: 'Sign in',
-    cls: 'bg-[#0F1420] text-slate-200 border-slate-500 hover:bg-[#161D2E]',
+    cls: 'bg-[var(--alpine-input)] text-[var(--alpine-text)] border-[var(--alpine-line)] hover:bg-[var(--alpine-card)]',
     Icon: CloudOff,
-    iconCls: 'w-4 h-4 text-slate-300 shrink-0',
+    iconCls: 'w-4 h-4 text-[var(--alpine-muted)] shrink-0',
   },
 };
 
@@ -156,25 +156,25 @@ export function NavShell({
   const mobileTimerText = timerBadgeText ?? 'Timer';
 
   const timerFlash = timerRemainingSec !== null && (
-    <CountdownFlash running remainingSec={timerRemainingSec} className="rounded-xl" />
+    <CountdownFlash running remainingSec={timerRemainingSec} className="rounded-[var(--alpine-control-radius)]" />
   );
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-500/35 bg-[#080B13] sticky top-0 h-screen">
-        <div className="px-5 pt-6 pb-5 border-b border-slate-500/35">
+      <aside className="hidden lg:flex lg:flex-col lg:w-[220px] lg:shrink-0 border-r border-[var(--alpine-line)] bg-[var(--alpine-sidebar)] sticky top-0 h-screen overflow-y-auto">
+        <div className="px-4 pt-5 pb-4 border-b border-[var(--alpine-line)]">
           <div className="flex items-center gap-3">
             <img
               src="./icon.svg"
               alt="Dan's Fitness"
-              className="w-10 h-10 rounded-xl ring-1 ring-cyan-400/40 shrink-0"
+              className="w-10 h-10 rounded-xl ring-1 ring-[var(--alpine-line)] shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="font-display text-lg font-bold tracking-tight text-white leading-none truncate">
+              <h1 className="font-display text-base font-bold tracking-tight text-white leading-none truncate">
                 Dan&apos;s Fitness
               </h1>
-              <p className="text-xs font-medium text-cyan-200 mt-1 tracking-wide truncate">
+              <p className="text-xs font-medium text-[var(--alpine-accent)] mt-1 tracking-wide truncate">
                 P{activeMacroPhase} · {activeWeekLabel} · {activePhase}
               </p>
             </div>
@@ -182,22 +182,22 @@ export function NavShell({
         </div>
 
         {showBlockSwitcher && (
-          <div className="px-4 py-3 border-b border-slate-500/35">
+          <div className="px-3.5 py-3 border-b border-[var(--alpine-line)]">
             <label
               htmlFor="desktop-block-select"
-              className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5"
+              className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--alpine-muted)] mb-1.5"
             >
               Training Block
             </label>
             {renderBlockSelect(
               'Switch viewed training block',
-              'w-full min-h-[44px] px-2.5 rounded-xl bg-[#090D16] border border-slate-500 text-base font-medium text-slate-100 cursor-pointer',
+              'w-full min-h-[44px] px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-base font-medium text-[var(--alpine-text)] cursor-pointer',
               'desktop-block-select'
             )}
           </div>
         )}
 
-        <nav aria-label="Sidebar navigation" className="flex-1 p-3 space-y-1">
+        <nav aria-label="Sidebar navigation" className="flex-1 p-2.5 space-y-1">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
@@ -206,14 +206,16 @@ export function NavShell({
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onTabChange(id)}
-                className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold completion-transition cursor-pointer ${
+                className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-[var(--alpine-control-radius)] text-sm font-semibold border completion-transition cursor-pointer ${
                   active
-                    ? 'bg-cyan-400/15 text-white border border-cyan-400/65'
-                    : 'text-slate-300 hover:text-white hover:bg-[#161D2E] border border-transparent'
+                    ? 'alpine-nav-active'
+                    : 'text-[var(--alpine-text)] hover:bg-[var(--alpine-card)] border-transparent'
                 }`}
               >
                 <Icon
-                  className={`w-4 h-4 shrink-0 ${active ? 'text-cyan-200' : 'text-slate-400'}`}
+                  className={`w-4 h-4 shrink-0 ${
+                    active ? 'text-[var(--alpine-accent)]' : 'text-[var(--alpine-muted)]'
+                  }`}
                   aria-hidden="true"
                 />
                 {label}
@@ -222,11 +224,11 @@ export function NavShell({
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-500/35 space-y-2.5">
+        <div className="p-3.5 border-t border-[var(--alpine-line)] space-y-2.5">
           <button
             type="button"
             onClick={onOpenAuth}
-            className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold border completion-transition cursor-pointer ${syncMeta.cls}`}
+            className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-[var(--alpine-control-radius)] text-xs font-semibold border completion-transition cursor-pointer ${syncMeta.cls}`}
           >
             <span className="flex items-center gap-2 min-w-0">
               <SyncIcon className={syncMeta.iconCls} aria-hidden="true" />
@@ -235,7 +237,7 @@ export function NavShell({
               </span>
             </span>
             {syncStatus !== 'signed-out' && (
-              <span className="text-xs uppercase tracking-wider shrink-0 ml-1">
+              <span className="text-[11px] uppercase tracking-wider shrink-0 ml-1">
                 {syncMeta.text}
               </span>
             )}
@@ -245,22 +247,24 @@ export function NavShell({
             type="button"
             onClick={onOpenTimer}
             aria-label="Open gym timers"
-            className={`relative w-full min-h-[44px] flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-semibold border completion-transition cursor-pointer ${
+            className={`relative w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-[var(--alpine-control-radius)] text-sm font-semibold border completion-transition cursor-pointer ${
               timerActive
-                ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/65'
-                : 'bg-[#0F1420] text-slate-200 border-slate-500 hover:bg-[#161D2E]'
+                ? 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/60'
+                : 'bg-[var(--alpine-input)] text-[var(--alpine-text)] border-[var(--alpine-line)] hover:bg-[var(--alpine-card)]'
             }`}
           >
             {timerFlash}
             <span className="flex items-center gap-2.5">
               <Timer
-                className={`w-4 h-4 shrink-0 ${timerActive ? 'text-cyan-200' : 'text-slate-300'}`}
+                className={`w-4 h-4 shrink-0 ${
+                  timerActive ? 'text-[var(--alpine-accent)]' : 'text-[var(--alpine-muted)]'
+                }`}
                 aria-hidden="true"
               />
               Timers
             </span>
             {timerBadgeText && (
-              <span className="font-tabular text-xs px-2 py-0.5 rounded-md bg-cyan-400/20 text-cyan-100 border border-cyan-400/65">
+              <span className="font-tabular text-xs px-2 py-0.5 rounded-md bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border border-[var(--alpine-accent)]/50">
                 {timerBadgeText}
               </span>
             )}
@@ -269,9 +273,9 @@ export function NavShell({
           <button
             type="button"
             onClick={onExportXlsx}
-            className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0F1420] hover:bg-[#161D2E] text-slate-200 border border-slate-500 completion-transition cursor-pointer"
+            className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-[var(--alpine-control-radius)] text-xs font-semibold bg-[var(--alpine-input)] hover:bg-[var(--alpine-card)] text-[var(--alpine-text)] border border-[var(--alpine-line)] completion-transition cursor-pointer"
           >
-            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Download className="w-4 h-4 shrink-0 text-[var(--alpine-muted)]" aria-hidden="true" />
             Export Excel (.xlsx)
           </button>
         </div>
@@ -280,18 +284,18 @@ export function NavShell({
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile Sticky Top Header */}
-        <header className="lg:hidden sticky top-0 z-30 glass-nav border-b border-slate-500/35 px-3 safe-pt pb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="lg:hidden sticky top-0 z-30 glass-nav border-b border-[var(--alpine-line)] px-3 safe-pt pb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="./icon.svg"
               alt="Dan's Fitness"
-              className="w-8 h-8 rounded-lg ring-1 ring-cyan-400/40 shrink-0"
+              className="w-8 h-8 rounded-lg ring-1 ring-[var(--alpine-line)] shrink-0"
             />
             <div className="min-w-0">
               <div className="font-display text-sm font-bold tracking-tight text-white truncate leading-tight">
                 Dan&apos;s Fitness
               </div>
-              <div className="text-xs font-medium text-cyan-200 tracking-wide truncate">
+              <div className="text-xs font-medium text-[var(--alpine-accent)] tracking-wide truncate">
                 P{activeMacroPhase} · {activeWeekLabel} · {activePhase}
               </div>
             </div>
@@ -302,7 +306,7 @@ export function NavShell({
               type="button"
               onClick={onOpenAuth}
               aria-label={`Sync status: ${syncMeta.text}`}
-              className={`min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border completion-transition cursor-pointer ${syncMeta.cls}`}
+              className={`min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[var(--alpine-control-radius)] text-xs font-semibold border completion-transition cursor-pointer ${syncMeta.cls}`}
             >
               <SyncIcon className={syncMeta.iconCls} aria-hidden="true" />
               <span>{syncMeta.text}</span>
@@ -312,15 +316,17 @@ export function NavShell({
               type="button"
               onClick={onOpenTimer}
               aria-label={`Open gym timers (${mobileTimerText})`}
-              className={`relative min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border completion-transition cursor-pointer shrink-0 ${
+              className={`relative min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[var(--alpine-control-radius)] text-xs font-semibold border completion-transition cursor-pointer shrink-0 ${
                 timerActive
-                  ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/65'
-                  : 'bg-[#0F1420] text-slate-200 border-slate-500'
+                  ? 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/60'
+                  : 'bg-[var(--alpine-input)] text-[var(--alpine-text)] border-[var(--alpine-line)]'
               }`}
             >
               {timerFlash}
               <Timer
-                className={`w-4 h-4 shrink-0 ${timerActive ? 'text-cyan-200' : 'text-slate-300'}`}
+                className={`w-4 h-4 shrink-0 ${
+                  timerActive ? 'text-[var(--alpine-accent)]' : 'text-[var(--alpine-muted)]'
+                }`}
                 aria-hidden="true"
               />
               <span className="font-tabular">{mobileTimerText}</span>
@@ -329,9 +335,9 @@ export function NavShell({
         </header>
 
         {isDemoMode && (
-          <div className="bg-amber-500/15 border-b border-amber-400/65 px-4 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm">
-            <div className="flex items-center gap-2 text-amber-100 font-medium min-w-0">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+          <div className="bg-amber-500/15 border-b border-[#eaca9f]/50 px-4 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 text-[#eaca9f] font-medium min-w-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#eaca9f]" aria-hidden="true" />
               <span>
                 <strong>Sample Data Preview</strong> — your real logs are safely stashed.
               </span>
@@ -339,7 +345,7 @@ export function NavShell({
             <button
               type="button"
               onClick={onExitDemo}
-              className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-semibold border border-amber-400/65 cursor-pointer"
+              className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--alpine-control-radius)] bg-[#eaca9f]/15 hover:bg-[#eaca9f]/25 text-[#eaca9f] font-semibold border border-[#eaca9f]/50 cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
               Exit Preview
@@ -348,9 +354,9 @@ export function NavShell({
         )}
 
         {showSignInHint && syncStatus === 'signed-out' && !isDemoMode && (
-          <div className="bg-cyan-500/12 border-b border-cyan-400/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-cyan-100 min-w-0">
-              <Cloud className="w-4 h-4 shrink-0 text-cyan-200" aria-hidden="true" />
+          <div className="bg-[var(--alpine-tint)]/80 border-b border-[var(--alpine-line)] px-4 py-2 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-[var(--alpine-text)] min-w-0">
+              <Cloud className="w-4 h-4 shrink-0 text-[var(--alpine-accent)]" aria-hidden="true" />
               <span className="truncate sm:whitespace-normal">
                 Sign in to auto-save &amp; sync workouts across phone &amp; desktop.
               </span>
@@ -359,7 +365,7 @@ export function NavShell({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs hover:bg-cyan-300 cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-accent)] text-[var(--alpine-on-accent)] font-bold text-xs hover:brightness-105 cursor-pointer"
               >
                 Sign in
               </button>
@@ -367,7 +373,7 @@ export function NavShell({
                 type="button"
                 onClick={onDismissSignInHint}
                 aria-label="Dismiss sign-in hint"
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-cyan-100 hover:bg-[#161D2E] cursor-pointer"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[var(--alpine-control-radius)] text-[var(--alpine-muted)] hover:text-[var(--alpine-text)] hover:bg-[var(--alpine-card)] cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -376,19 +382,19 @@ export function NavShell({
         )}
 
         {showBlockSwitcher && (
-          <div className="lg:hidden px-3 py-2 border-b border-slate-500/35 bg-[#080B13] flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300 shrink-0">
+          <div className="lg:hidden px-3 py-2 border-b border-[var(--alpine-line)] bg-[var(--alpine-sidebar)] flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--alpine-muted)] shrink-0">
               Block
             </span>
             {renderBlockSelect(
               'Switch viewed training block (mobile)',
-              'flex-1 min-w-0 min-h-[44px] px-2.5 rounded-xl bg-[#090D16] border border-slate-500 text-base font-medium text-slate-100 cursor-pointer'
+              'flex-1 min-w-0 min-h-[44px] px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-base font-medium text-[var(--alpine-text)] cursor-pointer'
             )}
           </div>
         )}
 
         {isViewingHistory && (
-          <div className="bg-violet-500/15 border-b border-violet-400/75 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="bg-violet-500/15 border-b border-violet-400/60 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-violet-100">
               Viewing history: <strong>{viewedBlockName}</strong> · Active:{' '}
               <strong>{activeBlockName}</strong>
@@ -396,7 +402,7 @@ export function NavShell({
             <button
               type="button"
               onClick={() => onSelectViewedBlock!(activeBlockId!)}
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-violet-400/25 hover:bg-violet-400/35 text-violet-50 border border-violet-300/75 font-semibold cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-[var(--alpine-control-radius)] bg-violet-400/20 hover:bg-violet-400/30 text-violet-50 border border-violet-300/65 font-semibold cursor-pointer"
             >
               Return to Active Block
             </button>
@@ -412,7 +418,7 @@ export function NavShell({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Primary navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-nav border-t border-slate-500/40 safe-pb pt-1.5 px-2"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-nav border-t border-[var(--alpine-line)] safe-pb pt-1.5 px-2"
       >
         <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -423,10 +429,10 @@ export function NavShell({
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onTabChange(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl min-h-[48px] border completion-transition cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-[var(--alpine-control-radius)] min-h-[48px] border completion-transition cursor-pointer ${
                   active
-                    ? 'text-cyan-100 bg-cyan-400/15 border-cyan-400/65'
-                    : 'text-slate-300 border-transparent hover:text-white'
+                    ? 'alpine-nav-active'
+                    : 'text-[var(--alpine-muted)] border-transparent hover:text-[var(--alpine-text)]'
                 }`}
               >
                 <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />

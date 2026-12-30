@@ -97,17 +97,17 @@ export function NextBlockDraftModal({
       aria-modal="true"
       aria-label={`Draft ${edited.name}`}
     >
-      <div className="w-full sm:max-w-3xl max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#0F172A] border border-white/15 shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-3xl max-h-[92dvh] flex flex-col rounded-t-[var(--alpine-panel-radius)] sm:rounded-[var(--alpine-panel-radius)] bg-[var(--alpine-card)] border border-[var(--alpine-line)] shadow-2xl overflow-hidden">
         {/* Sticky Header */}
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-4 border-b border-white/10 bg-[#111827] shrink-0">
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-4 border-b border-[var(--alpine-line)] bg-[var(--alpine-sidebar)] shrink-0">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--alpine-accent)]">
               Next 12-Week Block Draft · From {edited.sourceBlockName}
             </p>
             <h2 className="font-display text-lg sm:text-xl font-bold text-white truncate mt-0.5">
               Review &amp; Edit {edited.name}
             </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">
+            <p className="text-[11px] text-[var(--alpine-muted)] mt-0.5">
               Canceling leaves {edited.sourceBlockName} and all prior blocks completely untouched.
             </p>
           </div>
@@ -132,26 +132,26 @@ export function NextBlockDraftModal({
           {/* Core Block Settings */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">Block name</span>
+              <span className="text-[var(--alpine-muted)] font-semibold">Block name</span>
               <input
                 type="text"
                 maxLength={80}
                 value={edited.name}
                 onChange={(e) => setEdited({ ...edited, name: e.target.value })}
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white focus:outline-none focus:border-cyan-400"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-white"
               />
             </label>
             <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">Week 1 Monday</span>
+              <span className="text-[var(--alpine-muted)] font-semibold">Week 1 Monday</span>
               <input
                 type="date"
                 value={edited.week1Monday}
                 onChange={(e) => setEdited({ ...edited, week1Monday: e.target.value })}
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white focus:outline-none focus:border-cyan-400"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-white"
               />
             </label>
             <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">Macro Phase</span>
+              <span className="text-[var(--alpine-muted)] font-semibold">Macro Phase</span>
               <select
                 value={edited.activeMacroPhase}
                 onChange={(e) =>
@@ -160,7 +160,7 @@ export function NextBlockDraftModal({
                     activeMacroPhase: Number(e.target.value) as 1 | 2 | 3 | 4,
                   })
                 }
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white focus:outline-none focus:border-cyan-400"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-white"
               >
                 <option value={1}>Phase 1 · Foundation</option>
                 <option value={2}>Phase 2 · Aerobic Engine</option>
@@ -184,14 +184,14 @@ export function NextBlockDraftModal({
               ] as const
             ).map(([field, label]) => (
               <label key={field} className="space-y-1 text-xs">
-                <span className="text-slate-400 font-semibold">{label}</span>
+                <span className="text-[var(--alpine-muted)] font-semibold">{label}</span>
                 <input
                   type="number"
                   value={edited[field]}
                   onChange={(e) =>
                     setEdited({ ...edited, [field]: Number(e.target.value) || 0 })
                   }
-                  className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white font-tabular text-sm sm:text-xs focus:outline-none focus:border-cyan-400"
+                  className="w-full h-10 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-white font-tabular text-sm sm:text-xs"
                 />
               </label>
             ))}
@@ -214,7 +214,7 @@ export function NextBlockDraftModal({
                       next[idx] = e.target.value;
                       setEdited({ ...edited, focusSuggestions: next });
                     }}
-                    className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#090D16] border border-white/10 text-sm sm:text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
+                    className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm sm:text-xs text-slate-100"
                   />
                   <button
                     type="button"
@@ -225,7 +225,7 @@ export function NextBlockDraftModal({
                         focusSuggestions: edited.focusSuggestions.filter((_, i) => i !== idx),
                       })
                     }
-                    className="w-10 h-10 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-200 flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-10 h-10 rounded-xl bg-white/5 hover:bg-rose-500/20 text-[var(--alpine-muted)] hover:text-rose-200 flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -245,12 +245,12 @@ export function NextBlockDraftModal({
                     handleAddFocus();
                   }
                 }}
-                className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#090D16] border border-white/10 text-sm sm:text-xs text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-cyan-400"
+                className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm sm:text-xs text-slate-200 placeholder:text-[var(--alpine-muted)]"
               />
               <button
                 type="button"
                 onClick={handleAddFocus}
-                className="h-10 px-3.5 rounded-xl bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                className="h-10 px-3.5 rounded-xl bg-white/8 hover:bg-white/14 text-[var(--alpine-accent)] border border-white/10 text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add
@@ -270,14 +270,14 @@ export function NextBlockDraftModal({
                 placeholder="Filter exercises..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full sm:w-56 h-10 px-3 rounded-xl bg-[#090D16] border border-white/10 text-sm sm:text-xs text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-cyan-400"
+                className="w-full sm:w-56 h-10 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm sm:text-xs text-slate-200 placeholder:text-[var(--alpine-muted)]"
               />
             </div>
 
             <div className="space-y-4">
               {filteredByDay.map(({ day, exercises }) => (
                 <div key={day} className="space-y-1.5">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-cyan-300/80">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-[var(--alpine-accent)]/80">
                     {day}
                   </div>
                   <div className="space-y-2">
@@ -297,13 +297,13 @@ export function NextBlockDraftModal({
                             <div className="text-xs font-bold text-white truncate">
                               {ex.exerciseName}
                             </div>
-                            <div className="text-[10px] text-slate-400">
+                            <div className="text-[10px] text-[var(--alpine-muted)]">
                               {ex.loadMode} · Prior: {ex.priorTargetLabel}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
                             {ex.hasUnresolvedDifficulty && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[9px] font-bold uppercase">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-[#eaca9f] border border-amber-400/40 text-[9px] font-bold uppercase">
                                 <AlertTriangle className="w-3 h-3" />
                                 Difficulty
                               </span>
@@ -323,7 +323,7 @@ export function NextBlockDraftModal({
                           </p>
                         )}
 
-                        <label className="block text-[10px] text-slate-400 space-y-0.5">
+                        <label className="block text-[10px] text-[var(--alpine-muted)] space-y-0.5">
                           <span>Variation</span>
                           <select
                             aria-label={`Variation for ${ex.baseExerciseName}`}
@@ -346,7 +346,7 @@ export function NextBlockDraftModal({
                                   nextVar.loadMode === 'Bodyweight' ? null : ex.startingTopLoadLb,
                               });
                             }}
-                            className="w-full h-10 px-2.5 rounded-lg bg-[#090D16] border border-white/15 text-sm sm:text-xs text-white focus:outline-none focus:border-cyan-400"
+                            className="w-full h-10 px-2.5 rounded-lg bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm sm:text-xs text-white"
                           >
                             {ex.activeVariationId === 'custom' && (
                               <option value="custom">{ex.exerciseName} (Custom)</option>
@@ -360,10 +360,10 @@ export function NextBlockDraftModal({
                         </label>
 
                         <div className="grid grid-cols-2 gap-2">
-                          <label className="text-[10px] text-slate-400 space-y-0.5">
+                          <label className="text-[10px] text-[var(--alpine-muted)] space-y-0.5">
                             <span>Starting load (lb)</span>
                             {ex.loadMode === 'Bodyweight' ? (
-                              <div className="h-10 px-3 rounded-lg bg-white/[0.04] border border-white/10 flex items-center text-xs text-slate-400">
+                              <div className="h-10 px-3 rounded-lg bg-white/[0.04] border border-white/10 flex items-center text-xs text-[var(--alpine-muted)]">
                                 Bodyweight
                               </div>
                             ) : (
@@ -378,11 +378,11 @@ export function NextBlockDraftModal({
                                     startingTopLoadLb: raw === '' ? null : Number(raw),
                                   });
                                 }}
-                                className="w-full h-10 px-2.5 rounded-lg bg-[#090D16] border border-white/15 text-sm sm:text-xs font-tabular text-white focus:outline-none focus:border-cyan-400"
+                                className="w-full h-10 px-2.5 rounded-lg bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm sm:text-xs font-tabular text-white"
                               />
                             )}
                           </label>
-                          <label className="text-[10px] text-slate-400 space-y-0.5">
+                          <label className="text-[10px] text-[var(--alpine-muted)] space-y-0.5">
                             <span>Final-set rep target</span>
                             <input
                               type="number"
@@ -394,7 +394,7 @@ export function NextBlockDraftModal({
                                   startingFinalReps: Math.max(1, Number(e.target.value) || 1),
                                 })
                               }
-                              className="w-full h-10 px-2.5 rounded-lg bg-[#090D16] border border-white/15 text-sm sm:text-xs font-tabular text-white focus:outline-none focus:border-cyan-400"
+                              className="w-full h-10 px-2.5 rounded-lg bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm sm:text-xs font-tabular text-white"
                             />
                           </label>
                         </div>
@@ -408,7 +408,7 @@ export function NextBlockDraftModal({
         </div>
 
         {/* Sticky Footer */}
-        <div className="px-4 sm:px-5 py-3.5 border-t border-white/10 bg-[#111827] space-y-2 shrink-0">
+        <div className="px-4 sm:px-5 py-3.5 border-t border-[var(--alpine-line)] bg-[var(--alpine-sidebar)] space-y-2 shrink-0">
           {error && (
             <p role="alert" className="text-xs text-rose-300 font-semibold">
               {error}
@@ -425,7 +425,7 @@ export function NextBlockDraftModal({
             <button
               type="button"
               onClick={handleSubmit}
-              className="min-h-[44px] px-5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-cyan-500/20 cursor-pointer"
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--alpine-accent)] hover:brightness-105 text-[var(--alpine-on-accent)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               {edited.alreadyGeneratedBlockId ? `Open ${edited.name}` : `Create ${edited.name}`}

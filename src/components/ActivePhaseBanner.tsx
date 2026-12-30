@@ -30,25 +30,25 @@ export function ActivePhaseBanner({ assumptions, week, vo2Milestone }: ActivePha
   return (
     <section
       aria-label="Active training phase"
-      className="rounded-2xl px-4 py-3.5 bg-gradient-to-r from-cyan-500/20 via-sky-500/10 to-transparent border border-cyan-400/35"
+      className="rounded-2xl px-4 py-3.5 bg-[var(--alpine-tint)]/55 border border-[var(--alpine-line)]"
     >
       <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-0.5">
         <h2 className="font-display text-base sm:text-lg font-bold text-white leading-snug">
           Phase {phase.phaseNumber} · {phase.name}
         </h2>
-        <p className="text-xs font-semibold text-cyan-200 shrink-0">{weekText}</p>
+        <p className="text-xs font-semibold text-[var(--alpine-accent)] shrink-0">{weekText}</p>
       </div>
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300 leading-snug">
-        <span className="inline-flex items-center gap-1 text-lime-200 font-semibold font-tabular">
-          <Flame className="w-3.5 h-3.5 text-lime-300 shrink-0" />
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--alpine-muted)] leading-snug">
+        <span className="inline-flex items-center gap-1 text-[#b3dca2] font-semibold font-tabular">
+          <Flame className="w-3.5 h-3.5 text-[#b3dca2] shrink-0" aria-hidden="true" />
           VO2 {vo2Summary}
         </span>
-        <span className="text-slate-500">·</span>
-        <span className="inline-flex items-center gap-1 text-cyan-200 font-semibold font-tabular">
-          <HeartPulse className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+        <span className="text-[var(--alpine-line)]">·</span>
+        <span className="inline-flex items-center gap-1 text-[var(--alpine-accent)] font-semibold font-tabular">
+          <HeartPulse className="w-3.5 h-3.5 text-[var(--alpine-accent)] shrink-0" aria-hidden="true" />
           RHR {rhrTargetLabel(phase, assumptions)} bpm
         </span>
-        <span className="text-slate-500">·</span>
+        <span className="text-[var(--alpine-line)]">·</span>
         <span>{phase.focusSummary}</span>
       </p>
     </section>

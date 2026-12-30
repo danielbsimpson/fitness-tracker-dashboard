@@ -118,20 +118,20 @@ export function MoreView({
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300/80">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--alpine-accent)]/85">
             Configure & Manage
           </p>
           <h2 className="font-display text-2xl font-bold text-white tracking-tight mt-0.5">More</h2>
         </div>
       </div>
-      <details className="settings-group glass-card rounded-2xl px-4">
+      <details className="settings-group glass-card rounded-[var(--alpine-panel-radius)] px-4 sm:px-5">
         <summary>Training settings</summary>
         <div className="space-y-4 pb-4">
           {' '}
           {/* Live HR Zone Summary */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             <div className="glass-card rounded-2xl p-3.5 text-center border border-white/8">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+              <div className="text-[10px] uppercase tracking-wider text-[var(--alpine-muted)] font-semibold">
                 Active Max HR
               </div>
               <div className="font-tabular text-xl font-bold text-white mt-0.5">
@@ -140,7 +140,7 @@ export function MoreView({
               <div className="text-[10px] text-slate-500">Est. {hrZones.estimatedMaxHr}</div>
             </div>
             <div className="glass-card rounded-2xl p-3.5 text-center border border-cyan-400/20">
-              <div className="text-[10px] uppercase tracking-wider text-cyan-300 font-semibold">
+              <div className="text-[10px] uppercase tracking-wider text-[var(--alpine-accent)] font-semibold">
                 Aerobic HRR
               </div>
               <div className="font-tabular text-xl font-bold text-white mt-0.5">
@@ -174,29 +174,29 @@ export function MoreView({
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Week 1 Monday
               </span>
               <input
                 type="date"
                 value={a.week1Monday}
                 onChange={(e) => onUpdateAssumptions({ week1Monday: e.target.value })}
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 text-xs text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-xs text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">Age (yrs)</span>
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">Age (yrs)</span>
               <input
                 type="number"
                 value={a.age}
                 onChange={(e) =>
                   onUpdateAssumptions({ age: parseNullableNumber(e.target.value) ?? a.age })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Baseline RHR
               </span>
               <input
@@ -207,11 +207,11 @@ export function MoreView({
                     baselineRhr: parseNullableNumber(e.target.value) ?? a.baselineRhr,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Max HR Override
               </span>
               <input
@@ -221,7 +221,7 @@ export function MoreView({
                 onChange={(e) =>
                   onUpdateAssumptions({ maxHrOverride: parseNullableNumber(e.target.value) })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
@@ -235,7 +235,7 @@ export function MoreView({
                     activeMacroPhase: Number(e.target.value) as 1 | 2 | 3 | 4,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-teal-400/25 text-xs text-white cursor-pointer"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-accent)]/35 text-xs text-white cursor-pointer"
               >
                 <option value="1">Phase 1 (W0–12)</option>
                 <option value="2">Phase 2 (W13–24)</option>
@@ -244,7 +244,7 @@ export function MoreView({
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Treadmill mph
               </span>
               <input
@@ -256,11 +256,11 @@ export function MoreView({
                     treadmillSpeedMph: parseNullableNumber(e.target.value) ?? a.treadmillSpeedMph,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Treadmill incline %
               </span>
               <input
@@ -273,11 +273,11 @@ export function MoreView({
                       parseNullableNumber(e.target.value) ?? a.treadmillInclinePct,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Treadmill min
               </span>
               <input
@@ -289,19 +289,19 @@ export function MoreView({
                       parseNullableNumber(e.target.value) ?? a.treadmillTestMinutes,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
           </div>
         </div>
       </details>
-      <details className="settings-group glass-card rounded-2xl px-4">
+      <details className="settings-group glass-card rounded-[var(--alpine-panel-radius)] px-4 sm:px-5">
         <summary>Goals and progression</summary>
         <div className="space-y-4 pb-4">
           {' '}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Phase 1 RHR Goal
               </span>
               <input
@@ -312,11 +312,11 @@ export function MoreView({
                     rhrAspiration: parseNullableNumber(e.target.value) ?? a.rhrAspiration,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Baseline VO2 Max
               </span>
               <input
@@ -327,11 +327,11 @@ export function MoreView({
                 onChange={(e) =>
                   onUpdateAssumptions({ baselineVo2Max: parseNullableNumber(e.target.value) })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 RPE Ceiling
               </span>
               <input
@@ -344,11 +344,11 @@ export function MoreView({
                       parseNullableNumber(e.target.value) ?? a.progressionRpeCeiling,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Deload Factor %
               </span>
               <input
@@ -359,11 +359,11 @@ export function MoreView({
                     deloadLoadFactor: (parseNullableNumber(e.target.value) ?? 85) / 100,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-slate-400">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                 Reduce Load %
               </span>
               <input
@@ -374,13 +374,13 @@ export function MoreView({
                     reduceLoadFraction: (parseNullableNumber(e.target.value) ?? 5) / 100,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
               />
             </label>
           </div>
           <div className="pt-3 border-t border-white/8 grid grid-cols-2 sm:grid-cols-3 gap-3">
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-cyan-300">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-accent)]">
                 Bench Goal (lb)
               </span>
               <input
@@ -391,11 +391,11 @@ export function MoreView({
                     benchGoalLb: parseNullableNumber(e.target.value) ?? a.benchGoalLb,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-cyan-400/25 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-accent)]/40 font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-lime-300">
+              <span className="text-[10px] font-semibold uppercase text-[#b3dca2]">
                 Squat Goal (lb)
               </span>
               <input
@@ -406,7 +406,7 @@ export function MoreView({
                     squatGoalLb: parseNullableNumber(e.target.value) ?? a.squatGoalLb,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-lime-400/25 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[#b3dca2]/40 font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
@@ -421,7 +421,7 @@ export function MoreView({
                     deadliftGoalLb: parseNullableNumber(e.target.value) ?? a.deadliftGoalLb,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-indigo-400/25 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-indigo-400/35 font-tabular text-sm text-white"
               />
             </label>
           </div>
@@ -438,7 +438,7 @@ export function MoreView({
                     warmupLoadFactor: (parseNullableNumber(e.target.value) ?? 70) / 100,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-teal-400/25 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-accent)]/35 font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
@@ -453,7 +453,7 @@ export function MoreView({
                     strengthMaintenanceMinReps: parseNullableNumber(e.target.value) ?? 5,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-emerald-400/25 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[#b3dca2]/35 font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
@@ -468,11 +468,11 @@ export function MoreView({
                     strengthMaintenanceMaxReps: parseNullableNumber(e.target.value) ?? 8,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-emerald-400/25 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[#b3dca2]/35 font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-cyan-300">
+              <span className="text-[10px] font-semibold uppercase text-[var(--alpine-accent)]">
                 Long-Term RHR
               </span>
               <input
@@ -484,11 +484,11 @@ export function MoreView({
                       parseNullableNumber(e.target.value) ?? DEFAULT_ASSUMPTIONS.longTermRhrTarget,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-cyan-400/25 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-accent)]/40 font-tabular text-sm text-white"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-semibold uppercase text-lime-300">
+              <span className="text-[10px] font-semibold uppercase text-[#b3dca2]">
                 Long-Term VO2
               </span>
               <input
@@ -501,13 +501,13 @@ export function MoreView({
                       parseNullableNumber(e.target.value) ?? DEFAULT_ASSUMPTIONS.longTermVo2Target,
                   })
                 }
-                className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-lime-400/25 font-tabular text-sm text-white"
+                className="w-full h-10 px-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[#b3dca2]/40 font-tabular text-sm text-white"
               />
             </label>
           </div>
         </div>
       </details>
-      <details className="settings-group glass-card rounded-2xl px-4">
+      <details className="settings-group glass-card rounded-[var(--alpine-panel-radius)] px-4 sm:px-5">
         <summary>Equipment and gyms</summary>
         <div className="space-y-4 pb-4">
           {' '}
@@ -517,7 +517,7 @@ export function MoreView({
               <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
                 Apartment No-Rack Limits
               </h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[11px] text-[var(--alpine-muted)] mt-0.5">
                 The apartment has no safety bars, so these lifts are never planned above the limit
                 there. Weights are the total on the bar, including the bar itself.
               </p>
@@ -530,7 +530,7 @@ export function MoreView({
                 ] as const
               ).map(([field, label, lifts]) => (
                 <label key={field} className="space-y-1">
-                  <span className="text-[10px] font-semibold uppercase text-slate-400">
+                  <span className="text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
                     {label}
                   </span>
                   <input
@@ -543,9 +543,9 @@ export function MoreView({
                       if (limitLb !== null && limitLb > 0)
                         onUpdateAssumptions({ [field]: limitLb });
                     }}
-                    className="w-full h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white"
+                    className="w-full h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-sm text-white"
                   />
-                  <span className="block text-[11px] text-slate-400">{lifts}</span>
+                  <span className="block text-[11px] text-[var(--alpine-muted)]">{lifts}</span>
                 </label>
               ))}
             </div>
@@ -556,7 +556,7 @@ export function MoreView({
               <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
                 Quick Exercise Variation Presets
               </h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[11px] text-[var(--alpine-muted)] mt-0.5">
                 Rotate accessory exercises in one tap while keeping your 3 main barbell lifts.
               </p>
             </div>
@@ -566,10 +566,10 @@ export function MoreView({
                   key={preset.id}
                   type="button"
                   onClick={() => onApplyPreset(preset.id)}
-                  className="p-3 rounded-xl bg-white/[0.03] hover:bg-cyan-500/12 border border-white/10 hover:border-cyan-400/35 text-left transition-all cursor-pointer space-y-1"
+                  className="p-3 rounded-xl bg-white/[0.03] hover:bg-cyan-500/12 border border-[var(--alpine-line)] hover:border-cyan-400/35 text-left transition-all cursor-pointer space-y-1"
                 >
-                  <div className="font-display font-bold text-xs text-cyan-200">{preset.label}</div>
-                  <p className="text-[11px] text-slate-400 leading-snug">{preset.description}</p>
+                  <div className="font-display font-bold text-xs text-[var(--alpine-accent)]">{preset.label}</div>
+                  <p className="text-[11px] text-[var(--alpine-muted)] leading-snug">{preset.description}</p>
                 </button>
               ))}
             </div>
@@ -583,7 +583,7 @@ export function MoreView({
             </div>
             <div className="overflow-x-auto max-h-[60vh]">
               <table className="history w-full text-left text-xs whitespace-nowrap">
-                <thead className="bg-[#0B101C] text-slate-400 uppercase tracking-wider text-[10px] border-b border-white/10 sticky top-0 z-10">
+                <thead className="bg-[var(--alpine-sidebar)] text-[var(--alpine-muted)] uppercase tracking-wider text-[10px] border-b border-[var(--alpine-line)] sticky top-0 z-10">
                   <tr>
                     <th className="px-3 py-3">Exercise</th>
                     <th className="px-3 py-3">Swap</th>
@@ -594,7 +594,7 @@ export function MoreView({
                     <th className="px-3 py-3">Ratios</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-[var(--alpine-line)]/45">
                   {EXERCISE_TEMPLATES.map((ex) => {
                     const cfg = state.exerciseConfigs[ex.id];
                     const resolved = resolveExerciseVariation(ex, cfg);
@@ -603,20 +603,20 @@ export function MoreView({
                         <td data-field="Exercise" className="px-3 py-2 font-medium text-white">
                           <div>{resolved.name}</div>
                           {resolved.isSwapped && (
-                            <div className="text-[10px] text-cyan-300/80">Default: {ex.name}</div>
+                            <div className="text-[10px] text-[var(--alpine-accent)]/80">Default: {ex.name}</div>
                           )}
                         </td>
                         <td data-field="Swap" className="px-3 py-2">
                           <button
                             type="button"
                             onClick={() => onOpenSwapModal(ex.id)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/6 hover:bg-cyan-500/20 text-slate-200 hover:text-cyan-200 border border-white/10 text-[11px] font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/6 hover:bg-cyan-500/20 text-slate-200 hover:text-[var(--alpine-accent)] border border-[var(--alpine-line)] text-[11px] font-semibold cursor-pointer"
                           >
                             <ArrowLeftRight className="w-3 h-3" />
                             Swap
                           </button>
                         </td>
-                        <td data-field="Day" className="px-3 py-2 text-slate-400">
+                        <td data-field="Day" className="px-3 py-2 text-[var(--alpine-muted)]">
                           {ex.day.slice(0, 3)}
                         </td>
                         <td data-field="Load mode" className="px-3 py-2">
@@ -628,7 +628,7 @@ export function MoreView({
                                 loadMode: e.target.value as LoadMode,
                               })
                             }
-                            className="h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 text-xs text-slate-200 cursor-pointer"
+                            className="h-8 px-2 rounded-lg bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-xs text-slate-200 cursor-pointer"
                           >
                             <option value="Total">Total</option>
                             <option value="Per hand">Per hand</option>
@@ -648,7 +648,7 @@ export function MoreView({
                                 topLoadLb: parseNullableNumber(e.target.value),
                               })
                             }
-                            className="w-20 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                            className="w-20 h-8 px-2 rounded-lg bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-xs text-white"
                           />
                         </td>
                         <td data-field="Inc lb" className="px-3 py-2">
@@ -664,10 +664,10 @@ export function MoreView({
                                 incrementLb: parseNullableNumber(e.target.value),
                               })
                             }
-                            className="w-16 h-8 px-2 rounded-lg bg-[#090D16] border border-white/8 font-tabular text-xs text-white"
+                            className="w-16 h-8 px-2 rounded-lg bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-xs text-white"
                           />
                         </td>
-                        <td data-field="Ratios" className="px-3 py-2 font-tabular text-slate-400">
+                        <td data-field="Ratios" className="px-3 py-2 font-tabular text-[var(--alpine-muted)]">
                           {cfg.ratios
                             .map((r) => `${(r * 100).toFixed((r * 100) % 1 === 0 ? 0 : 1)}%`)
                             .join(' / ')}
@@ -678,7 +678,7 @@ export function MoreView({
                 </tbody>
               </table>
             </div>
-            <div className="px-4 py-3 border-t border-white/6 text-[11px] text-slate-400 space-y-1">
+            <div className="px-4 py-3 border-t border-white/6 text-[11px] text-[var(--alpine-muted)] space-y-1">
               <p>
                 For dumbbells/cable per side, enter one hand/side. Volume is recorded-load × reps,
                 not bilateral tonnage.
@@ -691,7 +691,7 @@ export function MoreView({
           </div>
         </div>
       </details>
-      <details className="settings-group glass-card rounded-2xl px-4">
+      <details className="settings-group glass-card rounded-[var(--alpine-panel-radius)] px-4 sm:px-5">
         <summary>Timers and notifications</summary>
         <div className="space-y-4 pb-4">
           {(
@@ -705,7 +705,7 @@ export function MoreView({
             <label className="flex gap-3 min-h-11 items-center" key={field}>
               <input
                 type="checkbox"
-                className="size-5 accent-cyan-400"
+                className="size-5 accent-[var(--alpine-accent)]"
                 checked={prefs[field]}
                 onChange={(e) => onPreferences({ [field]: e.target.checked })}
               />
@@ -714,7 +714,7 @@ export function MoreView({
           ))}
         </div>
       </details>
-      <details className="settings-group glass-card rounded-2xl px-4">
+      <details className="settings-group glass-card rounded-[var(--alpine-panel-radius)] px-4 sm:px-5">
         <summary>Integrations</summary>
         <div className="space-y-4 pb-4">
           {' '}
@@ -722,21 +722,21 @@ export function MoreView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Cloud className="w-4 h-4 text-cyan-300" />
+                  <Cloud className="w-4 h-4 text-[var(--alpine-accent)]" />
                   <h3 className="font-display font-bold text-white text-base">
                     Cloud Sync (Firebase)
                   </h3>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                       syncStatus === 'synced'
-                        ? 'bg-lime-500/15 text-lime-300 border-lime-400/35'
+                        ? 'bg-lime-500/15 text-[#b3dca2] border-lime-400/35'
                         : syncStatus === 'syncing' || syncStatus === 'connecting'
-                          ? 'bg-cyan-500/15 text-cyan-200 border-cyan-400/35'
+                          ? 'bg-cyan-500/15 text-[var(--alpine-accent)] border-cyan-400/35'
                           : syncStatus === 'offline'
                             ? 'bg-amber-500/15 text-amber-200 border-amber-400/35'
                             : syncStatus === 'error'
                               ? 'bg-rose-500/15 text-rose-200 border-rose-400/35'
-                              : 'bg-white/5 text-slate-400 border-white/10'
+                              : 'bg-white/5 text-[var(--alpine-muted)] border-white/10'
                     }`}
                   >
                     {syncStatus === 'signed-out'
@@ -768,7 +768,7 @@ export function MoreView({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs hover:bg-cyan-300 cursor-pointer min-h-[42px]"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--alpine-accent)] text-[var(--alpine-on-accent)] font-bold text-xs hover:brightness-105 cursor-pointer min-h-[44px] rounded-[var(--alpine-control-radius)]"
               >
                 <Cloud className="w-4 h-4" />
                 {userEmail ? 'Manage Sync & Account' : 'Sign In to Enable Sync'}
@@ -780,18 +780,18 @@ export function MoreView({
           </button>
         </div>
       </details>
-      <details className="settings-group glass-card rounded-2xl px-4">
+      <details className="settings-group glass-card rounded-[var(--alpine-panel-radius)] px-4 sm:px-5">
         <summary>Backup and export</summary>
         <div className="space-y-4 pb-4">
           {' '}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="glass-card rounded-2xl p-5 space-y-3 md:col-span-2 border border-white/10">
+            <div className="glass-card rounded-2xl p-5 space-y-3 md:col-span-2 border border-[var(--alpine-line)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display font-bold text-white text-base">
                     Training Blocks &amp; History ({blocks.length})
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[var(--alpine-muted)]">
                     Browse prior blocks without modifying your active block, or export any block to
                     Excel.
                   </p>
@@ -827,7 +827,7 @@ export function MoreView({
                               </span>
                             )}
                           </div>
-                          <div className="font-tabular text-[11px] text-slate-400">
+                          <div className="font-tabular text-[11px] text-[var(--alpine-muted)]">
                             Start {b.state.assumptions.week1Monday} · {summary.sets} sets ·{' '}
                             {summary.sessions} sessions
                           </div>
@@ -836,14 +836,14 @@ export function MoreView({
                           <button
                             type="button"
                             onClick={() => onSelectViewedBlock(b.id)}
-                            className="min-h-[34px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-slate-100 border border-white/10 font-semibold cursor-pointer"
+                            className="min-h-[34px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-slate-100 border border-[var(--alpine-line)] font-semibold cursor-pointer"
                           >
                             {isViewed ? 'Viewing' : 'View'}
                           </button>
                           <button
                             type="button"
                             onClick={() => onExportBlockXlsx(b.id)}
-                            className="min-h-[34px] px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/30 font-semibold cursor-pointer inline-flex items-center gap-1"
+                            className="min-h-[34px] px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-[var(--alpine-accent)] border border-cyan-400/30 font-semibold cursor-pointer inline-flex items-center gap-1"
                           >
                             <Download className="w-3.5 h-3.5" />
                             .xlsx
@@ -859,7 +859,7 @@ export function MoreView({
               <h3 className="font-display font-bold text-white text-base">
                 Export to Excel (.xlsx)
               </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[var(--alpine-muted)] leading-relaxed">
                 Downloads a complete 10-sheet Excel workbook containing your current logs, pyramid
                 targets, Garmin rolling averages, treadmill checks, weekly metrics, and 4-phase
                 roadmap.
@@ -867,7 +867,7 @@ export function MoreView({
               <button
                 type="button"
                 onClick={onExportXlsx}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-cyan-400 text-slate-950 font-bold text-sm hover:bg-cyan-300 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[var(--alpine-accent)] text-[var(--alpine-on-accent)] font-bold text-sm hover:brightness-105 cursor-pointer rounded-[var(--alpine-control-radius)]"
               >
                 <Download className="w-4 h-4" />
                 Download 10-Sheet Excel Workbook
@@ -878,7 +878,7 @@ export function MoreView({
               <h3 className="font-display font-bold text-white text-base">
                 JSON Backup & Transfer
               </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[var(--alpine-muted)] leading-relaxed">
                 Move your entire training state between phone and laptop, or keep an offline
                 snapshot. Data is stored locally in this browser.
               </p>
@@ -886,17 +886,17 @@ export function MoreView({
                 <button
                   type="button"
                   onClick={onExportJson}
-                  className="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/8 hover:bg-white/12 text-slate-100 border border-white/10 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/8 hover:bg-white/12 text-slate-100 border border-[var(--alpine-line)] text-xs font-semibold cursor-pointer"
                 >
-                  <FileJson className="w-4 h-4 text-cyan-300" />
+                  <FileJson className="w-4 h-4 text-[var(--alpine-accent)]" />
                   Export JSON
                 </button>
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/8 hover:bg-white/12 text-slate-100 border border-white/10 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/8 hover:bg-white/12 text-slate-100 border border-[var(--alpine-line)] text-xs font-semibold cursor-pointer"
                 >
-                  <Upload className="w-4 h-4 text-lime-300" />
+                  <Upload className="w-4 h-4 text-[#b3dca2]" />
                   Import JSON
                 </button>
                 <input
@@ -909,7 +909,7 @@ export function MoreView({
               </div>
               {importMsg && (
                 <p
-                  className={`text-xs font-medium ${importMsg.ok ? 'text-lime-300' : 'text-rose-300'}`}
+                  className={`text-xs font-medium ${importMsg.ok ? 'text-[#b3dca2]' : 'text-rose-300'}`}
                 >
                   {importMsg.text}
                 </p>
@@ -918,7 +918,7 @@ export function MoreView({
 
             <div className="glass-card rounded-2xl p-5 space-y-3">
               <h3 className="font-display font-bold text-white text-base">Sample Data Preview</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[var(--alpine-muted)] leading-relaxed">
                 Explore all 5 charts, progress rings, and progression badges using five weeks
                 (W0–W4) of realistic demo logs. Your real data is safely stashed and restored on
                 exit.
@@ -927,7 +927,7 @@ export function MoreView({
                 <button
                   type="button"
                   onClick={onExitDemo}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#eaca9f] text-[var(--alpine-on-accent)] font-bold text-xs cursor-pointer rounded-[var(--alpine-control-radius)]"
                 >
                   <RefreshCcw className="w-4 h-4" />
                   Exit Preview & Restore My Data
@@ -936,7 +936,7 @@ export function MoreView({
                 <button
                   type="button"
                   onClick={onEnableDemo}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/35 font-semibold text-xs cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-[var(--alpine-accent)] border border-cyan-400/35 font-semibold text-xs cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4" />
                   Preview with Sample Data
@@ -946,7 +946,7 @@ export function MoreView({
 
             <div className="glass-card rounded-2xl p-5 space-y-3 border border-rose-500/20">
               <h3 className="font-display font-bold text-rose-200 text-base">Reset All Data</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[var(--alpine-muted)] leading-relaxed">
                 Clears every logged set, cardio session, Garmin entry, treadmill test, and restores
                 default settings.
               </p>
@@ -984,7 +984,7 @@ export function MoreView({
           </div>
         </div>
       </details>
-      <details className="settings-group glass-card rounded-2xl px-4">
+      <details className="settings-group glass-card rounded-[var(--alpine-panel-radius)] px-4 sm:px-5">
         <summary>Help and onboarding</summary>
         <div className="space-y-4 pb-4">
           <button
@@ -995,7 +995,7 @@ export function MoreView({
           </button>
           <div className="space-y-4">
             <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
-              <div className="flex items-center gap-2 text-cyan-300">
+              <div className="flex items-center gap-2 text-[var(--alpine-accent)]">
                 <BookOpen className="w-4 h-4" />
                 <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
                   Setup and safety
@@ -1007,7 +1007,7 @@ export function MoreView({
                     key={g.step}
                     className="p-3.5 rounded-xl bg-white/[0.03] border border-white/6 space-y-1"
                   >
-                    <div className="font-display text-xs font-bold text-cyan-300">{g.step}</div>
+                    <div className="font-display text-xs font-bold text-[var(--alpine-accent)]">{g.step}</div>
                     <p className="text-xs text-slate-300 leading-relaxed">{g.detail}</p>
                   </div>
                 ))}

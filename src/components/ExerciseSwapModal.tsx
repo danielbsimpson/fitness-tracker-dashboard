@@ -327,19 +327,19 @@ export function ExerciseSwapModal({
         role="dialog"
         aria-modal="true"
         aria-label={`Swap exercise for ${slot.name}`}
-        className="w-full sm:max-w-lg glass-card rounded-t-3xl sm:rounded-3xl border border-white/15 overflow-hidden max-h-[90vh] flex flex-col"
+        className="w-full sm:max-w-lg glass-card rounded-t-[var(--alpine-panel-radius)] sm:rounded-[var(--alpine-panel-radius)] border border-[var(--alpine-line)] overflow-hidden max-h-[90vh] flex flex-col"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-start justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[var(--alpine-line)] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-cyan-300 text-[11px] font-bold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-[var(--alpine-accent)] text-[11px] font-bold uppercase tracking-wider">
               <ArrowLeftRight className="w-3.5 h-3.5" />
               <span>Swap Exercise Variation</span>
             </div>
             <h2 className="font-display font-bold text-white text-base sm:text-lg mt-0.5 truncate">
               {currentActiveName}
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-[var(--alpine-muted)]">
               {isSessionContext ? `${contextWeekLabel} ${context.day}` : slot.day} · {activeGym} gym ·{' '}
               {slot.category} slot
             </p>
@@ -364,7 +364,7 @@ export function ExerciseSwapModal({
                 className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                   scope === 'session'
                     ? 'bg-violet-500/18 border-violet-400/50 text-white'
-                    : 'bg-white/[0.03] border-white/8 text-slate-400 hover:bg-white/[0.06]'
+                    : 'bg-white/[0.03] border-white/8 text-[var(--alpine-muted)] hover:bg-white/[0.06]'
                 }`}
               >
                 <div className="text-xs font-bold flex items-center gap-1.5">
@@ -381,11 +381,11 @@ export function ExerciseSwapModal({
                 className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                   scope === 'remaining'
                     ? 'bg-cyan-500/18 border-cyan-400/50 text-white'
-                    : 'bg-white/[0.03] border-white/8 text-slate-400 hover:bg-white/[0.06]'
+                    : 'bg-white/[0.03] border-white/8 text-[var(--alpine-muted)] hover:bg-white/[0.06]'
                 }`}
               >
                 <div className="text-xs font-bold flex items-center gap-1.5">
-                  <CalendarRange className="w-3.5 h-3.5 text-cyan-300" />
+                  <CalendarRange className="w-3.5 h-3.5 text-[var(--alpine-accent)]" />
                   This &amp; remaining
                 </div>
                 <div className="text-[10px] opacity-75 mt-0.5">
@@ -394,7 +394,7 @@ export function ExerciseSwapModal({
               </button>
             </div>
           ) : (
-            <div className="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/25 text-[11px] text-cyan-200 flex items-center gap-2">
+            <div className="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/25 text-[11px] text-[var(--alpine-accent)] flex items-center gap-2">
               <History className="w-3.5 h-3.5 shrink-0" />
               <span>
                 Applies to all unlogged weeks · past logged sessions keep their recorded exercise.
@@ -404,7 +404,7 @@ export function ExerciseSwapModal({
 
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-slate-300 font-medium">
-              <MapPin className="w-3.5 h-3.5 text-cyan-300" />
+              <MapPin className="w-3.5 h-3.5 text-[var(--alpine-accent)]" />
               {showAllGyms
                 ? `Showing all gyms (${allVariations.length})`
                 : `${activeGym} gym equipment (${matchingVariations.length})`}
@@ -413,7 +413,7 @@ export function ExerciseSwapModal({
               <button
                 type="button"
                 onClick={() => setShowAllGyms((v) => !v)}
-                className="text-cyan-300 hover:text-cyan-200 font-semibold cursor-pointer"
+                className="text-[var(--alpine-accent)] hover:text-[var(--alpine-accent)] font-semibold cursor-pointer"
               >
                 {showAllGyms
                   ? `${activeGym} only (${matchingVariations.length})`
@@ -451,7 +451,7 @@ export function ExerciseSwapModal({
                         </span>
                       )}
                       {isCurrent && (
-                        <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-lime-500/15 text-lime-300 border border-lime-400/25">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-lime-500/15 text-[#b3dca2] border border-lime-400/25">
                           Current
                         </span>
                       )}
@@ -463,13 +463,13 @@ export function ExerciseSwapModal({
                       <span
                         className={`px-2 py-0.5 rounded-md border ${
                           fitsGym
-                            ? 'bg-cyan-500/10 text-cyan-200 border-cyan-400/20'
-                            : 'bg-amber-500/10 text-amber-200 border-amber-400/30'
+                            ? 'bg-cyan-500/10 text-[var(--alpine-accent)] border-cyan-400/20'
+                            : 'bg-amber-500/10 text-[#eaca9f] border-amber-400/30'
                         }`}
                       >
                         {v.gymFit}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-white/6 text-slate-400 font-tabular">
+                      <span className="px-2 py-0.5 rounded-md bg-white/6 text-[var(--alpine-muted)] font-tabular">
                         {v.loadMode}
                         {v.incrementLb ? ` · +${v.incrementLb} lb` : ''}
                       </span>
@@ -490,7 +490,7 @@ export function ExerciseSwapModal({
                     <Check className="w-3.5 h-3.5" />
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed">{v.cue}</p>
+                <p className="text-[11px] text-[var(--alpine-muted)] leading-relaxed">{v.cue}</p>
               </button>
             );
           })}
@@ -530,14 +530,14 @@ export function ExerciseSwapModal({
                   placeholder="e.g. Cable pullover"
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-lime-400/60"
+                  className="w-full h-10 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm text-white placeholder:text-slate-500"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     aria-label="Custom exercise load mode"
                     value={customLoadMode}
                     onChange={(e) => handleCustomLoadModeChange(e.target.value as LoadMode)}
-                    className="h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/15 text-xs text-white"
+                    className="h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-xs text-white"
                   >
                     <option value="Total">Total</option>
                     <option value="Per hand">Per hand</option>
@@ -551,7 +551,7 @@ export function ExerciseSwapModal({
                     placeholder="Inc lb (e.g. 5)"
                     value={customIncrement}
                     onChange={(e) => setCustomIncrement(e.target.value)}
-                    className="h-10 px-2.5 rounded-xl bg-[#090D16] border border-white/15 font-tabular text-xs text-white disabled:opacity-40"
+                    className="h-10 px-2.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-xs text-white disabled:opacity-40"
                   />
                 </div>
               </div>
@@ -570,7 +570,7 @@ export function ExerciseSwapModal({
               <div className="flex items-start gap-2 text-xs text-slate-100">
                 <AlertTriangle
                   className={`w-4 h-4 shrink-0 mt-0.5 ${
-                    loadModeChanged ? 'text-amber-300' : 'text-cyan-300'
+                    loadModeChanged ? 'text-[#eaca9f]' : 'text-[var(--alpine-accent)]'
                   }`}
                 />
                 <div className="space-y-0.5">
@@ -611,7 +611,7 @@ export function ExerciseSwapModal({
                         setTopLoadInput(e.target.value);
                         setRecalledLabel(null);
                       }}
-                      className="flex-1 h-9 px-3 rounded-lg bg-[#090D16] border border-white/15 font-tabular text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/60"
+                      className="flex-1 h-9 px-3 rounded-lg bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-xs text-white placeholder:text-slate-500"
                     />
                     {topLoadInput && (
                       <button
@@ -633,7 +633,7 @@ export function ExerciseSwapModal({
                     </p>
                   )}
                   {isHomePulleyCapped && (
-                    <p className="text-[11px] text-amber-200/90">
+                    <p className="text-[11px] text-[#eaca9f]/90">
                       Single-pulley safety limit: never planned above {APT_PULLEY_MAX_LB} lb. Build
                       reps once you hit {APT_PULLEY_MAX_LB} lb.
                     </p>
@@ -648,7 +648,7 @@ export function ExerciseSwapModal({
               )}
 
               {context.hasEnteredSetWeights && (
-                <label className="flex items-center gap-2 text-[11px] text-amber-200 cursor-pointer">
+                <label className="flex items-center gap-2 text-[11px] text-[#eaca9f] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={clearEnteredWeights}
@@ -663,7 +663,7 @@ export function ExerciseSwapModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 bg-[#0A0E17]/90 safe-pb">
+        <div className="p-4 border-t border-[var(--alpine-line)] flex flex-wrap items-center justify-between gap-2 bg-[var(--alpine-sidebar)] safe-pb">
           {currentPlan?.isSessionSwap && isSessionContext && onRevertSessionSwap ? (
             <button
               type="button"
@@ -695,7 +695,7 @@ export function ExerciseSwapModal({
               type="button"
               disabled={showCustom && !customName.trim()}
               onClick={handleApply}
-              className="px-4 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 disabled:opacity-45 text-slate-950 text-xs font-bold shadow-[0_0_18px_rgba(34,211,238,0.28)] cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[var(--alpine-accent)] hover:brightness-105 disabled:opacity-45 text-[var(--alpine-on-accent)] text-xs font-bold cursor-pointer"
             >
               {submitLabel}
             </button>

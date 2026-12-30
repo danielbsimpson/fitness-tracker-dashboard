@@ -12,9 +12,9 @@ const RPE_CHIPS = [6, 7, 8, 9, 10];
 const SETTLE_MS = 220;
 
 const inputCls =
-  'h-11 px-2.5 rounded-xl bg-[#090D16] border border-white/10 font-tabular text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-400/60';
+  'w-full min-h-[44px] px-3 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] font-tabular text-base text-[var(--alpine-text)] placeholder:text-[var(--alpine-muted)]';
 const invalidInputCls =
-  'h-11 px-2.5 rounded-xl bg-rose-500/10 border border-rose-400/70 font-tabular text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-300';
+  'w-full min-h-[44px] px-3 rounded-[var(--alpine-control-radius)] bg-rose-500/12 border border-rose-400/80 font-tabular text-base text-[var(--alpine-text)] placeholder:text-[var(--alpine-muted)]';
 
 function formatPreviousSet(set: ComputedSetLog): string | null {
   const prev = set.previousSet;
@@ -106,7 +106,7 @@ export function SetRow({
     prevText || set.comparisonDelta ? (
       <span className={className}>
         {set.comparisonDelta && (
-          <span className="text-cyan-300 font-semibold">
+          <span className="text-[var(--alpine-accent)] font-semibold">
             {set.comparisonDelta.summary}
             {prevText ? ' · ' : ''}
           </span>
@@ -119,7 +119,7 @@ export function SetRow({
     return (
       <div
         id={rowId}
-        className="w-full min-h-[44px] px-3 sm:px-4 py-2 flex items-center gap-2 bg-lime-500/[0.05] hover:bg-lime-500/[0.09]"
+        className="w-full min-h-[44px] px-3 sm:px-4 py-2 flex items-center gap-2 bg-[#b3dca2]/[0.06] hover:bg-[#b3dca2]/[0.11]"
       >
         <button
           type="button"
@@ -130,35 +130,35 @@ export function SetRow({
           aria-label={`Edit ${label}`}
           className="flex-1 min-w-0 flex items-center gap-2 sm:gap-3 text-left cursor-pointer"
         >
-          <span className="w-11 shrink-0 text-center text-[10px] font-semibold uppercase text-slate-400">
+          <span className="w-11 shrink-0 text-center text-[10px] font-semibold uppercase text-[var(--alpine-muted)]">
             Set {set.setNumber}
           </span>
           <span className="flex-1 min-w-0">
-            <span className="block break-words font-tabular text-xs text-slate-200">
+            <span className="block break-words font-tabular text-xs text-[var(--alpine-text)]">
               {isBw ? 'BW' : `${fmtLb(set.actualLb)} lb`} × {set.actualReps}
               {set.actualReps === 0 && (
                 <span className="ml-1 text-rose-300 font-semibold">(missed)</span>
               )}
-              <span className={set.isRpeEstimated ? 'text-amber-300' : 'text-slate-400'}>
+              <span className={set.isRpeEstimated ? 'text-[#eaca9f]' : 'text-[var(--alpine-muted)]'}>
                 {' '}
                 @ {set.isRpeEstimated ? `Est. RPE ${set.rpe}` : `RPE ${set.rpe}`}
               </span>
             </span>
-            {renderDeltaAndPrev('block break-words font-tabular text-[10px] text-slate-400')}
+            {renderDeltaAndPrev('block break-words font-tabular text-[10px] text-[var(--alpine-muted)]')}
           </span>
-          <Pencil className="w-3 h-3 shrink-0 text-slate-500" />
+          <Pencil className="w-3.5 h-3.5 shrink-0 text-[var(--alpine-muted)]" aria-hidden="true" />
         </button>
         {set.isRpeEstimated && (
           <button
             type="button"
             onClick={onConfirmRpe}
             aria-label={`Confirm RPE ${set.rpe} for ${label}`}
-            className="shrink-0 h-8 px-2.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 border border-amber-400/40 text-[11px] font-bold cursor-pointer"
+            className="shrink-0 min-h-[36px] px-2.5 rounded-[var(--alpine-control-radius)] bg-amber-500/20 hover:bg-amber-500/30 text-[#eaca9f] border border-[#eaca9f]/50 text-[11px] font-bold cursor-pointer"
           >
             Confirm
           </button>
         )}
-        <CheckCircle2 className="w-5 h-5 shrink-0 text-lime-400" />
+        <CheckCircle2 className="w-5 h-5 shrink-0 text-[#b3dca2]" aria-hidden="true" />
       </div>
     );
   }
@@ -233,20 +233,20 @@ export function SetRow({
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) settleSoon();
       }}
-      className={`p-3 sm:px-4 space-y-2 transition-colors focus:outline-none ${
+      className={`p-3 sm:px-4 space-y-2 transition-colors ${
         set.isLogged
-          ? 'bg-lime-500/[0.05]'
+          ? 'bg-[#b3dca2]/[0.06]'
           : isNextSet
-            ? 'border-l-2 border-cyan-400 bg-cyan-500/[0.04]'
+            ? 'border-l-2 border-[var(--alpine-accent)] bg-[var(--alpine-tint)]/25'
             : ''
       }`}
     >
       <div className="set-entry">
         <div className="flex items-center justify-between gap-2">
-          <strong className={isNextSet ? 'text-cyan-200' : 'text-slate-200'}>
+          <strong className={isNextSet ? 'text-[var(--alpine-accent)]' : 'text-[var(--alpine-text)]'}>
             Set {set.setNumber} {isNextSet && '· Next'}
           </strong>
-          <span className="font-tabular">
+          <span className="font-tabular text-[var(--alpine-muted)]">
             {isBw ? 'Bodyweight' : fmtLb(set.planLb) + ' lb'} × {set.planReps}
           </span>
         </div>
@@ -313,22 +313,22 @@ export function SetRow({
                 ? 'Done — collapse set'
                 : 'Log set'
           }
-          className={`w-full gap-2 h-11 rounded-xl shrink-0 flex items-center justify-center border transition-all ${
+          className={`w-full gap-2 h-11 rounded-[var(--alpine-control-radius)] shrink-0 flex items-center justify-center border transition-all ${
             set.hasValidationError
-              ? 'bg-rose-500/15 text-rose-300 border-rose-400/45 cursor-not-allowed'
+              ? 'bg-rose-500/15 text-rose-200 border-rose-400/60 cursor-not-allowed'
               : set.isLogged
-                ? 'bg-lime-400 text-slate-950 border-lime-300 shadow-[0_0_16px_rgba(163,230,53,0.3)] cursor-pointer'
-                : 'bg-white/5 hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-200 border-white/10 cursor-pointer'
+                ? 'bg-[#b3dca2] text-[#132b43] border-[#b3dca2] font-bold cursor-pointer'
+                : 'bg-[var(--alpine-tint)]/45 hover:bg-[var(--alpine-tint)] text-[var(--alpine-muted)] hover:text-[var(--alpine-accent)] border-[var(--alpine-line)] font-semibold cursor-pointer'
           }`}
         >
-          <Check className="w-5 h-5" /> {set.isLogged ? 'Save set' : 'Log set'}
+          <Check className="w-5 h-5" aria-hidden="true" /> {set.isLogged ? 'Save set' : 'Log set'}
         </button>
       </div>
 
-      {renderDeltaAndPrev('block font-tabular text-[11px] text-slate-400 break-words')}
+      {renderDeltaAndPrev('block font-tabular text-[11px] text-[var(--alpine-muted)] break-words')}
 
       {!isBw && set.planLb === null && set.actualLb === null && (
-        <p className="text-sm text-amber-200">Enter a weight before logging.</p>
+        <p className="text-sm text-[#eaca9f]">Enter a weight before logging.</p>
       )}
       {errorMessages.length > 0 && (
         <div role="alert" className="space-y-0.5 text-[11px] font-medium text-rose-300">
@@ -340,7 +340,7 @@ export function SetRow({
 
       {confirmingRemove && onRemove ? (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] text-slate-200">Remove set {set.setNumber}?</span>
+          <span className="text-[11px] text-[var(--alpine-text)]">Remove set {set.setNumber}?</span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -349,14 +349,14 @@ export function SetRow({
                 setConfirmingRemove(false);
                 setIsEditing(false);
               }}
-              className="h-9 px-3 rounded-lg bg-white/8 text-[11px] font-semibold text-slate-200 cursor-pointer"
+              className="min-h-[44px] px-3 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-tint)]/60 text-xs font-semibold text-[var(--alpine-text)] border border-[var(--alpine-line)] cursor-pointer"
             >
               Keep
             </button>
             <button
               type="button"
               onClick={onRemove}
-              className="h-9 px-3 rounded-lg bg-rose-500 text-[11px] font-bold text-white cursor-pointer"
+              className="min-h-[44px] px-3 rounded-[var(--alpine-control-radius)] bg-rose-500 text-xs font-bold text-white cursor-pointer"
             >
               Remove
             </button>
@@ -364,8 +364,10 @@ export function SetRow({
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1">
-            {(isNextSet || isEditing) && <span className="text-xs text-slate-300">RPE</span>}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(isNextSet || isEditing) && (
+              <span className="text-xs text-[var(--alpine-muted)] mr-0.5">RPE</span>
+            )}
             {(isNextSet || isEditing) &&
               RPE_CHIPS.map((r) => (
                 <button
@@ -374,14 +376,14 @@ export function SetRow({
                   aria-label={label + ' RPE ' + r}
                   aria-pressed={set.rpe === r}
                   onClick={() => handleRpeChip(r)}
-                  className={`px-2 py-0.5 rounded-md font-tabular text-sm font-semibold cursor-pointer border transition-colors ${
+                  className={`min-w-[44px] min-h-[44px] px-2.5 rounded-[var(--alpine-control-radius)] font-tabular text-sm font-semibold cursor-pointer border transition-colors ${
                     set.rpe === r
                       ? set.isRpeEstimated
-                        ? 'bg-amber-400/20 text-amber-200 border-amber-400/45 border-dashed'
+                        ? 'bg-amber-500/20 text-[#eaca9f] border-[#eaca9f]/60 border-dashed'
                         : r === 10
-                          ? 'bg-rose-500/25 text-rose-200 border-rose-400/40'
-                          : 'bg-cyan-400/20 text-cyan-200 border-cyan-400/40'
-                      : 'bg-white/[0.03] text-slate-400 border-white/5 hover:bg-white/10'
+                          ? 'bg-rose-500/25 text-rose-200 border-rose-400/50'
+                          : 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/60'
+                      : 'bg-[var(--alpine-tint)]/40 text-[var(--alpine-muted)] border-[var(--alpine-line)]/70 hover:bg-[var(--alpine-tint)]'
                   }`}
                 >
                   {r}
@@ -392,7 +394,7 @@ export function SetRow({
                 type="button"
                 onClick={onConfirmRpe}
                 aria-label={`Confirm RPE ${set.rpe} for ${label}`}
-                className="px-2 py-0.5 rounded-md bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 border border-amber-400/45 text-[10px] font-bold cursor-pointer"
+                className="min-h-[36px] px-2.5 rounded-[var(--alpine-control-radius)] bg-amber-500/20 hover:bg-amber-500/30 text-[#eaca9f] border border-[#eaca9f]/50 text-[11px] font-bold cursor-pointer"
               >
                 Est. · Confirm {set.rpe}
               </button>
@@ -403,14 +405,14 @@ export function SetRow({
                 onClick={hasNumbers ? () => setConfirmingRemove(true) : onRemove}
                 aria-label={`Remove ${label}`}
                 title="Remove set"
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 hover:bg-white/5 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[var(--alpine-control-radius)] text-[var(--alpine-muted)] hover:text-rose-300 hover:bg-[var(--alpine-tint)]/50 cursor-pointer"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
           {set.isLogged && set.tracksE1rm && set.e1rmLb !== null && (
-            <span className="font-tabular text-[10px] text-lime-300/90 hidden sm:inline">
+            <span className="font-tabular text-[11px] text-[#b3dca2] hidden sm:inline">
               e1RM {fmtNum(set.e1rmLb, 1)}
             </span>
           )}

@@ -50,7 +50,7 @@ export function SessionRecapModal({
           {session.trainingFocus} · {recap.completedSets}/{recap.totalSets} sets
         </p>
         {recap.incompleteExercises.map((item) => (
-          <p key={item.exerciseId} className="text-amber-200">
+          <p key={item.exerciseId} className="text-[#eaca9f]">
             {item.exerciseName} · Unlogged sets {item.unloggedSetNumbers.join(', ')}
           </p>
         ))}
@@ -69,10 +69,10 @@ export function SessionRecapModal({
 
   return (
     <dialog className="session-dialog" aria-label="Session Recap" ref={dialog} onCancel={onClose}>
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#0D1320] border border-white/12 shadow-2xl">
-        <div className="sticky top-0 z-10 px-5 py-4 bg-[#0D1320]/95 backdrop-blur border-b border-white/8 flex items-center justify-between gap-3">
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[var(--alpine-card)] border border-[var(--alpine-line)] shadow-2xl">
+        <div className="sticky top-0 z-10 px-5 py-4 bg-[var(--alpine-sidebar)] border-b border-[var(--alpine-line)] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-lime-300">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#b3dca2]">
               <CheckCircle2 className="w-3.5 h-3.5" />
               Session Recap
             </div>
@@ -96,7 +96,7 @@ export function SessionRecapModal({
           </p>
           {next ? (
             <section>
-              <h4 className="font-bold text-cyan-200">Next workout</h4>
+              <h4 className="font-bold text-[var(--alpine-accent)]">Next workout</h4>
               {next.dateLabel} · {next.trainingFocus} · {next.gym}
             </section>
           ) : (
@@ -110,13 +110,13 @@ export function SessionRecapModal({
           {/* Totals */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-2xl bg-white/[0.04] border border-white/8 p-3 text-center">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Sets</div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--alpine-muted)]">Sets</div>
               <div className="font-tabular text-base font-bold text-white mt-0.5">
                 {recap.completedSets}/{recap.totalSets}
               </div>
             </div>
             <div className="rounded-2xl bg-white/[0.04] border border-white/8 p-3 text-center">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Volume</div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--alpine-muted)]">Volume</div>
               <div className="font-tabular text-base font-bold text-white mt-0.5">
                 {Math.round(recap.totalVolumeLbReps).toLocaleString()}
               </div>
@@ -136,7 +136,7 @@ export function SessionRecapModal({
               New Personal Records
             </h4>
             {recap.records.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[var(--alpine-muted)]">
                 No new records this session — baselines are saved for future comparisons.
               </p>
             ) : (
@@ -157,7 +157,7 @@ export function SessionRecapModal({
           {/* vs Last Comparable */}
           {recap.comparisons.length > 0 && (
             <section className="space-y-2">
-              <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-lime-200">
+              <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b3dca2]">
                 <TrendingUp className="w-4 h-4" />
                 vs Last Comparable
               </h4>
@@ -171,9 +171,9 @@ export function SessionRecapModal({
                       ? 'bg-amber-500/[0.07] border-amber-400/25'
                       : 'bg-white/[0.03] border-white/10';
                   const deltaCls = isPositive
-                    ? 'text-lime-200'
+                    ? 'text-[#b3dca2]'
                     : isNegativeOnly
-                      ? 'text-amber-200'
+                      ? 'text-[#eaca9f]'
                       : 'text-slate-300';
                   return (
                     <div
@@ -195,12 +195,12 @@ export function SessionRecapModal({
           {recap.incompleteExercises.length > 0 && (
             <section className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-200">
+                <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#eaca9f]">
                   <AlertCircle className="w-4 h-4" />
                   Incomplete Work ({recap.incompleteExercises.length})
                 </h4>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[var(--alpine-muted)]">
                 Unlogged sets were left blank and not auto-filled.
               </p>
               <div className="space-y-1.5">
@@ -210,7 +210,7 @@ export function SessionRecapModal({
                     className="px-3 py-2 rounded-xl bg-amber-500/8 border border-amber-400/25 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs"
                   >
                     <span className="text-slate-100 truncate">{item.exerciseName}</span>
-                    <span className="font-tabular text-amber-200 shrink-0">
+                    <span className="font-tabular text-[#eaca9f] shrink-0">
                       {item.completedSets}/{item.totalSets} sets
                       {item.unloggedSetNumbers.length > 0 && (
                         <span className="text-amber-100/85">
@@ -228,7 +228,7 @@ export function SessionRecapModal({
           {/* Next Targets */}
           {recap.nextTargets.length > 0 && (
             <section className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-200">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--alpine-accent)]">
                 Next Targets
               </h4>
               <div className="space-y-1.5">
@@ -239,15 +239,15 @@ export function SessionRecapModal({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-white">{item.exerciseName}</span>
-                      <span className="font-tabular text-cyan-200 flex items-center gap-1.5">
+                      <span className="font-tabular text-[var(--alpine-accent)] flex items-center gap-1.5">
                         <strong>{item.nextTargetLabel}</strong>
                         {item.nextTargetWeekLabel && (
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-[var(--alpine-muted)]">
                             ({item.nextTargetWeekLabel})
                           </span>
                         )}
                         {item.isTargetOverridden && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35 text-[9px] font-bold uppercase">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-[#eaca9f] border border-amber-400/35 text-[9px] font-bold uppercase">
                             Custom
                           </span>
                         )}
@@ -255,7 +255,7 @@ export function SessionRecapModal({
                     </div>
                     {item.recommendation && <p className="text-slate-300">{item.recommendation}</p>}
                     {item.interveningPrescriptionLabel && (
-                      <div className="text-[10px] font-tabular text-amber-200/90">
+                      <div className="text-[10px] font-tabular text-[#eaca9f]/90">
                         Before then: {item.interveningPrescriptionLabel}
                       </div>
                     )}
@@ -268,7 +268,7 @@ export function SessionRecapModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-full min-h-[44px] rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-sm cursor-pointer"
+            className="w-full min-h-[44px] rounded-xl bg-[var(--alpine-accent)] hover:brightness-105 text-[var(--alpine-on-accent)] font-bold text-sm cursor-pointer"
           >
             Done
           </button>

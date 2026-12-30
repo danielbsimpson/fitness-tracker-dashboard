@@ -1,29 +1,49 @@
 @import 'tailwindcss';
 
-@theme {
-  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+:root {
+  color-scheme: dark;
+  --alpine-page: #101b2a;
+  --alpine-sidebar: #142234;
+  --alpine-card: #1b2b3e;
+  --alpine-tint: #263e57;
+  --alpine-line: #30475e;
+  --alpine-text: #e2edfb;
+  --alpine-muted: #acbfd6;
+  --alpine-accent: #a3d1fa;
+  --alpine-on-accent: #132b43;
+  --alpine-lime: #b3dca2;
+  --alpine-lime-soft: #bddcac;
+  --alpine-amber: #eaca9f;
+  --alpine-input: color-mix(in srgb, var(--alpine-page) 72%, var(--alpine-card));
+  --alpine-input-line: color-mix(in srgb, var(--alpine-muted) 36%, var(--alpine-card));
+  --alpine-panel-radius: 22px;
+  --alpine-control-radius: 13px;
+}
 
-  /* Core dark navy surfaces */
-  --color-obsidian: #07090f;
-  --color-surface: #0f1420;
-  --color-elevated: #161d2e;
-  --color-inset: #090d16;
+@theme {
+  --font-display: 'Segoe UI', Arial, sans-serif;
+  --font-sans: 'Segoe UI', Arial, sans-serif;
+  --font-mono: Consolas, ui-monospace, monospace;
+
+  /* Core Alpine slate surfaces */
+  --color-obsidian: #101b2a;
+  --color-surface: #1b2b3e;
+  --color-elevated: #263e57;
+  --color-inset: #131f30;
 
   /* Semantic roles */
-  --color-accent: #22d3ee; /* Primary actions & selection (cyan) */
-  --color-complete: #a3e635; /* Completion & improvement (lime) */
+  --color-accent: #a3d1fa; /* Primary actions & selection (mist blue) */
+  --color-complete: #b3dca2; /* Completion & improvement (soft lime) */
   --color-record: #a78bfa; /* Personal records (violet) */
-  --color-caution: #fbbf24; /* Scheduling & caution (amber) */
+  --color-caution: #eaca9f; /* Scheduling & caution (soft amber) */
   --color-error: #fb7185; /* Errors (coral) */
 }
 
 @layer base {
   html,
   body {
-    background-color: #07090f;
-    color: #f1f5f9;
+    background-color: var(--alpine-page);
+    color: var(--alpine-text);
     font-family: var(--font-sans);
     font-size: 100%;
     line-height: 1.5;
@@ -35,17 +55,8 @@
     scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
   }
 
-  body {
-    background-image: radial-gradient(
-      ellipse 75% 40% at 50% -10%,
-      rgba(34, 211, 238, 0.05),
-      transparent 65%
-    );
-    background-attachment: fixed;
-  }
-
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid #22d3ee;
+    outline: 2px solid var(--alpine-accent);
     outline-offset: 2px;
   }
 
@@ -55,14 +66,14 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #07090f;
+    background: var(--alpine-page);
   }
   ::-webkit-scrollbar-thumb {
-    background: #334155;
+    background: var(--alpine-line);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #475569;
+    background: color-mix(in srgb, var(--alpine-muted) 45%, var(--alpine-card));
   }
 
   /* Clean numeric inputs */
@@ -78,15 +89,151 @@
 
 @layer components {
   .glass-card {
-    background: #0f1420;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    box-shadow: 0 4px 16px -12px rgba(0, 0, 0, 0.55);
+    background: var(--alpine-card);
+    border: 1px solid var(--alpine-line);
+    box-shadow: 0 6px 20px #0000000c;
   }
 
   .glass-nav {
-    background: rgba(7, 9, 15, 0.96);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: var(--alpine-card);
+  }
+
+  .alpine-nav-active {
+    background: var(--alpine-tint);
+    color: var(--alpine-accent);
+    border-color: transparent;
+    box-shadow: inset 3px 0 0 var(--alpine-accent);
+  }
+
+  /* Today two-column layout */
+  .alpine-workout,
+  .alpine-context {
+    display: grid;
+    align-items: start;
+    gap: 12px;
+  }
+  .alpine-workout > * {
+    min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .alpine-workout {
+      grid-template-columns: minmax(325px, 38%) minmax(0, 1fr);
+      gap: 20px;
+    }
+    .alpine-context {
+      gap: 20px;
+    }
+  }
+
+  /* Mountain session header */
+  .alpine-session {
+    border-radius: var(--alpine-panel-radius);
+    border: 1px solid var(--alpine-line);
+    box-shadow: 0 6px 20px #0000000c;
+    background:
+      linear-gradient(95deg, #203853 4%, #213b56bb 45%, transparent 100%),
+      url('./assets/alpine-mountains.svg') right bottom / cover no-repeat,
+      linear-gradient(150deg, #2b425d, #709cc6);
+  }
+  .alpine-session:has(details[open]) {
+    background: var(--alpine-card);
+  }
+
+  .alpine-today-title {
+    font-family: var(--font-display);
+    font-size: clamp(24px, 2.4vw, 38px);
+    font-weight: 700;
+    line-height: 1.14;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+    color: #ffffff;
+  }
+
+  /* Cardio expanded panel */
+  .alpine-cardio {
+    background: linear-gradient(155deg, #21374e, #1a2a3d);
+    border: 1px solid var(--alpine-line);
+    border-radius: var(--alpine-panel-radius);
+    box-shadow: 0 6px 20px #0000000c;
+  }
+
+  .alpine-cardio-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+  }
+
+  /* Collapsed exercise rows (borderless) */
+  .alpine-exercise-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    text-align: left;
+    background: var(--alpine-card);
+    border: 0;
+    border-radius: var(--alpine-control-radius);
+    padding: 20px 18px;
+    box-shadow: 0 6px 20px #0000000c;
+    transition: background-color 180ms ease-out;
+  }
+  .alpine-exercise-row:hover {
+    background: color-mix(in srgb, var(--alpine-card) 72%, var(--alpine-tint));
+  }
+  .alpine-exercise-row:active {
+    background: var(--alpine-tint);
+  }
+
+  .alpine-exercise-index {
+    flex-shrink: 0;
+    background: var(--alpine-tint);
+    color: var(--alpine-accent);
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .alpine-exercise-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--alpine-text);
+  }
+
+  .alpine-exercise-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--alpine-muted);
+  }
+
+  @media (max-width: 600px) {
+    .alpine-exercise-row {
+      gap: 5px;
+      padding: 16px 14px;
+    }
+    .alpine-exercise-name {
+      font-size: 14px;
+    }
+    .alpine-exercise-meta {
+      gap: 5px;
+    }
   }
 
   /* Shared typography hierarchy */
@@ -132,13 +279,31 @@
     min-height: 44px;
   }
 
-  .control-input {
-    background-color: #090d16;
-    border: 1px solid #64748b;
-    border-radius: 0.75rem;
+  .control-input,
+  .alpine-field {
+    background-color: var(--alpine-input);
+    border: 1px solid var(--alpine-input-line);
+    border-radius: var(--alpine-control-radius);
     min-height: 44px;
     font-size: 1rem;
-    color: #f8fafc;
+    color: var(--alpine-text);
+    transition:
+      border-color 150ms ease-out,
+      background-color 150ms ease-out;
+  }
+  .control-input:hover:not(:disabled):not([aria-invalid='true']),
+  .alpine-field:hover:not(:disabled):not([aria-invalid='true']) {
+    border-color: color-mix(in srgb, var(--alpine-muted) 55%, var(--alpine-card));
+  }
+  .control-input:disabled,
+  .alpine-field:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .control-input[aria-invalid='true'],
+  .alpine-field[aria-invalid='true'] {
+    border-color: rgba(251, 113, 133, 0.8);
+    background-color: rgba(244, 63, 94, 0.12);
   }
 
   .completion-transition {
@@ -213,6 +378,7 @@
     opacity: 0.45;
   }
 }
+
 summary {
   cursor: pointer;
   min-height: 44px;
@@ -234,18 +400,37 @@ main button {
 }
 .primary,
 .secondary {
-  border-radius: 0.75rem;
-  padding: 0.6rem 0.85rem;
+  border-radius: var(--alpine-control-radius);
+  padding: 0.6rem 0.95rem;
   font-size: 0.875rem;
   font-weight: 700;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    filter 150ms ease-out;
 }
 .primary {
-  background: #22d3ee;
-  color: #07101e;
+  background: var(--alpine-accent);
+  color: var(--alpine-on-accent);
+}
+.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .secondary {
-  background: #1b293e;
-  border: 1px solid #64748b;
+  background: var(--alpine-input);
+  color: var(--alpine-text);
+  border: 1px solid var(--alpine-input-line);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--alpine-tint);
+}
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 main :focus {
   scroll-margin-block: 12rem;
@@ -254,19 +439,19 @@ main :focus {
   position: sticky;
   top: calc(64px + env(safe-area-inset-top));
   z-index: 20;
-  background: #0c1524;
-  padding: 4px 6px 6px;
-  border-radius: 14px;
-  border: 1px solid #38516a;
-  box-shadow: 0 6px 16px #02061488;
+  background: var(--alpine-sidebar);
+  padding: 6px 8px 8px;
+  border-radius: var(--alpine-control-radius);
+  border: 1px solid var(--alpine-line);
+  box-shadow: 0 6px 20px #00000033;
 }
 .workout-strip [role='group'] {
   margin-top: 4px;
 }
 .workout-strip [role='group'] > .relative {
   flex-wrap: wrap;
-  gap: 3px;
-  padding: 3px;
+  gap: 6px;
+  padding: 6px;
 }
 .workout-strip [role='group'] .flex-1 {
   min-width: 52px;
@@ -282,19 +467,20 @@ main :focus {
   font-size: 0.875rem;
 }
 .set-entry label {
-  font-size: 0.8rem;
-  color: #cbd5e1;
+  font-size: 0.75rem;
+  color: var(--alpine-muted);
   min-width: 0;
 }
 .set-entry input {
   display: block;
   width: 100%;
-  padding: 4px;
-  border-color: #64748b;
+  margin-top: 4px;
+  padding: 6px 10px;
   appearance: textfield;
 }
 .set-entry input::placeholder {
-  color: #94a3b8;
+  color: var(--alpine-muted);
+  opacity: 0.78;
 }
 .set-entry input::-webkit-inner-spin-button {
   appearance: none;
@@ -308,13 +494,14 @@ main :focus {
   margin: auto;
   width: min(94vw, 32rem);
   max-height: 90dvh;
-  background: #0d1320;
-  color: white;
-  border-radius: 1.5rem;
+  background: var(--alpine-card);
+  color: var(--alpine-text);
+  border: 1px solid var(--alpine-line);
+  border-radius: var(--alpine-panel-radius);
   overflow-wrap: anywhere;
 }
 .session-dialog::backdrop {
-  background: #03060ec9;
+  background: rgba(10, 18, 30, 0.78);
 }
 .history-heading {
   display: none;
@@ -341,14 +528,14 @@ main :focus {
   .history td[data-field]::before {
     content: attr(data-field);
     display: block;
-    color: #a5b4ca;
+    color: var(--alpine-muted);
     font-size: 0.8rem;
   }
   .history td :is(input, select) {
     width: 100%;
   }
   .history tr {
-    border-bottom: 1px solid #334155;
+    border-bottom: 1px solid var(--alpine-line);
   }
   div:has(> table.history) {
     max-height: none;
@@ -358,24 +545,28 @@ main :focus {
 .settings-group > summary {
   font-size: 1rem;
   padding: 1rem 0;
-  color: #cffafe;
+  color: var(--alpine-accent);
 }
 .settings-group label {
   min-width: 0;
 }
 .settings-group label > span {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
-main :is(input, select, textarea):not([type='checkbox']) {
-  border-color: #64748b;
+main :is(input, select, textarea):not([type='checkbox']):not([aria-invalid='true']) {
+  border-color: var(--alpine-input-line);
+}
+main :is(input, select, textarea)[aria-invalid='true'] {
+  border-color: rgba(251, 113, 133, 0.8);
 }
 main :focus-visible {
-  outline: 2px solid #22d3ee;
+  outline: 2px solid var(--alpine-accent);
   outline-offset: 2px;
 }
-main :is(input, select)::placeholder {
-  color: #94a3b8;
+main :is(input, select, textarea)::placeholder {
+  color: var(--alpine-muted);
+  opacity: 0.78;
 }
 main .history input[type='number'] {
   min-width: 5rem;
@@ -391,7 +582,8 @@ main .set-entry input {
 }
 
 .workout-strip label:focus-within {
-  outline: 2px solid #22d3ee;
+  outline: 2px solid var(--alpine-accent);
+  outline-offset: 2px;
 }
 .workout-strip {
   max-height: 42dvh;

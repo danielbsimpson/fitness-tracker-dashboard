@@ -20,21 +20,24 @@ export function HistoryRow({
   const [expanded, setExpanded] = useState(false);
   const caption = (
     <>
-      <strong className="block text-base">{title}</strong>
-      <span className="text-slate-300">{info}</span>
+      <strong className="block text-base text-[var(--alpine-text)]">{title}</strong>
+      <span className="text-[var(--alpine-muted)]">{info}</span>
     </>
   );
   return (
-    <tr className={'hover:bg-white/[0.025] ' + className} data-expanded={expanded}>
+    <tr className={'hover:bg-[var(--alpine-tint)]/25 ' + className} data-expanded={expanded}>
       <td className="history-heading">
-        {group && <h3 className="text-amber-200 pt-2">{group}</h3>}
+        {group && <h3 className="text-[#eaca9f] font-semibold text-sm pt-2">{group}</h3>}
         {onOpen && (
-          <button className="block w-full text-left text-cyan-200 py-2" onClick={onOpen}>
+          <button
+            className="block w-full text-left text-[var(--alpine-accent)] py-2"
+            onClick={onOpen}
+          >
             {caption}
           </button>
         )}
         <button
-          className="text-left text-cyan-200 w-full"
+          className="text-left text-[var(--alpine-accent)] w-full font-semibold"
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >

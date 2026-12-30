@@ -12,7 +12,7 @@ export function ProgressRing({
   value,
   size = 112,
   strokeWidth = 9,
-  color = '#22D3EE',
+  color = '#a3d1fa',
   label,
   sublabel,
   centerText,
@@ -30,7 +30,7 @@ export function ProgressRing({
           <defs>
             <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor={color} />
-              <stop offset="100%" stopColor="#A3E635" />
+              <stop offset="100%" stopColor="#b3dca2" />
             </linearGradient>
           </defs>
           <circle
@@ -38,7 +38,7 @@ export function ProgressRing({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="rgba(148, 163, 184, 0.14)"
+            stroke="rgba(172, 191, 214, 0.16)"
             strokeWidth={strokeWidth}
           />
           <circle
@@ -64,10 +64,10 @@ export function ProgressRing({
         </div>
       </div>
       <div className="text-center">
-        <div className="text-xs font-semibold tracking-wide text-slate-200 uppercase">
+        <div className="text-xs font-semibold tracking-wide text-[var(--alpine-text)] uppercase">
           {label}
         </div>
-        <div className="font-tabular text-[11px] text-slate-400 mt-0.5">
+        <div className="font-tabular text-[11px] text-[var(--alpine-muted)] mt-0.5">
           {sublabel}
         </div>
       </div>

@@ -959,12 +959,12 @@ export default function App() {
       </Suspense>
 
       {!prefs.onboardingDismissed && (activeTab === 'today' || activeTab === 'more') && (
-        <aside className="mt-3 rounded-xl bg-cyan-400/10 px-3 py-2 text-sm flex items-center gap-2 mb-2">
+        <aside className="mt-5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-tint)]/85 border border-[var(--alpine-line)] px-4 py-3 text-sm text-[var(--alpine-text)] flex items-center justify-between gap-4 mb-2 shadow-[0_6px_20px_#0000000c]">
           <p>
             Set your start date in More → Training settings. Choose a workout on Today to begin.
           </p>
           <button
-            className="text-cyan-200 font-semibold"
+            className="shrink-0 text-[var(--alpine-accent)] hover:underline font-semibold cursor-pointer"
             onClick={() => setPrefs((p) => ({ ...p, onboardingDismissed: true }))}
           >
             Dismiss

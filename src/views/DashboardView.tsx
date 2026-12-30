@@ -79,7 +79,7 @@ export function DashboardView({
 
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300/80">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--alpine-accent)]/85">
             {phase
               ? isActivePhase && activeHorizon
                 ? `Phase ${phase.phaseNumber} · ${activeHorizon.focusWeekInfo.label} · ${activeHorizon.month.label} · ${phase.weeksRange}`
@@ -95,15 +95,17 @@ export function DashboardView({
                 ? 'Reassess Block Review'
                 : '4-Phase Long-Term Roadmap'}
           </h2>
-          {phase && !isActivePhase && <p className="text-xs text-slate-400 mt-1">{phase.subtitle}</p>}
+          {phase && !isActivePhase && (
+            <p className="text-xs text-[var(--alpine-muted)] mt-1">{phase.subtitle}</p>
+          )}
         </div>
         {isActivePhase && !hasAnyData && !isDemoMode && (
           <button
             type="button"
             onClick={onEnableDemo}
-            className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/35 text-xs font-semibold cursor-pointer"
+            className="shrink-0 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-tint)]/75 hover:bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border border-[var(--alpine-accent)]/45 text-xs font-semibold cursor-pointer"
           >
-            <Sparkles className="w-4 h-4" />
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
             Sample Data
           </button>
         )}
@@ -117,10 +119,10 @@ export function DashboardView({
             currentWeek={currentWeek}
             onJumpToSession={onJumpToSession}
           />
-          <div className="pt-4 border-t border-white/10 space-y-3">
+          <div className="pt-4 border-t border-[var(--alpine-line)] space-y-3">
             <div className="flex items-center gap-2">
-              <Target className="w-4 h-4 text-cyan-300" />
-              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+              <Target className="w-4 h-4 text-[var(--alpine-accent)]" aria-hidden="true" />
+              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--alpine-text)]">
                 Phase {phase.phaseNumber} Goals &amp; Training Blueprint
               </h3>
             </div>

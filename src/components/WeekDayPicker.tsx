@@ -55,17 +55,17 @@ export function WeekDayPicker({
 
   return (
     <details className="space-y-3 pb-1">
-      <summary className="text-cyan-200">{weekName(week)}</summary>
+      <summary className="text-[var(--alpine-accent)]">{weekName(week)}</summary>
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--alpine-muted)]">
           Select Workout
         </div>
         <button
           type="button"
           onClick={onJumpToToday}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/30 text-[11px] font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-[var(--alpine-control-radius)] bg-[var(--alpine-tint)]/75 hover:bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border border-[var(--alpine-accent)]/40 text-xs font-semibold cursor-pointer"
         >
-          <Crosshair className="w-3.5 h-3.5" />
+          <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
           Jump to Today
         </button>
       </div>
@@ -84,20 +84,18 @@ export function WeekDayPicker({
               type="button"
               onClick={() => onSelectWeekDay(w, day)}
               title={weekName(w)}
-              className={`relative shrink-0 min-w-[44px] h-11 px-2.5 rounded-xl text-xs font-tabular font-bold border transition-all cursor-pointer flex flex-col items-center justify-center leading-tight ${
+              className={`relative shrink-0 min-w-[44px] h-11 px-2.5 rounded-[var(--alpine-control-radius)] text-xs font-tabular font-bold border transition-all cursor-pointer flex flex-col items-center justify-center leading-tight ${
                 active
                   ? isOff
-                    ? 'bg-orange-300 text-slate-950 border-orange-200 shadow-[0_0_18px_rgba(253,186,116,0.35)]'
-                    : isWarmup
-                      ? 'bg-teal-400 text-slate-950 border-teal-300 shadow-[0_0_18px_rgba(45,212,191,0.35)]'
-                      : 'bg-cyan-400 text-slate-950 border-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.35)]'
+                    ? 'bg-[#eaca9f] text-[var(--alpine-on-accent)] border-[#eaca9f]'
+                    : 'bg-[var(--alpine-accent)] text-[var(--alpine-on-accent)] border-[var(--alpine-accent)]'
                   : isOff
-                    ? 'bg-orange-500/12 text-orange-200 border-orange-400/35 hover:bg-orange-500/20'
+                    ? 'bg-amber-500/15 text-[#eaca9f] border-[#eaca9f]/40 hover:bg-amber-500/25'
                     : isWarmup
-                      ? 'bg-teal-500/15 text-teal-200 border-teal-400/35 hover:bg-teal-500/25'
+                      ? 'bg-[var(--alpine-tint)]/70 text-[var(--alpine-accent)] border-[var(--alpine-accent)]/40 hover:bg-[var(--alpine-tint)]'
                       : isDeload
-                        ? 'bg-amber-500/10 text-amber-200 border-amber-400/25 hover:bg-amber-500/20'
-                        : 'bg-white/5 text-slate-300 border-white/8 hover:bg-white/10'
+                        ? 'bg-amber-500/12 text-[#eaca9f] border-[#eaca9f]/35 hover:bg-amber-500/22'
+                        : 'bg-[var(--alpine-input)] text-[var(--alpine-text)] border-[var(--alpine-line)] hover:bg-[var(--alpine-tint)]/60'
               }`}
             >
               <span>{weekLabel(w)}</span>
@@ -107,7 +105,7 @@ export function WeekDayPicker({
                 </span>
               )}
               {wDone > 0 && !active && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-lime-400 text-slate-950 text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#b3dca2] text-[var(--alpine-on-accent)] text-[9px] font-bold flex items-center justify-center">
                   {wDone}
                 </span>
               )}
@@ -118,7 +116,7 @@ export function WeekDayPicker({
       {/* Day pills, on the calendar day each workout lands on */}
       {!isVacation && (
         <div
-          className="grid gap-1"
+          className="grid gap-1.5"
           style={{
             gridTemplateColumns: `repeat(auto-fit, minmax(max(44px, calc((100% - 24px) / ${calendar.length})), 1fr))`,
           }}
@@ -139,12 +137,12 @@ export function WeekDayPicker({
                   }}
                   aria-label={`Undo ${calendarDay} break`}
                   title="Remove this break day"
-                  className="relative py-2.5 px-0.5 rounded-xl text-xs font-semibold border border-dashed border-amber-400/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 cursor-pointer flex flex-col items-center gap-0.5"
+                  className="relative py-2.5 px-0.5 rounded-[var(--alpine-control-radius)] text-xs font-semibold border border-dashed border-[#eaca9f]/50 bg-amber-500/12 text-[#eaca9f] hover:bg-amber-500/20 cursor-pointer flex flex-col items-center gap-0.5"
                 >
-                  <X className="absolute top-1 right-1 w-2.5 h-2.5 opacity-60" />
+                  <X className="absolute top-1 right-1 w-2.5 h-2.5 opacity-70" aria-hidden="true" />
                   <span>{calendarDay.slice(0, 3)}</span>
-                  <span className="text-[10px] font-normal opacity-85 inline-flex items-center gap-1">
-                    <Coffee className="w-2.5 h-2.5 hidden sm:inline" />
+                  <span className="text-[10px] font-normal opacity-90 inline-flex items-center gap-1">
+                    <Coffee className="w-2.5 h-2.5 hidden sm:inline" aria-hidden="true" />
                     Break
                   </span>
                 </button>
@@ -154,7 +152,7 @@ export function WeekDayPicker({
               return (
                 <div
                   key={calendarDay}
-                  className="py-2.5 px-0.5 rounded-xl text-xs font-semibold border border-white/5 text-slate-500 flex flex-col items-center gap-0.5"
+                  className="py-2.5 px-0.5 rounded-[var(--alpine-control-radius)] text-xs font-semibold border border-[var(--alpine-line)]/50 text-[var(--alpine-muted)]/70 flex flex-col items-center gap-0.5"
                 >
                   <span>{calendarDay.slice(0, 3)}</span>
                   <span className="text-[10px] font-normal">Rest</span>
@@ -170,19 +168,19 @@ export function WeekDayPicker({
                 aria-label={session.dateLabel + ' ' + session.trainingFocus + ' ' + session.status}
                 aria-pressed={active}
                 onClick={(event) => openDay(event.currentTarget, session.day)}
-                className={`py-2.5 px-0.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
+                className={`py-2.5 px-0.5 rounded-[var(--alpine-control-radius)] text-xs font-semibold border transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
                   active
-                    ? 'bg-cyan-500/20 text-white border-cyan-400/45 shadow-[0_0_14px_rgba(34,211,238,0.2)]'
+                    ? 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/60'
                     : done
-                      ? 'bg-lime-500/10 text-lime-200 border-lime-400/25'
-                      : 'bg-white/[0.03] text-slate-400 border-white/8 hover:text-slate-200'
+                      ? 'bg-lime-500/12 text-[#b3dca2] border-[#b3dca2]/40'
+                      : 'bg-[var(--alpine-input)] text-[var(--alpine-muted)] border-[var(--alpine-line)] hover:text-[var(--alpine-text)]'
                 }`}
               >
                 <span className="flex flex-wrap justify-center items-center gap-1">
                   {calendarDay.slice(0, 3)}
-                  {done && <CheckCircle2 className="w-3 h-3 text-lime-400" />}
+                  {done && <CheckCircle2 className="w-3 h-3 text-[#b3dca2]" aria-hidden="true" />}
                 </span>
-                <span className="text-[10px] font-normal opacity-75">
+                <span className="text-[10px] font-normal opacity-80">
                   {session.dateIso.slice(-2)}
                 </span>
               </button>
@@ -192,7 +190,7 @@ export function WeekDayPicker({
       )}
 
       {breakSlots.length > 0 && (
-        <p className="text-[11px] text-slate-400 leading-snug">
+        <p className="text-[11px] text-[var(--alpine-muted)] leading-snug">
           Workouts moved back around your {breakSlots.length === 1 ? 'break day' : 'break days'}.
           Tap a break to undo it.
         </p>
@@ -207,21 +205,26 @@ export function WeekDayPicker({
                 (ep) => ep.week === week && ep.day === session.day
               );
               return (
-                <section key={session.key} className="rounded-xl bg-black/20 px-3 py-2 text-sm">
+                <section
+                  key={session.key}
+                  className="rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)]/75 border border-[var(--alpine-line)] px-3 py-2 text-sm"
+                >
                   <button
-                    className="text-left w-full text-cyan-200 font-bold"
+                    className="text-left w-full text-[var(--alpine-accent)] font-bold"
                     onClick={(event) => openDay(event.currentTarget, session.day)}
                   >
                     {session.dateLabel} · {session.trainingFocus}
                   </button>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-[var(--alpine-muted)]">
                     {session.gym} · {session.plannedCardio} · {session.planMin} min
                   </p>
-                  <ul className="mt-2 space-y-1">
+                  <ul className="mt-2 space-y-1 text-[var(--alpine-text)]">
                     {exercises.map((ep) => (
                       <li key={ep.key} className="flex justify-between gap-3">
                         <span>{ep.exerciseName}</span>
-                        <span className="text-slate-300 shrink-0">{ep.totalSets} sets</span>
+                        <span className="text-[var(--alpine-muted)] shrink-0">
+                          {ep.totalSets} sets
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -238,10 +241,10 @@ export function WeekDayPicker({
               key={s.key}
               type="button"
               onClick={(event) => openDay(event.currentTarget, s.day)}
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-[var(--alpine-control-radius)] text-[11px] font-semibold border cursor-pointer ${
                 s.day === day
                   ? 'bg-rose-500/20 text-white border-rose-400/50'
-                  : 'bg-rose-500/8 text-rose-200 border-rose-400/25 hover:bg-rose-500/15'
+                  : 'bg-rose-500/10 text-rose-200 border-rose-400/30 hover:bg-rose-500/20'
               }`}
             >
               {s.trainingFocus}
@@ -273,20 +276,18 @@ export function WorkoutHeadline({
   warning,
 }: WorkoutHeadlineProps) {
   return (
-    <section className="glass-card rounded-3xl px-4 py-3 sm:px-5">
-      <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-snug">
-        {title}
-      </h2>
+    <section className="alpine-session p-4 sm:p-[22px]">
+      <h2 className="alpine-today-title">{title}</h2>
       {(gymControl || onBreak) && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {gymControl}
           {onBreak && (
             <button
               type="button"
               onClick={onBreak}
-              className="inline-flex items-center gap-2 min-h-[38px] rounded-full px-3.5 text-xs sm:text-sm font-semibold text-amber-200 bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/40 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] rounded-full px-3.5 text-xs sm:text-sm font-semibold text-[#eaca9f] bg-[#101b2a]/60 hover:bg-[#101b2a]/80 border border-[var(--alpine-muted)]/30 cursor-pointer"
             >
-              <Coffee className="size-4 shrink-0" />
+              <Coffee className="size-4 shrink-0" aria-hidden="true" />
               Break Day
             </button>
           )}
@@ -294,18 +295,18 @@ export function WorkoutHeadline({
       )}
       <div className="mt-2">
         <details data-workout-details>
-          <summary className="text-cyan-200 w-fit pr-3">Details</summary>
-          <div className="border-t border-slate-700 mt-2 divide-y divide-slate-700">
+          <summary className="text-[var(--alpine-accent)] w-fit pr-3">Details</summary>
+          <div className="border-t border-[var(--alpine-line)] mt-2 divide-y divide-[var(--alpine-line)]">
             {picker}
             <details className="pb-1">
-              <summary className="text-cyan-200">Phase</summary>
+              <summary className="text-[var(--alpine-accent)]">Phase</summary>
               {phase}
             </details>
             {children}
           </div>
         </details>
       </div>
-      {warning && <p className="mt-2 text-amber-200 text-sm">{warning}</p>}
+      {warning && <p className="mt-2 text-[#eaca9f] text-sm">{warning}</p>}
     </section>
   );
 }

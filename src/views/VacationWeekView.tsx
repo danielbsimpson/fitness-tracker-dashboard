@@ -47,36 +47,38 @@ export function VacationWeekView({
         }
       />
 
-      <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-br from-orange-500/15 via-amber-500/8 to-transparent border border-orange-400/30 space-y-4">
+      <div className="glass-card rounded-[var(--alpine-panel-radius)] p-5 sm:p-6 border border-[#eaca9f]/35 space-y-4">
         <div className="flex items-start gap-3">
-          <Palmtree className="w-6 h-6 text-orange-200 shrink-0 mt-1" />
+          <Palmtree className="w-6 h-6 text-[#eaca9f] shrink-0 mt-1" aria-hidden="true" />
           <div className="space-y-1">
-            <div className="font-tabular text-xs font-semibold text-orange-200">
+            <div className="font-tabular text-xs font-semibold text-[#eaca9f]">
               {dateIn(week, 0)} – {dateIn(week, 6)}
             </div>
             <h2 className="font-display text-2xl font-bold text-white tracking-tight">
               Vacation Week
             </h2>
-            <p className="text-sm text-slate-200 leading-relaxed">
+            <p className="text-sm text-[var(--alpine-text)] leading-relaxed">
               No workouts this week, and nothing counts against your adherence.
             </p>
           </div>
         </div>
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-[#070B14]/70 border border-white/8 px-3.5 py-3">
-            <dt className="text-[11px] font-semibold text-teal-200">
+          <div className="rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-line)] px-3.5 py-3">
+            <dt className="text-[11px] font-semibold text-[var(--alpine-accent)]">
               {dateIn(returnWeekId(trainingWeek), 0)} · Return Warm-up
             </dt>
-            <dd className="text-xs text-slate-300 mt-0.5">
+            <dd className="text-xs text-[var(--alpine-muted)] mt-0.5">
               2 light sets per exercise and easy cardio
             </dd>
           </div>
-          <div className="rounded-xl bg-[#070B14]/70 border border-white/8 px-3.5 py-3">
-            <dt className="text-[11px] font-semibold text-cyan-200">
+          <div className="rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-line)] px-3.5 py-3">
+            <dt className="text-[11px] font-semibold text-[var(--alpine-accent)]">
               {dateIn(trainingWeek, 0)} · Week {trainingWeek} resumes
             </dt>
-            <dd className="text-xs text-slate-300 mt-0.5">With your saved working weights</dd>
+            <dd className="text-xs text-[var(--alpine-muted)] mt-0.5">
+              With your saved working weights
+            </dd>
           </div>
         </dl>
 
@@ -84,19 +86,19 @@ export function VacationWeekView({
           <button
             type="button"
             onClick={() => onSelectWeekDay(returnWeekId(trainingWeek), 'Monday')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-teal-400/15 hover:bg-teal-400/25 text-teal-100 border border-teal-400/40 cursor-pointer min-h-[44px]"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[var(--alpine-control-radius)] text-xs font-bold bg-[var(--alpine-tint)] hover:brightness-110 text-[var(--alpine-accent)] border border-[var(--alpine-accent)]/45 cursor-pointer min-h-[44px]"
           >
             See return week
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <details>
-            <summary>Workout options</summary>
+            <summary className="text-[var(--alpine-accent)]">Workout options</summary>
             <button
               type="button"
               onClick={() => onRemoveVacation(trainingWeek)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/6 hover:bg-white/12 text-slate-200 border border-white/10 cursor-pointer min-h-[44px]"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[var(--alpine-control-radius)] text-xs font-semibold bg-[var(--alpine-input)] hover:bg-[var(--alpine-tint)] text-[var(--alpine-text)] border border-[var(--alpine-line)] cursor-pointer min-h-[44px]"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               Undo Vacation Week
             </button>
           </details>

@@ -84,18 +84,18 @@ export function GymTimerDrawer({
     currentStep?.kind === 'hard'
       ? '#FB7185'
       : currentStep?.kind === 'test-window'
-        ? '#FBBF24'
+        ? '#eaca9f'
         : currentStep?.kind === 'warmup'
-          ? '#38BDF8'
-          : '#A3E635';
+          ? '#a3d1fa'
+          : '#b3dca2';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-md glass-card rounded-t-3xl sm:rounded-3xl border border-white/15 overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="w-full sm:max-w-md glass-card rounded-t-[var(--alpine-panel-radius)] sm:rounded-[var(--alpine-panel-radius)] border border-[var(--alpine-line)] overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+        <div className="px-5 py-4 border-b border-[var(--alpine-line)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Timer className="w-4 h-4 text-cyan-300" />
+            <Timer className="w-4 h-4 text-[var(--alpine-accent)]" />
             <h2 className="font-display font-bold text-white text-base">Gym Timers</h2>
           </div>
           <div className="flex items-center gap-2">
@@ -105,7 +105,7 @@ export function GymTimerDrawer({
               title={soundEnabled ? 'Mute chime' : 'Enable chime'}
               className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer"
             >
-              {soundEnabled ? <Volume2 className="w-4 h-4 text-cyan-300" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+              {soundEnabled ? <Volume2 className="w-4 h-4 text-[var(--alpine-accent)]" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
             </button>
             <button
               type="button"
@@ -121,14 +121,14 @@ export function GymTimerDrawer({
 
         {/* Mode Switcher */}
         <div className="px-5 pt-4">
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#070A12] border border-white/10">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-line)]">
             <button
               type="button"
               onClick={() => onModeChange('rest')}
               className={`py-2 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
                 mode === 'rest'
-                  ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/35'
-                  : 'text-slate-400 border border-transparent'
+                  ? 'bg-cyan-400/20 text-[var(--alpine-accent)] border border-cyan-400/35'
+                  : 'text-[var(--alpine-muted)] border border-transparent'
               }`}
             >
               Rest Timer
@@ -139,7 +139,7 @@ export function GymTimerDrawer({
               className={`py-2 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
                 mode === 'interval'
                   ? 'bg-lime-400/15 text-lime-200 border border-lime-400/35'
-                  : 'text-slate-400 border border-transparent'
+                  : 'text-[var(--alpine-muted)] border border-transparent'
               }`}
             >
               Interval / Test
@@ -160,7 +160,7 @@ export function GymTimerDrawer({
                       cy="96"
                       r={radius}
                       fill="none"
-                      stroke="rgba(148,163,184,0.14)"
+                      stroke="rgba(172,191,214,0.16)"
                       strokeWidth="10"
                     />
                     <circle
@@ -168,7 +168,7 @@ export function GymTimerDrawer({
                       cy="96"
                       r={radius}
                       fill="none"
-                      stroke={rest.remainingSec === 0 ? '#A3E635' : '#22D3EE'}
+                      stroke={rest.remainingSec === 0 ? '#b3dca2' : '#a3d1fa'}
                       strokeWidth="10"
                       strokeLinecap="round"
                       strokeDasharray={circ}
@@ -180,7 +180,7 @@ export function GymTimerDrawer({
                     <span className="font-tabular text-4xl font-bold text-white">
                       {formatMmSs(rest.remainingSec)}
                     </span>
-                    <span className="text-[11px] uppercase tracking-wider text-slate-400 mt-1">
+                    <span className="text-[11px] uppercase tracking-wider text-[var(--alpine-muted)] mt-1">
                       {rest.remainingSec === 0 ? 'Ready!' : rest.label}
                     </span>
                   </div>
@@ -198,7 +198,7 @@ export function GymTimerDrawer({
                   <button
                     type="button"
                     onClick={onToggleRest}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-cyan-400 text-slate-950 font-bold text-sm hover:bg-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.35)] cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--alpine-accent)] text-[var(--alpine-on-accent)] font-bold text-sm hover:brightness-105 cursor-pointer"
                   >
                     {rest.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                     {rest.running ? 'Pause' : 'Start'}
@@ -228,7 +228,7 @@ export function GymTimerDrawer({
                     key={p.sec}
                     type="button"
                     onClick={() => onStartRest(p.sec, `${p.label} rest`)}
-                    className="py-2.5 rounded-xl bg-white/5 hover:bg-cyan-500/20 text-slate-200 hover:text-cyan-200 text-xs font-tabular font-semibold border border-white/10 hover:border-cyan-400/35 cursor-pointer"
+                    className="py-2.5 rounded-xl bg-white/5 hover:bg-cyan-500/20 text-slate-200 hover:text-[var(--alpine-accent)] text-xs font-tabular font-semibold border border-white/10 hover:border-cyan-400/35 cursor-pointer"
                   >
                     {p.label}
                   </button>
@@ -241,7 +241,7 @@ export function GymTimerDrawer({
                   type="checkbox"
                   checked={autoStartRest}
                   onChange={onToggleAutoStartRest}
-                  className="w-4 h-4 accent-cyan-400 cursor-pointer"
+                  className="w-4 h-4 accent-[var(--alpine-accent)] cursor-pointer"
                 />
               </label>
             </>
@@ -298,7 +298,7 @@ export function GymTimerDrawer({
                           cy="96"
                           r={radius}
                           fill="none"
-                          stroke="rgba(148,163,184,0.14)"
+                          stroke="rgba(172,191,214,0.16)"
                           strokeWidth="10"
                         />
                         <circle
@@ -306,7 +306,7 @@ export function GymTimerDrawer({
                           cy="96"
                           r={radius}
                           fill="none"
-                          stroke={intervalState.completed ? '#A3E635' : stepColor}
+                          stroke={intervalState.completed ? '#b3dca2' : stepColor}
                           strokeWidth="10"
                           strokeLinecap="round"
                           strokeDasharray={circ}
@@ -317,9 +317,9 @@ export function GymTimerDrawer({
                       <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
                         {intervalState.completed ? (
                           <>
-                            <CheckCircle2 className="w-9 h-9 text-lime-400 mb-1" />
+                            <CheckCircle2 className="w-9 h-9 text-[#b3dca2] mb-1" />
                             <span className="font-display font-bold text-white text-lg">Done!</span>
-                            <span className="text-[11px] text-lime-300">
+                            <span className="text-[11px] text-[#b3dca2]">
                               {intervalState.protocol.totalMinutes} min complete
                             </span>
                           </>
@@ -348,7 +348,7 @@ export function GymTimerDrawer({
                           <button
                             type="button"
                             onClick={onToggleInterval}
-                            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-lime-400 text-slate-950 font-bold text-sm hover:bg-lime-300 cursor-pointer"
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#b3dca2] text-[var(--alpine-on-accent)] font-bold text-sm hover:brightness-105 cursor-pointer"
                           >
                             {intervalState.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                             {intervalState.running ? 'Pause' : 'Start'}
@@ -382,7 +382,7 @@ export function GymTimerDrawer({
                             intervalState.protocol!.title
                           )
                         }
-                        className="mt-3 w-full py-2.5 rounded-xl bg-cyan-400/20 hover:bg-cyan-400/30 text-cyan-200 border border-cyan-400/40 text-xs font-semibold cursor-pointer"
+                        className="mt-3 w-full py-2.5 rounded-xl bg-cyan-400/20 hover:bg-cyan-400/30 text-[var(--alpine-accent)] border border-cyan-400/40 text-xs font-semibold cursor-pointer"
                       >
                         Log {intervalState.protocol.totalMinutes} min to Active Session
                       </button>
@@ -415,7 +415,7 @@ export function GymTimerDrawer({
                   </div>
                 </div>
               ) : (
-                <div className="text-center py-6 text-xs text-slate-400">
+                <div className="text-center py-6 text-xs text-[var(--alpine-muted)]">
                   Select a protocol above to begin your interval or treadmill test timer.
                 </div>
               )}

@@ -18,7 +18,7 @@ const ranges = ['Recorded', '4w', '12w', 'All'] as const;
 type Range = (typeof ranges)[number];
 type Point = { name: string; values: (number | null)[]; target: number | null; deload: boolean };
 type Direction = 'up' | 'down';
-const colors = ['#22d3ee', '#c4b5fd', '#a3e635'];
+const colors = ['#a3d1fa', '#c4b5fd', '#b3dca2'];
 
 export function trendWindow(data: Point[], range: Range, direction: Direction) {
   const recorded = (p: Point) => p.values.some((v) => v !== null);
@@ -81,13 +81,13 @@ export function TrendCharts({
         }))
       : [];
     return (
-      <article className="glass-card rounded-2xl min-w-0 p-4 space-y-2">
-        <h4 className="font-bold">{title}</h4>
+      <article className="glass-card rounded-[var(--alpine-panel-radius)] min-w-0 p-4 sm:p-5 space-y-2">
+        <h4 className="font-bold text-white">{title}</h4>
         {!count ? (
-          <p className="text-sm text-slate-300">No readings in this range</p>
+          <p className="text-sm text-[var(--alpine-muted)]">No readings in this range</p>
         ) : (
           <>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-[var(--alpine-muted)]">
               {points[0].name} – {points.at(-1)?.name} ·{' '}
               {count === 1 ? 'One recorded week' : count + ' recorded weeks'}
             </p>
@@ -101,19 +101,21 @@ export function TrendCharts({
                   </span>
                 );
               })}
-              {points.some((p) => p.target !== null) && <span>┄ Target</span>}
+              {points.some((p) => p.target !== null) && (
+                <span className="text-[var(--alpine-muted)]">┄ Target</span>
+              )}
             </div>
             <div className="h-52" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={points} margin={{ top: 12, left: -15, right: 20, bottom: 0 }}>
-                  <CartesianGrid stroke="#273347" vertical={false} />
+                  <CartesianGrid stroke="#30475e" vertical={false} />
                   <XAxis
                     dataKey="name"
-                    stroke="#cbd5e1"
+                    stroke="#acbfd6"
                     fontSize={11}
                     padding={{ left: 10, right: 10 }}
                   />
-                  <YAxis domain={['auto', 'auto']} stroke="#cbd5e1" fontSize={11} />
+                  <YAxis domain={['auto', 'auto']} stroke="#acbfd6" fontSize={11} />
                   <Tooltip contentStyle={CHART_TOOLTIP_STYLE} wrapperStyle={{ maxWidth: '90%' }} />
                   {goals.map((goal, i) => (
                     <ReferenceLine
@@ -136,12 +138,12 @@ export function TrendCharts({
                     ))
                   )}
                   {deloads.map((p) => (
-                    <ReferenceLine key={p.name} x={p.name} stroke="#fbbf24" strokeWidth={3} />
+                    <ReferenceLine key={p.name} x={p.name} stroke="#eaca9f" strokeWidth={3} />
                   ))}
                   <Line
                     dataKey="target"
                     name="Target"
-                    stroke="#cbd5e1"
+                    stroke="#acbfd6"
                     strokeDasharray="5 4"
                     dot={{ r: 2 }}
                     isAnimationActive={false}
@@ -164,33 +166,33 @@ export function TrendCharts({
                       x={p.name}
                       y={p.values[0]!}
                       r={5}
-                      fill="#a3e635"
-                      stroke="#152335"
+                      fill="#b3dca2"
+                      stroke="#1b2b3e"
                     />
                   ))}
                 </LineChart>
               </ResponsiveContainer>
             </div>
             {goals.map((goal) => (
-              <p key={goal.id} className="text-xs">
+              <p key={goal.id} className="text-xs text-[var(--alpine-muted)]">
                 ┄ {goal.label} working goal {goal.goalLb} lb{' '}
                 {goal.qualifyingWeeks.map((w) => ' ● Qualified ' + weekLabel(w))}
               </p>
             ))}
             {!!deloads.length && (
-              <p className="text-xs text-amber-200">
+              <p className="text-xs text-[#eaca9f]">
                 ┃ Deload · {deloads.map((p) => p.name).join(', ')}
               </p>
             )}
             {!!achieved.length && (
-              <p className="text-xs text-lime-200">
+              <p className="text-xs text-[#b3dca2]">
                 ● {labels[0]} target reached · {achieved.map((p) => p.name).join(', ')}
               </p>
             )}
             <details>
-              <summary>Weekly values</summary>
+              <summary className="text-[var(--alpine-accent)]">Weekly values</summary>
               {points.map((p) => (
-                <p key={p.name} className="text-xs py-1">
+                <p key={p.name} className="text-xs py-1 text-[var(--alpine-muted)]">
                   {p.name} ·{' '}
                   {labels
                     .map((l, i) => l + ' ' + (p.values[i] == null ? '—' : fmtNum(p.values[i], 1)))

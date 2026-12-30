@@ -2,6 +2,8 @@
 
 A mobile-first, installable Progressive Web App (PWA) built from the 12-week hybrid strength & conditioning workbook (`Hybrid_Training_12_Weeks.xlsx`). Preserves every formula, pyramid weight progression rule, Garmin rolling average, treadmill test check, and chart—wrapped in a dark athletic cockpit built for quick gym logging.
 
+The [Alpine design guide](docs/alpine/README.md) documents the proposed mist blue and slate theme with desktop and mobile references.
+
 ## Live App
 
 - **GitHub Pages**: https://danielbsimpson.github.io/fitness-tracker-dashboard/

@@ -108,19 +108,19 @@ export function AuthModal({
     },
     connecting: {
       label: 'Connecting…',
-      cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/30',
+      cls: 'bg-cyan-500/15 text-[var(--alpine-accent)] border-cyan-400/30',
     },
     syncing: {
       label: 'Syncing…',
-      cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/35',
+      cls: 'bg-cyan-500/15 text-[var(--alpine-accent)] border-cyan-400/35',
     },
     synced: {
       label: 'Synced',
-      cls: 'bg-lime-500/15 text-lime-300 border-lime-400/35',
+      cls: 'bg-lime-500/15 text-[#b3dca2] border-lime-400/35',
     },
     offline: {
       label: 'Offline (saved locally)',
-      cls: 'bg-amber-500/15 text-amber-200 border-amber-400/35',
+      cls: 'bg-amber-500/15 text-[#eaca9f] border-amber-400/35',
     },
     error: {
       label: 'Sync error',
@@ -132,11 +132,11 @@ export function AuthModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-md glass-card rounded-t-3xl sm:rounded-3xl border border-white/15 overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="w-full sm:max-w-md glass-card rounded-t-[var(--alpine-panel-radius)] sm:rounded-[var(--alpine-panel-radius)] border border-[var(--alpine-line)] overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+        <div className="px-5 py-4 border-b border-[var(--alpine-line)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Cloud className="w-4 h-4 text-cyan-300" />
+            <Cloud className="w-4 h-4 text-[var(--alpine-accent)]" />
             <h2 className="font-display font-bold text-white text-base">
               Cloud Sync & Account
             </h2>
@@ -158,9 +158,9 @@ export function AuthModal({
           {!isConfigured ? (
             <div className="space-y-4">
               <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-100 leading-relaxed">
-                <CloudOff className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+                <CloudOff className="w-5 h-5 text-[#eaca9f] shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-amber-200">
+                  <div className="font-bold text-[#eaca9f]">
                     Cloud sync is not configured in this build
                   </div>
                   <p className="mt-1 opacity-90">
@@ -170,7 +170,7 @@ export function AuthModal({
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[var(--alpine-muted)] leading-relaxed">
                 Your workouts are still saved locally in this browser and can be exported anytime as Excel or JSON.
               </p>
               <button
@@ -185,9 +185,9 @@ export function AuthModal({
             /* CONFLICT RESOLUTION */
             <div className="space-y-4">
               <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-100">
-                <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-[#eaca9f] shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-amber-200">
+                  <div className="font-bold text-[#eaca9f]">
                     Both this device and the cloud have workout data
                   </div>
                   <p className="mt-1 opacity-90">
@@ -198,14 +198,14 @@ export function AuthModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--alpine-muted)]">
                     This Device
                   </div>
                   <div className="font-tabular text-sm text-white">
                     <strong>{pendingConflict.localSummary.sets}</strong> sets ·{' '}
                     <strong>{pendingConflict.localSummary.sessions}</strong> sessions
                   </div>
-                  <div className="font-tabular text-[11px] text-slate-400">
+                  <div className="font-tabular text-[11px] text-[var(--alpine-muted)]">
                     {pendingConflict.localSummary.blocks && pendingConflict.localSummary.blocks > 1
                       ? `${pendingConflict.localSummary.blocks} blocks · `
                       : ''}
@@ -215,7 +215,7 @@ export function AuthModal({
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 space-y-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--alpine-accent)]">
                     Cloud Backup
                   </div>
                   <div className="font-tabular text-sm text-white">
@@ -236,7 +236,7 @@ export function AuthModal({
                 <button
                   type="button"
                   onClick={onUseCloud}
-                  className="w-full py-3 rounded-xl bg-cyan-400 text-slate-950 font-bold text-sm hover:bg-cyan-300 cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-[var(--alpine-accent)] text-[var(--alpine-on-accent)] font-bold text-sm hover:brightness-105 cursor-pointer"
                 >
                   Use Cloud Data (Recommended)
                 </button>
@@ -260,7 +260,7 @@ export function AuthModal({
                     className="w-11 h-11 rounded-full ring-2 ring-cyan-400/40"
                   />
                 ) : (
-                  <div className="w-11 h-11 rounded-full bg-cyan-500/20 border border-cyan-400/35 flex items-center justify-center font-display font-bold text-cyan-200">
+                  <div className="w-11 h-11 rounded-full bg-cyan-500/20 border border-cyan-400/35 flex items-center justify-center font-display font-bold text-[var(--alpine-accent)]">
                     {(user.displayName ?? user.email ?? 'U').slice(0, 1).toUpperCase()}
                   </div>
                 )}
@@ -268,7 +268,7 @@ export function AuthModal({
                   <div className="font-display font-bold text-white text-sm truncate">
                     {user.displayName ?? "Dan's Fitness Athlete"}
                   </div>
-                  <div className="text-xs text-slate-400 truncate">{user.email}</div>
+                  <div className="text-xs text-[var(--alpine-muted)] truncate">{user.email}</div>
                 </div>
                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${st.cls}`}>
                   {st.label}
@@ -276,17 +276,17 @@ export function AuthModal({
               </div>
 
               {isDemoMode && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200">
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs text-[#eaca9f]">
                   Cloud sync is paused while viewing <strong>Sample Data Preview</strong> so your saved cloud logs stay untouched.
                 </div>
               )}
 
-              <div className="p-3.5 rounded-xl bg-[#090D16] border border-white/8 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between text-slate-400">
+              <div className="p-3.5 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] space-y-1.5 text-xs">
+                <div className="flex items-center justify-between text-[var(--alpine-muted)]">
                   <span>Last synced</span>
                   <span className="font-tabular text-slate-200">{formatTime(lastSyncedAt)}</span>
                 </div>
-                <div className="flex items-center justify-between text-slate-400">
+                <div className="flex items-center justify-between text-[var(--alpine-muted)]">
                   <span>Storage</span>
                   <span className="text-slate-200">Cloud Firestore (auto-save)</span>
                 </div>
@@ -303,7 +303,7 @@ export function AuthModal({
                   type="button"
                   disabled={syncStatus === 'syncing' || isDemoMode}
                   onClick={onSyncNow}
-                  className="inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-50 text-cyan-200 border border-cyan-400/35 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-50 text-[var(--alpine-accent)] border border-cyan-400/35 text-xs font-semibold cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
                   Sync Now
@@ -322,7 +322,7 @@ export function AuthModal({
             /* SIGNED OUT STATE */
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-xs text-slate-300 bg-white/[0.03] border border-white/8 p-3.5 rounded-xl">
-                <ShieldCheck className="w-5 h-5 text-lime-300 shrink-0" />
+                <ShieldCheck className="w-5 h-5 text-[#b3dca2] shrink-0" />
                 <p className="leading-relaxed">
                   Sign in once to <strong>auto-save every workout to Cloud Firestore</strong> and keep your phone & computer in sync automatically—even with spotty gym signal.
                 </p>
@@ -338,7 +338,7 @@ export function AuthModal({
                 type="button"
                 disabled={busy}
                 onClick={handleGoogle}
-                className="w-full inline-flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 disabled:opacity-60 text-slate-950 font-bold text-sm shadow-[0_0_24px_rgba(34,211,238,0.28)] cursor-pointer transition-all"
+                className="w-full inline-flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-xl bg-[var(--alpine-accent)] hover:brightness-105 disabled:opacity-60 text-[var(--alpine-on-accent)] font-bold text-sm cursor-pointer transition-all"
               >
                 {busy ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -370,7 +370,7 @@ export function AuthModal({
                     placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl bg-[#090D16] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/60"
+                    className="w-full h-11 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm text-white placeholder:text-slate-500"
                   />
                   <input
                     type="password"
@@ -379,7 +379,7 @@ export function AuthModal({
                     placeholder="Password (min 6 chars)"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl bg-[#090D16] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/60"
+                    className="w-full h-11 px-3 rounded-xl bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm text-white placeholder:text-slate-500"
                   />
                   <button
                     type="submit"
@@ -391,7 +391,7 @@ export function AuthModal({
                   <button
                     type="button"
                     onClick={() => setIsSignUp((v) => !v)}
-                    className="w-full text-[11px] text-cyan-300 hover:text-cyan-200 cursor-pointer"
+                    className="w-full text-[11px] text-[var(--alpine-accent)] hover:text-[var(--alpine-accent)] cursor-pointer"
                   >
                     {isSignUp
                       ? 'Already have an account? Sign in'

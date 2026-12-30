@@ -15,10 +15,10 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     treadmillTargetDelta: '−5 to −8 bpm',
     weeklyCardioRange: '100–165 min/wk',
     cardioSplit: [
-      { label: 'Zone 2', pct: 50, color: '#22D3EE' },
+      { label: 'Zone 2', pct: 50, color: '#a3d1fa' },
       { label: 'VO2 Max', pct: 25, color: '#FB7185' },
-      { label: 'Threshold', pct: 15, color: '#FBBF24' },
-      { label: 'Recovery', pct: 10, color: '#A3E635' },
+      { label: 'Threshold', pct: 15, color: '#eaca9f' },
+      { label: 'Recovery', pct: 10, color: '#b3dca2' },
     ],
     cardioProtocol: [
       'Week 0 warm-up primer (80 min easy + 2×1m pickups) to rehearse HR zones',
@@ -51,10 +51,10 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     treadmillTargetDelta: '−8 to −12 bpm',
     weeklyCardioRange: '165–220 min/wk',
     cardioSplit: [
-      { label: 'Zone 2', pct: 55, color: '#22D3EE' },
+      { label: 'Zone 2', pct: 55, color: '#a3d1fa' },
       { label: 'VO2 Max', pct: 25, color: '#FB7185' },
-      { label: 'Threshold', pct: 15, color: '#FBBF24' },
-      { label: 'Recovery', pct: 5, color: '#A3E635' },
+      { label: 'Threshold', pct: 15, color: '#eaca9f' },
+      { label: 'Recovery', pct: 5, color: '#b3dca2' },
     ],
     cardioProtocol: [
       'Monday Norwegian VO2 intervals progressing 4×4m → 5×4m @ 90–95% Max HR',
@@ -87,7 +87,7 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     treadmillTargetDelta: '−12 to −16 bpm',
     weeklyCardioRange: '210–265 min/wk',
     cardioSplit: [
-      { label: 'Strict Z2', pct: 75, color: '#22D3EE' },
+      { label: 'Strict Z2', pct: 75, color: '#a3d1fa' },
       { label: 'VO2 Max', pct: 25, color: '#FB7185' },
     ],
     cardioProtocol: [
@@ -121,9 +121,9 @@ export const MACRO_PHASES: MacroPhaseBlueprint[] = [
     treadmillTargetDelta: '< 3% drift (upgraded pace)',
     weeklyCardioRange: '230–280 min/wk',
     cardioSplit: [
-      { label: 'Zone 2', pct: 70, color: '#22D3EE' },
+      { label: 'Zone 2', pct: 70, color: '#a3d1fa' },
       { label: 'VO2 Max', pct: 20, color: '#FB7185' },
-      { label: 'Threshold', pct: 10, color: '#FBBF24' },
+      { label: 'Threshold', pct: 10, color: '#eaca9f' },
     ],
     cardioProtocol: [
       '4-week mini-blocks alternating 2-week VO2 shock microcycles (2–3×/wk intervals) with Zone 2 consolidation',

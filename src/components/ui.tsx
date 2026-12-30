@@ -4,12 +4,14 @@ import type { Phase, ProgressionAction } from '../engine/types';
 
 export function PhaseBadge({ phase }: { phase: Phase }) {
   const styles: Record<Phase, string> = {
-    Vacation: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
-    'Warm-up': 'bg-cyan-500/15 text-cyan-200 border-cyan-400/65',
-    Introduce: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/65',
-    Build: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
-    Deload: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
-    Reassess: 'bg-violet-500/15 text-violet-200 border-violet-400/75',
+    Vacation: 'bg-amber-500/15 text-[#eaca9f] border-[#eaca9f]/45',
+    'Warm-up':
+      'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/50',
+    Introduce:
+      'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/50',
+    Build: 'bg-lime-500/15 text-[#b3dca2] border-[#b3dca2]/45',
+    Deload: 'bg-amber-500/15 text-[#eaca9f] border-[#eaca9f]/45',
+    Reassess: 'bg-violet-500/15 text-violet-200 border-violet-400/70',
   };
   return (
     <span
@@ -29,54 +31,55 @@ export function ActionBadge({
 }) {
   if (!action) {
     return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800/90 text-slate-300 border border-slate-500 whitespace-nowrap">
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--alpine-tint)]/60 text-[var(--alpine-muted)] border border-[var(--alpine-line)] whitespace-nowrap">
         Pending
       </span>
     );
   }
-  const map: Record<Exclude<ProgressionAction, ''>, { cls: string; text: string; check?: boolean }> = {
-    'Warm-up': {
-      cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/65',
-      text: 'Warm-up',
-    },
-    Increase: {
-      cls: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
-      text: incrementLb ? `+${fmtLb(incrementLb)} lb` : 'Increase',
-    },
-    Maintain: {
-      cls: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
-      text: 'Maintain',
-      check: true,
-    },
-    'Build reps': {
-      cls: 'bg-lime-500/15 text-lime-200 border-lime-400/65',
-      text: 'Build reps',
-    },
-    Repeat: {
-      cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/65',
-      text: 'Repeat',
-    },
-    Reduce: {
-      cls: 'bg-rose-500/15 text-rose-200 border-rose-400/75',
-      text: 'Reduce',
-    },
-    'Reduce reps': {
-      cls: 'bg-rose-500/15 text-rose-200 border-rose-400/75',
-      text: 'Reduce reps',
-    },
-    Deload: {
-      cls: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
-      text: 'Deload',
-    },
-    'Log all sets': {
-      cls: 'bg-amber-500/15 text-amber-200 border-amber-400/65',
-      text: 'Log all sets',
-    },
-    'Session swap': {
-      cls: 'bg-violet-500/15 text-violet-200 border-violet-400/75',
-      text: 'Session swap',
-    },
-  };
+  const map: Record<Exclude<ProgressionAction, ''>, { cls: string; text: string; check?: boolean }> =
+    {
+      'Warm-up': {
+        cls: 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/50',
+        text: 'Warm-up',
+      },
+      Increase: {
+        cls: 'bg-lime-500/15 text-[#b3dca2] border-[#b3dca2]/45',
+        text: incrementLb ? `+${fmtLb(incrementLb)} lb` : 'Increase',
+      },
+      Maintain: {
+        cls: 'bg-lime-500/15 text-[#b3dca2] border-[#b3dca2]/45',
+        text: 'Maintain',
+        check: true,
+      },
+      'Build reps': {
+        cls: 'bg-lime-500/15 text-[#b3dca2] border-[#b3dca2]/45',
+        text: 'Build reps',
+      },
+      Repeat: {
+        cls: 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/50',
+        text: 'Repeat',
+      },
+      Reduce: {
+        cls: 'bg-rose-500/15 text-rose-200 border-rose-400/75',
+        text: 'Reduce',
+      },
+      'Reduce reps': {
+        cls: 'bg-rose-500/15 text-rose-200 border-rose-400/75',
+        text: 'Reduce reps',
+      },
+      Deload: {
+        cls: 'bg-amber-500/15 text-[#eaca9f] border-[#eaca9f]/45',
+        text: 'Deload',
+      },
+      'Log all sets': {
+        cls: 'bg-amber-500/15 text-[#eaca9f] border-[#eaca9f]/45',
+        text: 'Log all sets',
+      },
+      'Session swap': {
+        cls: 'bg-violet-500/15 text-violet-200 border-violet-400/70',
+        text: 'Session swap',
+      },
+    };
   const info = map[action];
   return (
     <span
@@ -89,10 +92,10 @@ export function ActionBadge({
 }
 
 export const CHART_TOOLTIP_STYLE = {
-  backgroundColor: '#0C1220',
-  border: '1px solid rgba(255,255,255,0.12)',
-  borderRadius: '12px',
-  color: '#F1F5F9',
+  backgroundColor: '#142234',
+  border: '1px solid #30475e',
+  borderRadius: '13px',
+  color: '#e2edfb',
   fontSize: '12px',
 };
 
@@ -109,7 +112,7 @@ export function SegmentedTabs<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <div className="inline-flex flex-wrap max-w-full w-full sm:w-auto p-1 rounded-xl bg-[#090D16] border border-slate-500 overflow-x-auto no-scrollbar">
+    <div className="inline-flex flex-wrap max-w-full w-full sm:w-auto p-1.5 gap-1 rounded-2xl bg-[var(--alpine-card)] border border-[var(--alpine-line)] overflow-x-auto no-scrollbar">
       {options.map((opt) => {
         const active = opt.id === value;
         return (
@@ -118,10 +121,10 @@ export function SegmentedTabs<T extends string>({
             type="button"
             onClick={() => onChange(opt.id)}
             aria-pressed={active}
-            className={`flex-auto min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap completion-transition cursor-pointer ${
+            className={`flex-auto min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-[var(--alpine-control-radius)] text-xs sm:text-sm font-semibold whitespace-nowrap completion-transition cursor-pointer ${
               active
-                ? 'bg-cyan-400/15 text-cyan-100 border border-cyan-400/65'
-                : 'text-slate-300 hover:text-white border border-transparent'
+                ? 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border border-[var(--alpine-accent)]/55'
+                : 'text-[var(--alpine-muted)] hover:text-[var(--alpine-text)] border border-transparent'
             }`}
           >
             {opt.label}
@@ -130,7 +133,7 @@ export function SegmentedTabs<T extends string>({
                 role="img"
                 aria-label={opt.marker}
                 title={opt.marker}
-                className="inline-block w-1.5 h-1.5 ml-1.5 mb-0.5 rounded-full bg-lime-400"
+                className="inline-block w-1.5 h-1.5 ml-1.5 mb-0.5 rounded-full bg-[#b3dca2]"
               />
             )}
           </button>

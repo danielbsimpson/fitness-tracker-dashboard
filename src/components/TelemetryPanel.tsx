@@ -78,27 +78,27 @@ export function TelemetryPanel({
       title: `This Week (${horizon.week.label})`,
       sublabel: horizon.week.sublabel,
       adherence: horizon.week.adherence,
-      accentText: 'text-cyan-300',
-      barClass: 'from-cyan-400 to-sky-400',
-      activeBorder: 'border-cyan-400/55 shadow-[0_0_24px_-8px_rgba(34,211,238,0.35)]',
+      accentText: 'text-[var(--alpine-accent)]',
+      barClass: 'from-[#a3d1fa] to-[#7cb9f2]',
+      activeBorder: 'border-[var(--alpine-accent)]/60',
     },
     {
       id: 'month',
       title: horizon.month.label,
       sublabel: horizon.month.sublabel,
       adherence: horizon.month.adherence,
-      accentText: 'text-amber-300',
-      barClass: 'from-amber-400 to-orange-400',
-      activeBorder: 'border-amber-400/55 shadow-[0_0_24px_-8px_rgba(251,191,36,0.3)]',
+      accentText: 'text-[#eaca9f]',
+      barClass: 'from-[#eaca9f] to-[#d9b280]',
+      activeBorder: 'border-[#eaca9f]/60',
     },
     {
       id: 'phase',
       title: horizon.phase.label,
       sublabel: `${horizon.phase.weeksCompleted}/${horizon.phase.totalTrainingWeeks} wks done`,
       adherence: horizon.phase.adherence,
-      accentText: 'text-lime-300',
-      barClass: 'from-lime-400 to-emerald-400',
-      activeBorder: 'border-lime-400/55 shadow-[0_0_24px_-8px_rgba(163,230,53,0.3)]',
+      accentText: 'text-[#b3dca2]',
+      barClass: 'from-[#b3dca2] to-[#94c982]',
+      activeBorder: 'border-[#b3dca2]/60',
     },
   ];
 
@@ -110,8 +110,8 @@ export function TelemetryPanel({
       pct: Math.round(activeAdherence.sessionsPct * 100),
       unit: '',
       remaining: Math.max(0, activeAdherence.sessionsPlanned - activeAdherence.sessionsDone),
-      barClass: 'from-cyan-400 to-sky-400',
-      textClass: 'text-cyan-300',
+      barClass: 'from-[#a3d1fa] to-[#7cb9f2]',
+      textClass: 'text-[var(--alpine-accent)]',
     },
     {
       label: 'Cardio Min',
@@ -123,8 +123,8 @@ export function TelemetryPanel({
         0,
         Math.round(activeAdherence.cardioMinPlanned - activeAdherence.cardioMinDone)
       ),
-      barClass: 'from-sky-400 to-indigo-400',
-      textClass: 'text-sky-300',
+      barClass: 'from-[#7cb9f2] to-[#94a3f8]',
+      textClass: 'text-[var(--alpine-accent)]',
     },
     {
       label: 'Working Sets',
@@ -133,8 +133,8 @@ export function TelemetryPanel({
       pct: Math.round(activeAdherence.setsPct * 100),
       unit: '',
       remaining: Math.max(0, activeAdherence.setsPlanned - activeAdherence.setsDone),
-      barClass: 'from-lime-400 to-emerald-400',
-      textClass: 'text-lime-300',
+      barClass: 'from-[#b3dca2] to-[#94c982]',
+      textClass: 'text-[#b3dca2]',
     },
   ];
 
@@ -145,12 +145,12 @@ export function TelemetryPanel({
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-cyan-300" />
-            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+            <TrendingUp className="w-4 h-4 text-[var(--alpine-accent)]" aria-hidden="true" />
+            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--alpine-text)]">
               Strength Goals
             </h3>
           </div>
-          <span className="font-tabular text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30">
+          <span className="font-tabular text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-[#b3dca2] border border-[#b3dca2]/40">
             {strength.maintainingCount}/3 maintaining
           </span>
         </div>
@@ -159,36 +159,36 @@ export function TelemetryPanel({
             const accent =
               m.id === 'bench'
                 ? {
-                    bar: 'from-cyan-400 to-sky-400',
-                    text: 'text-cyan-300',
-                    ring: 'border-cyan-400/20',
+                    bar: 'from-[#a3d1fa] to-[#7cb9f2]',
+                    text: 'text-[var(--alpine-accent)]',
+                    ring: 'border-[var(--alpine-line)]',
                   }
                 : m.id === 'squat'
                   ? {
-                      bar: 'from-lime-400 to-emerald-400',
-                      text: 'text-lime-300',
-                      ring: 'border-lime-400/20',
+                      bar: 'from-[#b3dca2] to-[#94c982]',
+                      text: 'text-[#b3dca2]',
+                      ring: 'border-[var(--alpine-line)]',
                     }
                   : {
                       bar: 'from-indigo-400 to-violet-400',
-                      text: 'text-indigo-300',
-                      ring: 'border-indigo-400/20',
+                      text: 'text-indigo-200',
+                      ring: 'border-[var(--alpine-line)]',
                     };
             const hasLogged = m.bestLoggedE1rm !== null;
             return (
               <div
                 key={m.id}
-                className={`glass-card rounded-2xl p-4 sm:p-5 border ${
-                  m.isMaintaining ? 'border-emerald-400/40' : accent.ring
+                className={`glass-card rounded-[var(--alpine-panel-radius)] p-4 sm:p-5 border ${
+                  m.isMaintaining ? 'border-[#b3dca2]/45' : accent.ring
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[var(--alpine-muted)]">
                         {m.label}
                       </span>
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/6 text-slate-300">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--alpine-tint)] text-[var(--alpine-muted)]">
                         {m.plateLabel}
                       </span>
                     </div>
@@ -197,7 +197,7 @@ export function TelemetryPanel({
                         ? `${fmtNum(m.bestLoggedE1rm, 1)} lb`
                         : `${fmtNum(m.reportedE1rm, 1)} lb`}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
+                    <div className="text-[11px] text-[var(--alpine-muted)] mt-0.5">
                       {hasLogged
                         ? 'Estimated 1RM · best logged'
                         : `Reported e1RM (${m.baselineWeight}×${m.baselineReps})`}
@@ -205,45 +205,45 @@ export function TelemetryPanel({
                   </div>
                   <div className="text-right">
                     <div
-                      className={`font-tabular text-lg font-bold ${hasLogged ? accent.text : 'text-slate-400'}`}
+                      className={`font-tabular text-lg font-bold ${hasLogged ? accent.text : 'text-[var(--alpine-text)]'}`}
                     >
                       {hasLogged && m.pctOfGoal !== null
                         ? `${Math.round(m.pctOfGoal * 100)}%`
                         : `${Math.round(reportedPct)}%`}
                     </div>
-                    <div className="font-tabular text-[11px] text-slate-400">
+                    <div className="font-tabular text-[11px] text-[var(--alpine-muted)]">
                       Goal {m.goalLb} lb
                     </div>
                   </div>
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                   {m.isMaintaining ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
-                      <ShieldCheck className="w-3 h-3" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-[#b3dca2] border border-[#b3dca2]/45">
+                      <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                       Maintaining ✓ ({m.maintenanceRepRange})
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 text-slate-300 border border-white/10">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--alpine-tint)]/70 text-[var(--alpine-muted)] border border-[var(--alpine-line)]">
                       Maintain at {m.goalLb} lb × {m.maintenanceRepRange}
                     </span>
                   )}
                 </div>
-                <div className="mt-3 h-2 rounded-full bg-white/8 overflow-hidden">
+                <div className="mt-3 h-2 rounded-full bg-[var(--alpine-tint)]/75 overflow-hidden">
                   {hasLogged ? (
                     <div
                       className={`h-full rounded-full bg-gradient-to-r ${
-                        m.isMaintaining ? 'from-emerald-400 to-lime-400' : accent.bar
+                        m.isMaintaining ? 'from-[#b3dca2] to-[#94c982]' : accent.bar
                       } transition-all duration-700`}
                       style={{ width: `${loggedPct}%` }}
                     />
                   ) : (
                     <div
-                      className="h-full rounded-full bg-slate-400/45 transition-all duration-700"
+                      className="h-full rounded-full bg-[var(--alpine-muted)]/50 transition-all duration-700"
                       style={{ width: `${reportedPct}%` }}
                     />
                   )}
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 mt-2">
+                <div className="flex items-center justify-between text-[11px] font-tabular text-[var(--alpine-muted)] mt-2">
                   <span>
                     {m.bestWorkingSetOverall
                       ? `Actual best set: ${m.bestWorkingSetOverall.weightLb}×${m.bestWorkingSetOverall.reps}`
@@ -269,24 +269,24 @@ export function TelemetryPanel({
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Flame className="w-4 h-4 text-lime-300" />
-            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+            <Flame className="w-4 h-4 text-[#b3dca2]" aria-hidden="true" />
+            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--alpine-text)]">
               VO2 Max &amp; Heart Rate Goals
             </h3>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400">
+          <span className="text-[11px] font-semibold text-[var(--alpine-muted)]">
             Phase {goals.phaseNumber} &amp; 4-Phase Targets
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           {/* VO2 Max Progress Bar Card */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-lime-400/30 space-y-3">
+          <div className="glass-card rounded-[var(--alpine-panel-radius)] p-4 sm:p-5 border border-[#b3dca2]/35 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-lime-300">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#b3dca2]">
                 VO2 Max
               </span>
-              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-lime-500/15 text-lime-200 border border-lime-400/30">
+              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-lime-500/15 text-[#b3dca2] border border-[#b3dca2]/40">
                 {Math.round(vo2.phasePct)}% of P{goals.phaseNumber}
               </span>
             </div>
@@ -295,13 +295,13 @@ export function TelemetryPanel({
               <span className="font-tabular text-2xl font-bold text-white">
                 {vo2.latest !== null ? fmtNum(vo2.latest, 1) : '—'}
               </span>
-              <span className="text-xs text-slate-400">ml/kg/min</span>
+              <span className="text-xs text-[var(--alpine-muted)]">ml/kg/min</span>
               {vo2.change !== null && (
                 <span
                   className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
                     vo2.change >= 0
-                      ? 'bg-lime-500/15 text-lime-300'
-                      : 'bg-rose-500/15 text-rose-300'
+                      ? 'bg-lime-500/15 text-[#b3dca2]'
+                      : 'bg-rose-500/15 text-rose-200'
                   }`}
                 >
                   {vo2.change > 0 ? '+' : ''}
@@ -312,15 +312,15 @@ export function TelemetryPanel({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-300 font-semibold">
+                <span className="text-[var(--alpine-text)] font-semibold">
                   Phase {goals.phaseNumber} Goal ({vo2.isEstimatedBaseline ? '~' : ''}
                   {fmtNum(vo2.startValue, 1)} → {fmtNum(vo2.phaseTarget, 1)})
                 </span>
-                <span className="text-lime-300 font-bold">{Math.round(vo2.phasePct)}%</span>
+                <span className="text-[#b3dca2] font-bold">{Math.round(vo2.phasePct)}%</span>
               </div>
-              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+              <div className="h-2 rounded-full bg-[var(--alpine-tint)]/75 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-400 transition-all duration-700"
+                  className="h-full rounded-full bg-gradient-to-r from-[#b3dca2] to-[#94c982] transition-all duration-700"
                   style={{ width: `${vo2.phasePct}%` }}
                 />
               </div>
@@ -328,20 +328,22 @@ export function TelemetryPanel({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-400">
+                <span className="text-[var(--alpine-muted)]">
                   4-Phase Goal (→ {fmtNum(vo2.longTermTarget, 1)} ml/kg/min)
                 </span>
-                <span className="text-slate-200 font-semibold">{Math.round(vo2.longTermPct)}%</span>
+                <span className="text-[var(--alpine-text)] font-semibold">
+                  {Math.round(vo2.longTermPct)}%
+                </span>
               </div>
-              <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-[var(--alpine-tint)]/75 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-lime-300/70 transition-all duration-700"
+                  className="h-full rounded-full bg-[#b3dca2]/70 transition-all duration-700"
                   style={{ width: `${vo2.longTermPct}%` }}
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
+            <div className="flex items-center justify-between text-[11px] font-tabular text-[var(--alpine-muted)] pt-2 border-t border-[var(--alpine-line)]/60">
               <span>
                 Baseline: {vo2.baseline !== null ? fmtNum(vo2.baseline, 1) : 'Log Garmin VO2'}
               </span>
@@ -350,12 +352,12 @@ export function TelemetryPanel({
           </div>
 
           {/* Resting HR Progress Bar Card */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-400/25 space-y-3">
+          <div className="glass-card rounded-[var(--alpine-panel-radius)] p-4 sm:p-5 border border-[var(--alpine-accent)]/30 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--alpine-accent)]">
                 Resting HR (7d)
               </span>
-              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/30">
+              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border border-[var(--alpine-accent)]/40">
                 {Math.round(rhr.phasePct)}% of P{goals.phaseNumber}
               </span>
             </div>
@@ -364,13 +366,13 @@ export function TelemetryPanel({
               <span className="font-tabular text-2xl font-bold text-white">
                 {rhr.latest !== null ? fmtNum(rhr.latest, 1) : '—'}
               </span>
-              <span className="text-xs text-slate-400">bpm</span>
+              <span className="text-xs text-[var(--alpine-muted)]">bpm</span>
               {rhr.change !== null && (
                 <span
                   className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
                     rhr.change <= 0
-                      ? 'bg-lime-500/15 text-lime-300'
-                      : 'bg-rose-500/15 text-rose-300'
+                      ? 'bg-lime-500/15 text-[#b3dca2]'
+                      : 'bg-rose-500/15 text-rose-200'
                   }`}
                 >
                   {rhr.change > 0 ? '+' : ''}
@@ -381,14 +383,16 @@ export function TelemetryPanel({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-300 font-semibold">
+                <span className="text-[var(--alpine-text)] font-semibold">
                   Phase {goals.phaseNumber} Goal ({rhr.startValue} → {rhr.phaseTarget} bpm)
                 </span>
-                <span className="text-cyan-300 font-bold">{Math.round(rhr.phasePct)}%</span>
+                <span className="text-[var(--alpine-accent)] font-bold">
+                  {Math.round(rhr.phasePct)}%
+                </span>
               </div>
-              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+              <div className="h-2 rounded-full bg-[var(--alpine-tint)]/75 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 transition-all duration-700"
+                  className="h-full rounded-full bg-gradient-to-r from-[#a3d1fa] to-[#7cb9f2] transition-all duration-700"
                   style={{ width: `${rhr.phasePct}%` }}
                 />
               </div>
@@ -396,32 +400,34 @@ export function TelemetryPanel({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-400">
+                <span className="text-[var(--alpine-muted)]">
                   4-Phase Goal ({rhr.startValue} → ≤{rhr.longTermTarget} bpm)
                 </span>
-                <span className="text-slate-200 font-semibold">{Math.round(rhr.longTermPct)}%</span>
+                <span className="text-[var(--alpine-text)] font-semibold">
+                  {Math.round(rhr.longTermPct)}%
+                </span>
               </div>
-              <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-[var(--alpine-tint)]/75 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-cyan-300/70 transition-all duration-700"
+                  className="h-full rounded-full bg-[#a3d1fa]/70 transition-all duration-700"
                   style={{ width: `${rhr.longTermPct}%` }}
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
+            <div className="flex items-center justify-between text-[11px] font-tabular text-[var(--alpine-muted)] pt-2 border-t border-[var(--alpine-line)]/60">
               <span>Start: {rhr.startValue} bpm</span>
               <span>Target: ≤{rhr.phaseTarget} bpm</span>
             </div>
           </div>
 
           {/* Treadmill HR Progress Bar Card */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-rose-400/25 space-y-3">
+          <div className="glass-card rounded-[var(--alpine-panel-radius)] p-4 sm:p-5 border border-rose-400/35 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-rose-300">
                 Treadmill HR
               </span>
-              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-200 border border-rose-400/30">
+              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-200 border border-rose-400/40">
                 {Math.round(treadmill.phasePct)}% of P{goals.phaseNumber}
               </span>
             </div>
@@ -430,13 +436,13 @@ export function TelemetryPanel({
               <span className="font-tabular text-2xl font-bold text-white">
                 {treadmill.latest !== null ? fmtNum(treadmill.latest, 0) : '—'}
               </span>
-              <span className="text-xs text-slate-400">bpm</span>
+              <span className="text-xs text-[var(--alpine-muted)]">bpm</span>
               {treadmill.change !== null && (
                 <span
                   className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
                     treadmill.change <= 0
-                      ? 'bg-lime-500/15 text-lime-300'
-                      : 'bg-rose-500/15 text-rose-300'
+                      ? 'bg-lime-500/15 text-[#b3dca2]'
+                      : 'bg-rose-500/15 text-rose-200'
                   }`}
                 >
                   {treadmill.change > 0 ? '+' : ''}
@@ -447,7 +453,7 @@ export function TelemetryPanel({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-300 font-semibold">
+                <span className="text-[var(--alpine-text)] font-semibold">
                   Phase {goals.phaseNumber} Goal (
                   {treadmill.baseline !== null && treadmill.target !== null
                     ? `${fmtNum(treadmill.baseline, 0)} → ${fmtNum(treadmill.target, 0)} bpm`
@@ -456,16 +462,16 @@ export function TelemetryPanel({
                 </span>
                 <span className="text-rose-300 font-bold">{Math.round(treadmill.phasePct)}%</span>
               </div>
-              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+              <div className="h-2 rounded-full bg-[var(--alpine-tint)]/75 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-rose-400 to-amber-400 transition-all duration-700"
+                  className="h-full rounded-full bg-gradient-to-r from-rose-400 to-[#eaca9f] transition-all duration-700"
                   style={{ width: `${treadmill.phasePct}%` }}
                 />
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <HeartPulse className="w-3.5 h-3.5 text-rose-300/80 shrink-0" />
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--alpine-muted)]">
+              <HeartPulse className="w-3.5 h-3.5 text-rose-300 shrink-0" aria-hidden="true" />
               <span>
                 {treadmill.baseline === null
                   ? 'Complete W1 test in Track to set baseline'
@@ -473,7 +479,7 @@ export function TelemetryPanel({
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
+            <div className="flex items-center justify-between text-[11px] font-tabular text-[var(--alpine-muted)] pt-2 border-t border-[var(--alpine-line)]/60">
               <span>
                 W1 Base:{' '}
                 {treadmill.baseline !== null ? `${fmtNum(treadmill.baseline, 0)} bpm` : '—'}
@@ -490,18 +496,20 @@ export function TelemetryPanel({
       </section>
 
       <details>
-        <summary>Explore workouts by week, month and phase</summary>
+        <summary className="text-[var(--alpine-accent)]">
+          Explore workouts by week, month and phase
+        </summary>
         {/* 1. Where You Are Now — Week / Month / Phase Overview */}
-        <section className="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <section className="glass-card rounded-[var(--alpine-panel-radius)] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-cyan-300" />
-                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+                <Calendar className="w-4 h-4 text-[var(--alpine-accent)]" aria-hidden="true" />
+                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--alpine-text)]">
                   Where You Are Now
                 </h3>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5 font-tabular">
+              <p className="text-xs text-[var(--alpine-muted)] mt-0.5 font-tabular">
                 {horizon.focusWeekInfo.name} · {horizon.month.label} · {horizon.phase.label}
                 {horizon.focusWeekInfo.weekStartLabel
                   ? ` · Week of ${horizon.focusWeekInfo.weekStartLabel}`
@@ -512,9 +520,9 @@ export function TelemetryPanel({
               <button
                 type="button"
                 onClick={() => setInspectedWeek(null)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-[11px] font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] hover:bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border border-[var(--alpine-line)] text-xs font-semibold cursor-pointer"
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 Back to current
               </button>
             )}
@@ -531,10 +539,10 @@ export function TelemetryPanel({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setScope(card.id)}
-                  className={`text-left rounded-2xl p-3.5 sm:p-4 border transition-all cursor-pointer bg-[#090D16]/75 ${
+                  className={`text-left rounded-[var(--alpine-control-radius)] p-3.5 sm:p-4 border transition-all cursor-pointer bg-[var(--alpine-input)] ${
                     isSelected
                       ? card.activeBorder
-                      : 'border-white/10 hover:border-white/20 hover:bg-white/[0.03]'
+                      : 'border-[var(--alpine-line)] hover:bg-[var(--alpine-tint)]/35'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -544,7 +552,7 @@ export function TelemetryPanel({
                       >
                         {card.title}
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                      <div className="text-[11px] text-[var(--alpine-muted)] truncate mt-0.5">
                         {card.sublabel}
                       </div>
                     </div>
@@ -552,26 +560,30 @@ export function TelemetryPanel({
                       {pct}%
                     </div>
                   </div>
-                  <div className="mt-2.5 h-2 rounded-full bg-white/8 overflow-hidden">
+                  <div className="mt-2.5 h-2 rounded-full bg-[var(--alpine-tint)]/75 overflow-hidden">
                     <div
                       className={`h-full rounded-full bg-gradient-to-r ${card.barClass} transition-all duration-500`}
                       style={{ width: `${Math.min(100, pct)}%` }}
                     />
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-tabular text-slate-400">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-tabular text-[var(--alpine-muted)]">
                     <span>
-                      <strong className="text-slate-200">{card.adherence.sessionsDone}</strong>/
-                      {card.adherence.sessionsPlanned} workouts
+                      <strong className="text-[var(--alpine-text)]">
+                        {card.adherence.sessionsDone}
+                      </strong>
+                      /{card.adherence.sessionsPlanned} workouts
                     </span>
                     <span>
-                      <strong className="text-slate-200">
+                      <strong className="text-[var(--alpine-text)]">
                         {Math.round(card.adherence.cardioMinDone)}
                       </strong>
                       /{card.adherence.cardioMinPlanned}m
                     </span>
                     <span>
-                      <strong className="text-slate-200">{card.adherence.setsDone}</strong>/
-                      {card.adherence.setsPlanned} sets
+                      <strong className="text-[var(--alpine-text)]">
+                        {card.adherence.setsDone}
+                      </strong>
+                      /{card.adherence.setsPlanned} sets
                     </span>
                   </div>
                 </button>
@@ -581,9 +593,9 @@ export function TelemetryPanel({
 
           {/* Interactive Phase Week Strip */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--alpine-muted)]">
               <span>Phase {horizon.phase.phaseNumber} Timeline (tap any week to inspect)</span>
-              <span className="font-tabular text-slate-300">
+              <span className="font-tabular text-[var(--alpine-text)]">
                 Week {horizon.focusWeekInfo.weekIndexInTimeline} of{' '}
                 {horizon.focusWeekInfo.totalTimelineWeeks}
               </span>
@@ -592,20 +604,20 @@ export function TelemetryPanel({
               {horizon.phase.weekStrip.map((w) => {
                 const pillCls =
                   w.status === 'completed'
-                    ? 'bg-lime-500/15 text-lime-200 border-lime-400/40'
+                    ? 'bg-lime-500/15 text-[#b3dca2] border-[#b3dca2]/45'
                     : w.status === 'in-progress'
-                      ? 'bg-cyan-500/15 text-cyan-200 border-cyan-400/40'
+                      ? 'bg-[var(--alpine-tint)] text-[var(--alpine-accent)] border-[var(--alpine-accent)]/50'
                       : w.status === 'vacation'
-                        ? 'bg-orange-500/15 text-orange-200 border-orange-400/35'
-                        : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200';
+                        ? 'bg-amber-500/15 text-[#eaca9f] border-[#eaca9f]/45'
+                        : 'bg-[var(--alpine-input)] text-[var(--alpine-muted)] border-[var(--alpine-line)] hover:text-[var(--alpine-text)]';
                 const barColor =
                   w.status === 'completed'
-                    ? 'bg-lime-400'
+                    ? 'bg-[#b3dca2]'
                     : w.status === 'in-progress'
-                      ? 'bg-cyan-400'
+                      ? 'bg-[var(--alpine-accent)]'
                       : w.status === 'vacation'
-                        ? 'bg-orange-400/70'
-                        : 'bg-slate-600';
+                        ? 'bg-[#eaca9f]'
+                        : 'bg-[var(--alpine-line)]';
                 return (
                   <button
                     key={w.weekId}
@@ -613,12 +625,14 @@ export function TelemetryPanel({
                     onClick={() => setInspectedWeek(w.weekId)}
                     aria-pressed={w.isCurrent}
                     title={`${w.label} · ${w.phase} · ${w.sessionsDone}/${w.sessionsPlanned} workouts`}
-                    className={`shrink-0 min-w-[48px] px-2 py-1.5 rounded-xl border text-center transition-all cursor-pointer ${pillCls} ${
-                      w.isCurrent ? 'ring-2 ring-white/80 ring-offset-1 ring-offset-[#0D1320]' : ''
+                    className={`shrink-0 min-w-[48px] px-2 py-1.5 rounded-[var(--alpine-control-radius)] border text-center transition-all cursor-pointer ${pillCls} ${
+                      w.isCurrent
+                        ? 'ring-2 ring-[var(--alpine-accent)] ring-offset-1 ring-offset-[#1b2b3e]'
+                        : ''
                     }`}
                   >
                     <div className="font-tabular text-[11px] font-bold leading-none">{w.label}</div>
-                    <div className="mt-1.5 h-1 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div className="mt-1.5 h-1 w-full rounded-full bg-[var(--alpine-tint)]/80 overflow-hidden">
                       <div
                         className={`h-full rounded-full ${barColor}`}
                         style={{
@@ -634,8 +648,8 @@ export function TelemetryPanel({
 
           {/* Focused Week Workouts Breakdown */}
           {horizon.focusWeekInfo.kind === 'vacation' ? (
-            <div className="rounded-xl p-3 bg-orange-500/10 border border-orange-400/30 flex items-center gap-2.5 text-xs text-orange-100">
-              <Coffee className="w-4 h-4 text-orange-300 shrink-0" />
+            <div className="rounded-[var(--alpine-control-radius)] p-3 bg-amber-500/12 border border-[#eaca9f]/40 flex items-center gap-2.5 text-xs text-[#eaca9f]">
+              <Coffee className="w-4 h-4 text-[#eaca9f] shrink-0" aria-hidden="true" />
               <span>
                 <strong>{horizon.focusWeekInfo.name}</strong> — recovery week off with no scheduled
                 workouts.
@@ -651,12 +665,12 @@ export function TelemetryPanel({
                   !isSkipped &&
                   (d.status === 'In progress' || d.setsDone > 0 || d.cardioDoneMin > 0);
                 const statusBorder = d.isDropped
-                  ? 'border-rose-400/30 bg-rose-500/[0.06]'
+                  ? 'border-rose-400/35 bg-rose-500/10'
                   : isDone
-                    ? 'border-lime-400/35 bg-lime-500/[0.06]'
+                    ? 'border-[#b3dca2]/45 bg-lime-500/10'
                     : isInProgress
-                      ? 'border-cyan-400/35 bg-cyan-500/[0.06]'
-                      : 'border-white/8 bg-[#090D16]/60';
+                      ? 'border-[var(--alpine-accent)]/45 bg-[var(--alpine-tint)]/55'
+                      : 'border-[var(--alpine-line)] bg-[var(--alpine-input)]';
                 const isQuality = d.hrZoneType === 'interval' || d.hrZoneType === 'threshold';
                 return (
                   <button
@@ -664,35 +678,37 @@ export function TelemetryPanel({
                     type="button"
                     disabled={!onJumpToSession}
                     onClick={() => onJumpToSession?.(horizon.focusWeekInfo.weekId, d.day)}
-                    className={`text-left rounded-xl p-2.5 border transition-all min-w-0 ${statusBorder} ${
-                      onJumpToSession ? 'hover:border-white/25 cursor-pointer' : 'cursor-default'
+                    className={`text-left rounded-[var(--alpine-control-radius)] p-2.5 border transition-all min-w-0 ${statusBorder} ${
+                      onJumpToSession
+                        ? 'hover:border-[var(--alpine-accent)]/60 cursor-pointer'
+                        : 'cursor-default'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-tabular text-[11px] font-bold text-slate-200 truncate">
+                      <span className="font-tabular text-[11px] font-bold text-[var(--alpine-text)] truncate">
                         {d.calendarDay ? d.calendarDay.slice(0, 3) : 'Drop'}
                       </span>
                       {d.isDropped || isSkipped ? (
-                        <XCircle className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                        <XCircle className="w-3.5 h-3.5 text-rose-300 shrink-0" aria-hidden="true" />
                       ) : isDone ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-lime-400 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#b3dca2] shrink-0" aria-hidden="true" />
                       ) : isInProgress ? (
-                        <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--alpine-accent)] shrink-0" />
                       ) : (
-                        <Circle className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                        <Circle className="w-3.5 h-3.5 text-[var(--alpine-muted)]/60 shrink-0" aria-hidden="true" />
                       )}
                     </div>
                     <div
-                      className="text-[10px] text-slate-400 truncate mt-1"
+                      className="text-[10px] text-[var(--alpine-muted)] truncate mt-1"
                       title={d.trainingFocus}
                     >
                       {d.trainingFocus}
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-tabular text-slate-300">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-tabular text-[var(--alpine-text)]">
                       <span>
                         {d.setsDone}/{d.setsPlanned}s
                       </span>
-                      <span className="text-slate-600">·</span>
+                      <span className="text-[var(--alpine-muted)]">·</span>
                       <span>
                         {Math.round(d.cardioDoneMin)}/{d.cardioPlanMin}m
                       </span>
@@ -701,7 +717,7 @@ export function TelemetryPanel({
                           className={`ml-auto px-1 py-px rounded text-[8px] font-bold uppercase ${
                             d.hrZoneType === 'interval'
                               ? 'bg-rose-500/20 text-rose-200'
-                              : 'bg-amber-500/20 text-amber-200'
+                              : 'bg-amber-500/20 text-[#eaca9f]'
                           }`}
                         >
                           {d.hrZoneType === 'interval' ? 'VO2' : 'THR'}
@@ -716,11 +732,11 @@ export function TelemetryPanel({
         </section>
 
         {/* 2. Work Completed — Sessions, Cardio Min & Working Sets */}
-        <section className="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <section className="glass-card rounded-[var(--alpine-panel-radius)] p-5 sm:p-6 space-y-5 mt-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-lime-300" />
-              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+              <Trophy className="w-4 h-4 text-[#b3dca2]" aria-hidden="true" />
+              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--alpine-text)]">
                 Work Completed · {activeScopeTitle}
               </h3>
             </div>
@@ -738,33 +754,33 @@ export function TelemetryPanel({
           <div className="grid grid-cols-3 gap-3 sm:gap-6">
             <ProgressRing
               value={activeAdherence.sessionsPct}
-              color="#22D3EE"
+              color="#a3d1fa"
               label="Sessions"
               centerText={`${Math.round(activeAdherence.sessionsPct * 100)}%`}
               sublabel={`${activeAdherence.sessionsDone} / ${activeAdherence.sessionsPlanned}`}
             />
             <ProgressRing
               value={activeAdherence.cardioPct}
-              color="#38BDF8"
+              color="#7cb9f2"
               label="Cardio Min"
               centerText={`${Math.round(activeAdherence.cardioPct * 100)}%`}
               sublabel={`${Math.round(activeAdherence.cardioMinDone).toLocaleString()} / ${activeAdherence.cardioMinPlanned.toLocaleString()}`}
             />
             <ProgressRing
               value={activeAdherence.setsPct}
-              color="#A3E635"
+              color="#b3dca2"
               label="Working Sets"
               centerText={`${Math.round(activeAdherence.setsPct * 100)}%`}
               sublabel={`${activeAdherence.setsDone.toLocaleString()} / ${activeAdherence.setsPlanned.toLocaleString()}`}
             />
           </div>
 
-          <div className="space-y-2.5 pt-3 border-t border-white/8">
+          <div className="space-y-2.5 pt-3 border-t border-[var(--alpine-line)]/60">
             {adherenceBars.map((bar) => (
               <div key={bar.label} className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-slate-200">{bar.label}</span>
-                  <span className="font-tabular text-slate-300">
+                  <span className="font-semibold text-[var(--alpine-text)]">{bar.label}</span>
+                  <span className="font-tabular text-[var(--alpine-muted)]">
                     <strong className={bar.textClass}>{bar.pct}%</strong> ·{' '}
                     {bar.done.toLocaleString()} / {bar.planned.toLocaleString()}
                     {bar.unit}
@@ -773,7 +789,7 @@ export function TelemetryPanel({
                       : ' ✓'}
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                <div className="h-2 rounded-full bg-[var(--alpine-tint)]/75 overflow-hidden">
                   <div
                     className={`h-full rounded-full bg-gradient-to-r ${bar.barClass} transition-all duration-500`}
                     style={{ width: `${Math.min(100, bar.pct)}%` }}
@@ -784,11 +800,11 @@ export function TelemetryPanel({
 
             {activeAdherence.qualitySessionsPlanned > 0 && (
               <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 text-slate-300">
-                  <Flame className="w-3.5 h-3.5 text-rose-300" />
+                <span className="inline-flex items-center gap-1.5 text-[var(--alpine-muted)]">
+                  <Flame className="w-3.5 h-3.5 text-rose-300" aria-hidden="true" />
                   VO2 / Threshold quality sessions
                 </span>
-                <span className="font-tabular font-bold text-rose-200 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30">
+                <span className="font-tabular font-bold text-rose-200 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/35">
                   {activeAdherence.qualitySessionsDone} / {activeAdherence.qualitySessionsPlanned}{' '}
                   done
                 </span>
@@ -812,7 +828,7 @@ export function TelemetryPanel({
         treadmill={treadmill.target}
       />
 
-      <p className="text-[11px] text-slate-500 text-center pt-1">
+      <p className="text-[11px] text-[var(--alpine-muted)] text-center pt-1">
         Actual charts populate as training is logged. e1RM is an estimate, not a tested maximum.
       </p>
     </div>
@@ -834,16 +850,21 @@ function Results({ computed }: { computed: ComputedWorkbook }) {
   ] as const;
   return (
     <section className="space-y-3">
-      <h3 className="font-bold text-lg">This week {week && '· ' + week.weekStartLabel}</h3>
+      <h3 className="font-bold text-lg text-white">
+        This week {week && '· ' + week.weekStartLabel}
+      </h3>
       {week ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {readings.map(([label, value, previous]) => (
-            <div key={label} className="glass-card rounded-xl p-3 text-sm">
-              {label}
-              <strong className="block text-2xl break-words">
+            <div
+              key={label}
+              className="glass-card rounded-[var(--alpine-panel-radius)] p-3.5 text-sm"
+            >
+              <span className="text-[var(--alpine-muted)]">{label}</span>
+              <strong className="block font-tabular text-2xl font-bold text-white break-words mt-0.5">
                 {value == null ? '—' : fmtNum(value, 1)}
               </strong>
-              <span className="text-xs text-slate-300">
+              <span className="text-xs text-[var(--alpine-muted)]">
                 {value == null
                   ? 'No reading'
                   : previous == null
@@ -855,24 +876,27 @@ function Results({ computed }: { computed: ComputedWorkbook }) {
           ))}
         </div>
       ) : (
-        <p>Outside this block’s schedule</p>
+        <p className="text-[var(--alpine-muted)]">Outside this block’s schedule</p>
       )}
-      <div className="grid sm:grid-cols-3 gap-3 rounded-2xl bg-cyan-400/10 p-4 text-sm">
+      <div className="grid sm:grid-cols-3 gap-3 rounded-[var(--alpine-panel-radius)] bg-[var(--alpine-tint)]/55 border border-[var(--alpine-line)]/60 p-4 sm:p-5 text-sm">
         <div>
-          Adherence to date
-          <strong className="block text-xl text-cyan-200">
+          <span className="text-[var(--alpine-muted)]">Adherence to date</span>
+          <strong className="block font-tabular text-xl text-[var(--alpine-accent)] mt-0.5">
             {p.adherence === null ? 'Nothing due yet' : p.adherence + '% · ' + p.done + '/' + p.due}
           </strong>
         </div>
         <div>
-          Plan completion<strong className="block text-xl">{p.completion}%</strong>
+          <span className="text-[var(--alpine-muted)]">Plan completion</span>
+          <strong className="block font-tabular text-xl text-white mt-0.5">{p.completion}%</strong>
         </div>
         <div>
-          Consistency streak
-          <strong className="block text-xl text-lime-200">{p.streak} workouts</strong>
+          <span className="text-[var(--alpine-muted)]">Consistency streak</span>
+          <strong className="block font-tabular text-xl text-[#bddcac] mt-0.5">
+            {p.streak} workouts
+          </strong>
         </div>
       </div>
-      <p className="text-sm text-slate-300">
+      <p className="text-sm text-[var(--alpine-muted)]">
         Full block · {computed.dashboard.adherence.setsDone} working sets ·{' '}
         {computed.dashboard.adherence.cardioMinDone} cardio minutes
       </p>
