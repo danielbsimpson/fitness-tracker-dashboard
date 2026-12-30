@@ -15,6 +15,7 @@
 > - **75 lb Apartment single-pulley safety cap** implemented via `APT_PULLEY_MAX_LB = 75` and `apt-pulley` cap in [`src/engine/gymRules.ts`](../src/engine/gymRules.ts) (enforced across planning, added sets, target-override validation, warnings, and next-block drafts).
 > - **`excludeFromBig3` flag** added to specialty `Total`-load lifts inside Big 3 slots (`bench-press`, `deadlift`, `back-squat`) so permanent swaps do not skew Big 3 e1RM, milestones, or forecasts.
 > - **3 new presets shipped:** `home-pulley`, `upper-hypertrophy-mix`, and `combat-athletic` (alongside updates to `joint-friendly`, `free-weight`, and `busy-gym`).
+> - **Decline bench at both gyms:** Re-tagged the 6 non-Smith DB/bodyweight decline variations to `gymFit: 'Both'` (keeping `decline-smith-press-thu` `Apartment`-only) and added **12 new decline variations** (including Office-only `Decline barbell bench press` with `excludeFromBig3: true`, `Decline EZ-bar skullcrusher`, `Decline dumbbell bench press`, `Decline dumbbell skullcrusher`, and Friday bodyweight decline sit-up / reverse crunch) — bringing total added variations to **104**.
 
 This document establishes an evidence-backed expansion blueprint for the 29-slot catalog in [`src/data/exerciseVariations.ts`](../src/data/exerciseVariations.ts) (currently **150 unique variation IDs** across 29 slots in [`src/data/templateData.ts`](../src/data/templateData.ts)). It also incorporates a newly added **Apartment / Home pulley system** loaded with dumbbells (5–50 lb by 5 lb, 55–70 lb gap, plus 75 lb pair) or kettlebells (≤50 lb).
 

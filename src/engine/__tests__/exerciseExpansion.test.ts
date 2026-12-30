@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getVariationsForSlot } from '../../data/exerciseVariations';
 import { createDefaultTrainingState } from '../../data/templateData';
 import { addSet } from '../addedSets';
 import { computeWorkbook, setLogKey } from '../calculations';
@@ -14,6 +15,7 @@ import {
   applyExerciseSwap,
   applyVariationPresetSafely,
   findLastLoggedTopLoadForVariation,
+  isVariationAvailableAtGym,
 } from '../swaps';
 import { setTargetOverride } from '../targetOverrides';
 import type { MultiBlockWorkbookState, TrainingState } from '../types';
@@ -411,5 +413,93 @@ describe('New variation presets', () => {
     expect(plan(combat, 2, 'reverse-crunch').exerciseName).toBe('Home pulley Pallof press');
     expect(plan(combat, 2, 'reverse-pec-deck').exerciseName).toBe('Side-lying DB external rotation');
     expect(plan(combat, 2, 'cable-crunch').exerciseName).toBe('Cable Pallof press');
+  });
+});
+
+describe('Decline bench availability at both Apartment and Office gyms', () => {
+  it('makes DB/BW decline variations available at both gyms and keeps barbell/EZ-bar decline Office-only', () => {
+    const bothCases = [
+      ['cable-chest-fly', 'decline-db-fly-apt'],
+      ['cable-crunch', 'decline-weighted-situp-apt'],
+      ['bench-press', 'decline-db-bench-tue'],
+      ['rope-triceps-pushdown', 'decline-db-skullcrusher-tue'],
+      ['cable-crunch', 'decline-situp-fri'],
+    ] as const;
+    for (const [slotId, varId] of bothCases) {
+      const v = getVariationsForSlot(slotId).find((item) => item.id === varId)!;
+      expect(v, `${slotId}/${varId}`).toBeTruthy();
+      expect(isVariationAvailableAtGym(v.gymFit, 'Apartment'), `${varId} Apt`).toBe(true);
+      expect(isVariationAvailableAtGym(v.gymFit, 'Office'), `${varId} Office`).toBe(true);
+    }
+
+    const declineBb = getVariationsForSlot('bench-press').find((v) => v.id === 'decline-barbell-bench')!;
+    expect(declineBb.gymFit).toBe('Office');
+    expect(declineBb.excludeFromBig3).toBe(true);
+
+    const declineEz = getVariationsForSlot('rope-triceps-pushdown').find(
+      (v) => v.id === 'decline-ez-skullcrusher-tue'
+    )!;
+    expect(declineEz.gymFit).toBe('Office');
+
+    // Decline barbell bench excluded from Big 3 e1RM & goal weight when swapped permanently
+    let state = applyExerciseSwap(createDefaultTrainingState(), {
+      slotId: 'bench-press',
+      scope: 'remaining',
+      week: 1,
+      day: 'Tuesday',
+      variationId: 'decline-barbell-bench',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 195,
+    });
+    state = logAllPlanned(state, 1, 'bench-press', 225, 8, 7.5);
+    const ep = plan(state, 1, 'bench-press');
+    expect(ep.tracksE1rm).toBe(false);
+    expect(ep.finalE1rmLb).toBeNull();
+    expect(ep.goalWeightLb).toBeNull();
+  });
+
+  it('recalls Decline dumbbell bench press and Decline dumbbell skullcrusher across slots', () => {
+    let state = createDefaultTrainingState();
+    state = applyExerciseSwap(state, {
+      slotId: 'bench-press',
+      scope: 'session',
+      week: 1,
+      day: 'Tuesday',
+      variationId: 'decline-db-bench-tue',
+      loadMode: 'Per hand',
+      incrementLb: 2.5,
+      topLoadLb: 60,
+    });
+    state = logAllPlanned(state, 1, 'bench-press', 60, 8, 7.5);
+
+    state = applyExerciseSwap(state, {
+      slotId: 'rope-triceps-pushdown',
+      scope: 'session',
+      week: 1,
+      day: 'Tuesday',
+      variationId: 'decline-db-skullcrusher-tue',
+      loadMode: 'Per hand',
+      incrementLb: 2.5,
+      topLoadLb: 30,
+    });
+    state = logAllPlanned(state, 1, 'rope-triceps-pushdown', 30, 10, 7.5);
+
+    const wb = computeWorkbook(state);
+    expect(
+      findLastLoggedTopLoadForVariation(wb, {
+        variationId: 'decline-db-bench-thu',
+        name: 'Decline dumbbell bench press',
+        loadMode: 'Per hand',
+      })
+    ).toEqual({ topLoadLb: 60, week: 1, day: 'Tuesday' });
+
+    expect(
+      findLastLoggedTopLoadForVariation(wb, {
+        variationId: 'decline-db-skullcrusher-thu',
+        name: 'Decline dumbbell skullcrusher',
+        loadMode: 'Per hand',
+      })
+    ).toEqual({ topLoadLb: 30, week: 1, day: 'Tuesday' });
   });
 });

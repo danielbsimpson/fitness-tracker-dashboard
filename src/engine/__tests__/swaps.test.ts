@@ -51,8 +51,14 @@ describe('Gym equipment catalog & defaults (Slice 1)', () => {
         if (/kettlebell/i.test(v.equipment) || /kettlebell/i.test(v.name)) {
           expect(v.gymFit, `${slotId}/${v.id} Kettlebell must be Apartment only`).toBe('Apartment');
         }
-        if (/decline/i.test(v.equipment) || /decline/i.test(v.name)) {
-          expect(v.gymFit, `${slotId}/${v.id} Decline bench must be Apartment only`).toBe('Apartment');
+        if (
+          (/decline/i.test(v.equipment) || /decline/i.test(v.name)) &&
+          !/smith|kettlebell|\brack\b|ez-bar/i.test(`${v.equipment} ${v.name}`)
+        ) {
+          expect(
+            v.gymFit,
+            `${slotId}/${v.id} DB/BW decline bench variations must fit Both gyms`
+          ).toBe('Both');
         }
         if (/home pulley/i.test(v.equipment) || /home pulley/i.test(v.name)) {
           expect(v.gymFit, `${slotId}/${v.id} Home pulley must be Apartment only`).toBe('Apartment');
