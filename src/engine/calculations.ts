@@ -43,6 +43,7 @@ import type {
   ComputedExercisePlan,
   ComputedGarminDay,
   ComputedHrZones,
+  ComputedReassessReview,
   ComputedSession,
   ComputedSessionRecap,
   ComputedSetLog,
@@ -55,6 +56,8 @@ import type {
   ExerciseLiveFeedback,
   ExerciseTemplate,
   GlobalAssumptions,
+  GoalTrendForecast,
+  GoalTrendForecastSourceSession,
   HighFatigueAdjustmentOption,
   IntervalProtocol,
   IntervalStep,
@@ -68,6 +71,9 @@ import type {
   PlateauSessionEvidence,
   PreviousComparableExercise,
   ProgressionAction,
+  ReassessBig3Progression,
+  ReassessExerciseComparison,
+  ReassessFlaggedExercise,
   RecoveryMetricSnapshot,
   RepeatedDifficultyReview,
   ResumeSetTarget,
@@ -838,6 +844,7 @@ export function computeWorkbook(
   const plannedTrackKeyByWeekEx = new Map<string, string>();
   const lastComparableByTrack = new Map<string, PreviousComparableExercise>();
   const comparableHistoryByTrack = new Map<string, ComparableDifficultyRecord[]>();
+  const forecastHistoryByExTrack = new Map<string, GoalTrendForecastSourceSession[]>();
   const carriedRepTargetByTrack = new Map<string, number>();
   const weightBaselineByTrack = new Map<string, number>();
   const volumeBaselineByTrack = new Map<string, number>();
@@ -972,6 +979,28 @@ export function computeWorkbook(
             evidence,
           });
           comparableHistoryByTrack.set(ep.comparableTrackKey, history);
+
+          if (
+            ep.tracksE1rm &&
+            ep.loadMode === 'Total' &&
+            ep.finalLb !== null &&
+            ep.finalLb > 0
+          ) {
+            const fKey = `${ep.exerciseId}|${ep.comparableTrackKey}`;
+            const fList = forecastHistoryByExTrack.get(fKey) ?? [];
+            fList.push({
+              blockId: priorBlock.id,
+              blockName: priorBlock.name,
+              week: ep.week,
+              weekLabel: weekLabel(ep.week),
+              dateIso: ep.dateIso,
+              dateLabel,
+              finalLb: ep.finalLb,
+              finalReps: ep.finalReps,
+              finalRpe: ep.finalRpe,
+            });
+            forecastHistoryByExTrack.set(fKey, fList);
+          }
         }
       }
     }
@@ -2037,6 +2066,28 @@ export function computeWorkbook(
         history.push({ hasDifficulty, autoReduced, evidence });
         comparableHistoryByTrack.set(comparableTrackKey, history);
 
+        if (
+          effectiveTracksE1rm &&
+          loadMode === 'Total' &&
+          finalLb !== null &&
+          finalLb > 0
+        ) {
+          const fKey = `${ex.id}|${comparableTrackKey}`;
+          const fList = forecastHistoryByExTrack.get(fKey) ?? [];
+          fList.push({
+            ...(options?.currentBlockId ? { blockId: options.currentBlockId } : {}),
+            ...(options?.currentBlockName ? { blockName: options.currentBlockName } : {}),
+            week,
+            weekLabel: weekLabel(week),
+            dateIso,
+            dateLabel: formatDayMonthLabel(dt),
+            finalLb,
+            finalReps,
+            finalRpe,
+          });
+          forecastHistoryByExTrack.set(fKey, fList);
+        }
+
         if (hasDifficulty && prevRecord?.hasDifficulty) {
           computedEp.repeatedDifficultyReview = buildRepeatedDifficultyReview({
             sessions: [prevRecord.evidence, evidence],
@@ -2823,6 +2874,495 @@ export function computeWorkbook(
     },
   };
 
+  // 7. Reassess Block Review & Goal Trend Forecast (#30)
+  const isLoggedComparablePlan = (ep: ComputedExercisePlan): boolean => {
+    const isReg = ep.phase === 'Introduce' || ep.phase === 'Build';
+    const isBw = ep.loadMode === 'Bodyweight';
+    const planned = ep.sets.slice(0, ep.planSets);
+    return (
+      isReg &&
+      !ep.isSessionSwap &&
+      ep.calendarDay !== null &&
+      ep.planSets > 0 &&
+      planned.length === ep.planSets &&
+      planned.every((s) => s.isLogged) &&
+      ep.finalReps !== null &&
+      ep.finalRpe !== null &&
+      ep.finalRpeSource !== null &&
+      (isBw || ep.finalLb !== null)
+    );
+  };
+
+  const exerciseComparisons: ReassessExerciseComparison[] = [];
+  const flaggedExercises: ReassessFlaggedExercise[] = [];
+
+  for (const ex of EXERCISE_TEMPLATES) {
+    const exPlans = exercisePlans.filter((ep) => ep.exerciseId === ex.id);
+    const comparableEps = exPlans.filter(isLoggedComparablePlan);
+    if (comparableEps.length > 0) {
+      const latestTrack = comparableEps[comparableEps.length - 1].comparableTrackKey;
+      const trackEps = comparableEps.filter((ep) => ep.comparableTrackKey === latestTrack);
+      const firstEp = trackEps[0];
+      const latestEp = trackEps[trackEps.length - 1];
+      const isBw = latestEp.loadMode === 'Bodyweight';
+      const firstLoad = isBw ? null : firstEp.finalLb;
+      const latestLoad = isBw ? null : latestEp.finalLb;
+      const loadDeltaLb =
+        !isBw && firstLoad !== null && latestLoad !== null ? latestLoad - firstLoad : null;
+      const repsDelta =
+        trackEps.length >= 2 ? latestEp.finalReps! - firstEp.finalReps! : null;
+      const rpeDelta =
+        trackEps.length >= 2 &&
+        firstEp.finalRpeSource !== 'estimated' &&
+        latestEp.finalRpeSource !== 'estimated'
+          ? excelRound(latestEp.finalRpe! - firstEp.finalRpe!, 1)
+          : null;
+
+      const deltaParts: string[] = [];
+      if (loadDeltaLb !== null && Math.abs(loadDeltaLb) > 1e-6) {
+        deltaParts.push(`${loadDeltaLb > 0 ? '+' : ''}${fmtLoadCompact(loadDeltaLb)} lb`);
+      }
+      if (repsDelta !== null && repsDelta !== 0) {
+        deltaParts.push(
+          `${repsDelta > 0 ? '+' : ''}${repsDelta} ${Math.abs(repsDelta) === 1 ? 'rep' : 'reps'}`
+        );
+      }
+      if (rpeDelta !== null && Math.abs(rpeDelta) > 1e-6) {
+        deltaParts.push(`${rpeDelta > 0 ? '+' : ''}${fmtLoadCompact(rpeDelta)} RPE`);
+      }
+
+      exerciseComparisons.push({
+        exerciseId: ex.id,
+        exerciseName: latestEp.exerciseName,
+        day: ex.day,
+        category: ex.category,
+        loadMode: latestEp.loadMode,
+        comparableTrackKey: latestTrack,
+        sessionCount: trackEps.length,
+        hasMultipleSessions: trackEps.length >= 2,
+        first: {
+          week: firstEp.week,
+          weekLabel: weekLabel(firstEp.week),
+          dateIso: firstEp.dateIso,
+          dateLabel: formatDayMonthLabel(parseUtcDate(firstEp.dateIso)),
+          finalLb: firstLoad,
+          finalReps: firstEp.finalReps!,
+          finalRpe: firstEp.finalRpe!,
+          finalRpeSource: firstEp.finalRpeSource!,
+        },
+        latest: {
+          week: latestEp.week,
+          weekLabel: weekLabel(latestEp.week),
+          dateIso: latestEp.dateIso,
+          dateLabel: formatDayMonthLabel(parseUtcDate(latestEp.dateIso)),
+          finalLb: latestLoad,
+          finalReps: latestEp.finalReps!,
+          finalRpe: latestEp.finalRpe!,
+          finalRpeSource: latestEp.finalRpeSource!,
+        },
+        loadDeltaLb,
+        repsDelta,
+        rpeDelta,
+        summary:
+          trackEps.length < 2
+            ? 'Baseline logged'
+            : deltaParts.length > 0
+              ? deltaParts.join(' · ')
+              : 'Matched first session',
+      });
+    }
+
+    // Only surface currently unresolved flags from the latest completed comparable regular plan
+    // (or latest regular non-swap plan carrying an active cross-block flag if none logged yet).
+    const regularNonSwap = exPlans.filter(
+      (ep) =>
+        (ep.phase === 'Introduce' || ep.phase === 'Build') &&
+        !ep.isSessionSwap &&
+        ep.calendarDay !== null
+    );
+    let lastLoggedIdx = -1;
+    for (let i = regularNonSwap.length - 1; i >= 0; i--) {
+      if (isLoggedComparablePlan(regularNonSwap[i])) {
+        lastLoggedIdx = i;
+        break;
+      }
+    }
+    const flagCandidate =
+      lastLoggedIdx !== -1
+        ? regularNonSwap[lastLoggedIdx]
+        : regularNonSwap.length > 0
+          ? regularNonSwap[regularNonSwap.length - 1]
+          : undefined;
+    if (flagCandidate?.repeatedDifficultyReview) {
+      const r = flagCandidate.repeatedDifficultyReview;
+      flaggedExercises.push({
+        exerciseId: ex.id,
+        exerciseName: flagCandidate.exerciseName,
+        day: ex.day,
+        kind: 'repeated-difficulty',
+        week: flagCandidate.week,
+        weekLabel: weekLabel(flagCandidate.week),
+        alreadyReduced: r.alreadyReduced,
+        isApplied: r.isApplied,
+        reason: r.reason,
+        evidenceSummaries: r.sessions.map((s) => s.summary),
+        suggestedOverride: r.suggestedOverride,
+        suggestedLabel: r.suggestedLabel,
+      });
+    } else if (flagCandidate?.plateauReview) {
+      const p = flagCandidate.plateauReview;
+      flaggedExercises.push({
+        exerciseId: ex.id,
+        exerciseName: flagCandidate.exerciseName,
+        day: ex.day,
+        kind: 'plateau',
+        week: flagCandidate.week,
+        weekLabel: weekLabel(flagCandidate.week),
+        alreadyReduced: false,
+        isApplied: p.isApplied,
+        reason: p.reason,
+        evidenceSummaries: p.sessions.map((s) => s.summary),
+        suggestedOverride: p.suggestedOverride,
+        suggestedLabel: p.suggestedLabel,
+      });
+    }
+  }
+
+  const big3Specs: Array<{
+    id: 'bench' | 'squat' | 'deadlift';
+    exerciseId: 'bench-press' | 'back-squat' | 'deadlift';
+  }> = [
+    { id: 'bench', exerciseId: 'bench-press' },
+    { id: 'squat', exerciseId: 'back-squat' },
+    { id: 'deadlift', exerciseId: 'deadlift' },
+  ];
+
+  const big3Progression: ReassessBig3Progression[] = big3Specs.map(({ id, exerciseId }) => {
+    const ms = dashboard.strengthMilestones.find((m) => m.id === id)!;
+    const e1rmEntries = exercisePlans.filter(
+      (ep) =>
+        ep.exerciseId === exerciseId &&
+        ep.tracksE1rm &&
+        ep.calendarDay !== null &&
+        ep.bestE1rmLb !== null
+    );
+    const first = e1rmEntries.length > 0 ? e1rmEntries[0] : null;
+    const latest = e1rmEntries.length > 0 ? e1rmEntries[e1rmEntries.length - 1] : null;
+    const firstE1rmLb = first?.bestE1rmLb != null ? excelRound(first.bestE1rmLb, 1) : null;
+    const latestE1rmLb = latest?.bestE1rmLb != null ? excelRound(latest.bestE1rmLb, 1) : null;
+    const bestE1rmLb = ms.bestLoggedE1rm !== null ? excelRound(ms.bestLoggedE1rm, 1) : null;
+    return {
+      id,
+      exerciseId,
+      label: ms.label,
+      plateLabel: ms.plateLabel,
+      goalLb: ms.goalLb,
+      loggedCount: e1rmEntries.length,
+      firstE1rmLb,
+      firstWeekLabel: first ? weekLabel(first.week) : null,
+      latestE1rmLb,
+      latestWeekLabel: latest ? weekLabel(latest.week) : null,
+      bestE1rmLb,
+      e1rmDeltaLb:
+        e1rmEntries.length >= 2 && firstE1rmLb !== null && latestE1rmLb !== null
+          ? excelRound(latestE1rmLb - firstE1rmLb, 1)
+          : null,
+      pctOfGoal: ms.pctOfGoal,
+      isMaintaining: ms.isMaintaining,
+      bestWorkingSetOverall: ms.bestWorkingSetOverall,
+      bestWorkingSetAtGoal: ms.bestWorkingSetAtGoal,
+    };
+  });
+
+  const matchedTreadmill = treadmillTests.filter(
+    (t) => t.matchedSettings === 'Yes' && t.final5mHr !== null
+  );
+  const firstTm = matchedTreadmill.length > 0 ? matchedTreadmill[0] : null;
+  const latestTm =
+    matchedTreadmill.length > 0 ? matchedTreadmill[matchedTreadmill.length - 1] : null;
+  const treadmillSummary = {
+    protocolLabel: `${assumptions.treadmillSpeedMph} mph · ${assumptions.treadmillInclinePct}% · ${assumptions.treadmillTestMinutes} min`,
+    completedMatchedCount: matchedTreadmill.length,
+    unmatchedCount: treadmillTests.filter((t) => t.matchedSettings === 'No').length,
+    totalScheduledCount: treadmillTests.filter((t) => t.plannedDateLabel !== 'Dropped').length,
+    first: firstTm
+      ? {
+          week: firstTm.week,
+          weekLabel: weekLabel(firstTm.week),
+          dateLabel: firstTm.actualDate || firstTm.plannedDateLabel,
+          final5mHr: firstTm.final5mHr!,
+        }
+      : null,
+    latest: latestTm
+      ? {
+          week: latestTm.week,
+          weekLabel: weekLabel(latestTm.week),
+          dateLabel: latestTm.actualDate || latestTm.plannedDateLabel,
+          final5mHr: latestTm.final5mHr!,
+        }
+      : null,
+    hrDeltaBpm:
+      matchedTreadmill.length >= 2 && firstTm && latestTm
+        ? latestTm.final5mHr! - firstTm.final5mHr!
+        : null,
+  };
+
+  const loggedCardioSessions = sessions.filter(
+    (s) => s.actualMin !== null && Number.isFinite(s.actualMin)
+  );
+  const cardioCompletedMin =
+    loggedCardioSessions.length > 0
+      ? loggedCardioSessions.reduce((acc, s) => acc + s.actualMin!, 0)
+      : null;
+  const cardioPlannedMin = sessions.reduce((acc, s) => acc + s.planMin, 0);
+  const cardioSummary = {
+    completedMin: cardioCompletedMin,
+    plannedMin: cardioPlannedMin,
+    completionPct:
+      cardioCompletedMin !== null && cardioPlannedMin > 0
+        ? cardioCompletedMin / cardioPlannedMin
+        : null,
+    loggedSessionsCount: loggedCardioSessions.length,
+    scheduledSessionsCount: sessions.length,
+  };
+
+  const completedWorkouts = sessions.filter((s) => s.status === 'Done').length;
+  const scheduledWorkouts = sessions.length;
+  const droppedWorkouts = sessions.filter(
+    (s) => s.calendarDay === null && s.status !== 'Done'
+  ).length;
+  const skippedWorkouts = sessions.filter(
+    (s) => s.calendarDay !== null && s.status === 'Skipped'
+  ).length;
+  const remainingWorkouts = Math.max(
+    0,
+    scheduledWorkouts - completedWorkouts - droppedWorkouts - skippedWorkouts
+  );
+  const breakDaysExcluded = Object.values(assumptions.breakDays).reduce(
+    (acc, slots) => acc + slots.length,
+    0
+  );
+  const consistencySummary = {
+    completedWorkouts,
+    scheduledWorkouts,
+    droppedWorkouts,
+    skippedWorkouts,
+    remainingWorkouts,
+    vacationWeeksExcluded: assumptions.vacationWeeks.length,
+    breakDaysExcluded,
+    completionPct:
+      scheduledWorkouts > 0 ? completedWorkouts / scheduledWorkouts : null,
+  };
+
+  const REQUIRED_FORECAST_SESSIONS = 4;
+  const goalForecasts: GoalTrendForecast[] = big3Specs.map(({ id, exerciseId }) => {
+    const ms = dashboard.strengthMilestones.find((m) => m.id === id)!;
+    const goalLb = ms.goalLb;
+    const baseAssumptions = [
+      'Uses the median load change between consecutive final sets across the last 4 qualifying regular workouts (Introduce/Build, all planned sets logged).',
+      'Excludes Warm-up, Deload, Reassess, Return weeks, one-day swaps, and no-rack variations.',
+      'Assumes steady progress continues at that pace; actual gains vary with fatigue, recovery, and programming.',
+    ];
+
+    const nonSwapPlans = exercisePlans.filter(
+      (ep) => ep.exerciseId === exerciseId && !ep.isSessionSwap
+    );
+    const activeEp = nonSwapPlans[nonSwapPlans.length - 1];
+    const activeTrackKey = activeEp
+      ? `${exerciseId}|${activeEp.comparableTrackKey}`
+      : '';
+    let qualifying = activeTrackKey
+      ? (forecastHistoryByExTrack.get(activeTrackKey) ?? [])
+      : [];
+    if (qualifying.length === 0 && activeEp?.tracksE1rm) {
+      const prefix = `${exerciseId}|`;
+      for (const [k, list] of forecastHistoryByExTrack.entries()) {
+        if (k.startsWith(prefix) && list.length > 0) {
+          qualifying = list;
+        }
+      }
+    }
+
+    if (ms.isMaintaining) {
+      return {
+        id,
+        exerciseId,
+        label: ms.label,
+        goalLb,
+        status: 'goal-met',
+        statusLabel: 'Goal met',
+        currentLoadLb: qualifying.length > 0 ? qualifying[qualifying.length - 1].finalLb : (ms.bestWorkingSetAtGoal?.weightLb ?? null),
+        remainingLb: 0,
+        qualifyingCount: qualifying.length,
+        requiredCount: REQUIRED_FORECAST_SESSIONS,
+        sourceSessions: qualifying.slice(-REQUIRED_FORECAST_SESSIONS),
+        deltasLb: [],
+        medianDeltaLb: null,
+        estimatedSessions: null,
+        assumptions: baseAssumptions,
+        reason: `Maintaining ${fmtLoadCompact(goalLb)} lb goal (${ms.maintenanceRepRange}).`,
+      };
+    }
+
+    const activeVarNoRack = activeEp
+      ? getVariationNoRackLift(exerciseId, activeEp.activeVariationId)
+      : undefined;
+    const isUnattainable =
+      goalLb <= 0 ||
+      !activeEp ||
+      !activeEp.tracksE1rm ||
+      activeEp.loadMode !== 'Total' ||
+      Boolean(activeVarNoRack);
+
+    if (isUnattainable) {
+      return {
+        id,
+        exerciseId,
+        label: ms.label,
+        goalLb,
+        status: 'no-projection',
+        statusLabel: 'No current projection',
+        currentLoadLb: null,
+        remainingLb: null,
+        qualifyingCount: 0,
+        requiredCount: REQUIRED_FORECAST_SESSIONS,
+        sourceSessions: [],
+        deltasLb: [],
+        medianDeltaLb: null,
+        estimatedSessions: null,
+        assumptions: baseAssumptions,
+        reason: activeVarNoRack
+          ? `Current variation (${activeEp?.exerciseName}) is a no-rack lift and does not track toward the ${fmtLoadCompact(goalLb)} lb goal.`
+          : goalLb <= 0
+            ? 'Set a positive goal weight to enable trend forecasting.'
+            : `Current variation does not track toward the ${fmtLoadCompact(goalLb)} lb barbell goal.`,
+      };
+    }
+
+    if (qualifying.length < REQUIRED_FORECAST_SESSIONS) {
+      return {
+        id,
+        exerciseId,
+        label: ms.label,
+        goalLb,
+        status: 'insufficient-history',
+        statusLabel: 'Insufficient history',
+        currentLoadLb: qualifying.length > 0 ? qualifying[qualifying.length - 1].finalLb : null,
+        remainingLb:
+          qualifying.length > 0
+            ? Math.max(0, excelRound(goalLb - qualifying[qualifying.length - 1].finalLb, 1))
+            : null,
+        qualifyingCount: qualifying.length,
+        requiredCount: REQUIRED_FORECAST_SESSIONS,
+        sourceSessions: qualifying,
+        deltasLb: [],
+        medianDeltaLb: null,
+        estimatedSessions: null,
+        assumptions: baseAssumptions,
+        reason: `Need ${REQUIRED_FORECAST_SESSIONS} qualifying comparable workouts to project (${qualifying.length}/${REQUIRED_FORECAST_SESSIONS} logged).`,
+      };
+    }
+
+    const last4 = qualifying.slice(-REQUIRED_FORECAST_SESSIONS);
+    const deltasLb = [
+      excelRound(last4[1].finalLb - last4[0].finalLb, 2),
+      excelRound(last4[2].finalLb - last4[1].finalLb, 2),
+      excelRound(last4[3].finalLb - last4[2].finalLb, 2),
+    ];
+    const sortedDeltas = [...deltasLb].sort((a, b) => a - b);
+    const medianDeltaLb = sortedDeltas[1];
+    const currentLoadLb = last4[3].finalLb;
+    const remainingLb = excelRound(goalLb - currentLoadLb, 2);
+
+    if (remainingLb <= 0) {
+      return {
+        id,
+        exerciseId,
+        label: ms.label,
+        goalLb,
+        status: 'no-projection',
+        statusLabel: 'No current projection',
+        currentLoadLb,
+        remainingLb,
+        qualifyingCount: qualifying.length,
+        requiredCount: REQUIRED_FORECAST_SESSIONS,
+        sourceSessions: last4,
+        deltasLb,
+        medianDeltaLb,
+        estimatedSessions: null,
+        assumptions: baseAssumptions,
+        reason: `Latest load (${fmtLoadCompact(currentLoadLb)} lb) meets or exceeds ${fmtLoadCompact(goalLb)} lb, but needs ${assumptions.strengthMaintenanceMinReps}+ reps (RPE < 10) to mark Goal met.`,
+      };
+    }
+
+    if (medianDeltaLb <= 0) {
+      return {
+        id,
+        exerciseId,
+        label: ms.label,
+        goalLb,
+        status: 'no-projection',
+        statusLabel: 'No current projection',
+        currentLoadLb,
+        remainingLb,
+        qualifyingCount: qualifying.length,
+        requiredCount: REQUIRED_FORECAST_SESSIONS,
+        sourceSessions: last4,
+        deltasLb,
+        medianDeltaLb,
+        estimatedSessions: null,
+        assumptions: baseAssumptions,
+        reason:
+          medianDeltaLb === 0
+            ? 'Median consecutive change is flat (0 lb/session) across the last 4 qualifying workouts.'
+            : `Median consecutive change is negative (${fmtLoadCompact(medianDeltaLb)} lb/session) across the last 4 qualifying workouts.`,
+      };
+    }
+
+    const estimatedSessions = Math.max(1, Math.ceil((remainingLb - 1e-9) / medianDeltaLb));
+    return {
+      id,
+      exerciseId,
+      label: ms.label,
+      goalLb,
+      status: 'projected',
+      statusLabel: `~${estimatedSessions} ${estimatedSessions === 1 ? 'session' : 'sessions'}`,
+      currentLoadLb,
+      remainingLb,
+      qualifyingCount: qualifying.length,
+      requiredCount: REQUIRED_FORECAST_SESSIONS,
+      sourceSessions: last4,
+      deltasLb,
+      medianDeltaLb,
+      estimatedSessions,
+      assumptions: [
+        `Assumes steady median gain of +${fmtLoadCompact(medianDeltaLb)} lb per comparable session toward ${fmtLoadCompact(goalLb)} lb.`,
+        ...baseAssumptions,
+      ],
+      reason: `${fmtLoadCompact(remainingLb)} lb remaining at median +${fmtLoadCompact(medianDeltaLb)} lb/session.`,
+    };
+  });
+
+  const activeMacroBlueprint = getMacroPhase(assumptions.activeMacroPhase);
+  const reassess: ComputedReassessReview = {
+    exerciseComparisons,
+    big3Progression,
+    treadmill: treadmillSummary,
+    cardio: cardioSummary,
+    consistency: consistencySummary,
+    flaggedExercises,
+    goalForecasts,
+    roadmap: {
+      activeMacroPhase: activeMacroBlueprint.phaseNumber,
+      phaseName: activeMacroBlueprint.name,
+      weeksRange: activeMacroBlueprint.weeksRange,
+      focusSummary: activeMacroBlueprint.focusSummary,
+      graduationCriteria: activeMacroBlueprint.graduationCriteria,
+      strengthMilestones: dashboard.strengthMilestones,
+      recoveryMilestones: dashboard.recoveryMilestones,
+    },
+  };
+
   return {
     hrZones,
     sessions,
@@ -2832,6 +3372,7 @@ export function computeWorkbook(
     treadmillTests,
     weeklyMetrics,
     dashboard,
+    reassess,
     timeline,
   };
 }

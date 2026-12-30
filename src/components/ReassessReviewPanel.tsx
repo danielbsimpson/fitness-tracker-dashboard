@@ -1,0 +1,472 @@
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  CalendarCheck,
+  CheckCircle2,
+  HeartPulse,
+  Sparkles,
+  Target,
+  TrendingUp,
+} from 'lucide-react';
+import type { ComputedReassessReview, GoalTrendForecast } from '../engine/types';
+import { fmtLb } from './ui';
+
+interface ReassessReviewPanelProps {
+  reassess: ComputedReassessReview;
+  currentBlockName?: string;
+  onOpenNextBlockDraft?: () => void;
+  newerBlockName?: string | null;
+  onJumpToNewerBlock?: () => void;
+}
+
+function fmtSigned(val: number | null, unit: string, decimals = 1): string {
+  if (val === null || !Number.isFinite(val)) return 'Unavailable';
+  const rounded = decimals === 0 ? Math.round(val) : Number(val.toFixed(decimals));
+  if (Math.abs(rounded) < 1e-9) return `0 ${unit}`;
+  return `${rounded > 0 ? '+' : ''}${rounded} ${unit}`;
+}
+
+function fmtPct(pct: number | null): string {
+  if (pct === null || !Number.isFinite(pct)) return 'Unavailable';
+  return `${Math.round(pct * 100)}%`;
+}
+
+function forecastBadgeClass(status: GoalTrendForecast['status']): string {
+  if (status === 'goal-met') {
+    return 'bg-lime-500/20 text-lime-200 border-lime-400/40';
+  }
+  if (status === 'projected') {
+    return 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40';
+  }
+  if (status === 'insufficient-history') {
+    return 'bg-white/10 text-slate-300 border-white/15';
+  }
+  return 'bg-amber-500/15 text-amber-200 border-amber-400/35';
+}
+
+export function ReassessReviewPanel({
+  reassess,
+  currentBlockName,
+  onOpenNextBlockDraft,
+  newerBlockName,
+  onJumpToNewerBlock,
+}: ReassessReviewPanelProps) {
+  const {
+    consistency,
+    cardio,
+    treadmill,
+    big3Progression,
+    goalForecasts,
+    flaggedExercises,
+    exerciseComparisons,
+    roadmap,
+  } = reassess;
+
+  return (
+    <section
+      aria-label="Reassess block review"
+      className="rounded-3xl bg-[#111827]/95 border border-cyan-400/25 p-4 sm:p-5 space-y-5 overflow-hidden"
+    >
+      {/* Header + Next Block CTA */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300/90">
+            Reassess Block Review{currentBlockName ? ` · ${currentBlockName}` : ''}
+          </p>
+          <h3 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight mt-0.5">
+            12-Week Progress &amp; Goal Forecast
+          </h3>
+          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+            Compares eligible comparable sessions across strength, conditioning, consistency, and open review flags. Missing measurements show as Unavailable.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {newerBlockName && onJumpToNewerBlock && (
+            <button
+              type="button"
+              onClick={onJumpToNewerBlock}
+              className="min-h-[44px] px-3.5 rounded-xl bg-white/8 hover:bg-white/14 text-slate-100 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              View {newerBlockName}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {onOpenNextBlockDraft && (
+            <button
+              type="button"
+              onClick={onOpenNextBlockDraft}
+              className="min-h-[44px] px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-cyan-500/20 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              {newerBlockName ? 'Draft Another Block' : 'Generate Next 12-Week Block'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Consistency & Conditioning KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-1 min-w-0">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <CalendarCheck className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+            Workouts Completed
+          </div>
+          <div className="font-tabular text-xl font-bold text-white">
+            {consistency.completedWorkouts} / {consistency.scheduledWorkouts}
+            <span className="ml-2 text-xs font-semibold text-cyan-300">
+              {fmtPct(consistency.completionPct)}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-400 leading-snug">
+            {consistency.droppedWorkouts > 0
+              ? `${consistency.droppedWorkouts} dropped (missed) · `
+              : '0 dropped · '}
+            {consistency.skippedWorkouts} skipped · {consistency.remainingWorkouts} remaining
+          </p>
+          <p className="text-[10px] text-slate-500">
+            Excludes {consistency.vacationWeeksExcluded}{' '}
+            {consistency.vacationWeeksExcluded === 1 ? 'vacation week' : 'vacation weeks'} and{' '}
+            {consistency.breakDaysExcluded}{' '}
+            {consistency.breakDaysExcluded === 1 ? 'rest day' : 'rest days'} from denominator.
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-1 min-w-0">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <Activity className="w-3.5 h-3.5 text-lime-300 shrink-0" />
+            Cardio Minutes
+          </div>
+          <div className="font-tabular text-xl font-bold text-white">
+            {cardio.completedMin === null ? (
+              <span className="text-slate-400 text-base">Unavailable</span>
+            ) : (
+              <>
+                {Math.round(cardio.completedMin)} / {Math.round(cardio.plannedMin)} min
+                <span className="ml-2 text-xs font-semibold text-lime-300">
+                  {fmtPct(cardio.completionPct)}
+                </span>
+              </>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-400 leading-snug">
+            {cardio.loggedSessionsCount} / {cardio.scheduledSessionsCount} sessions with cardio logged
+            {cardio.completedMin === null ? ` · ${Math.round(cardio.plannedMin)} min planned` : ''}
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-1 min-w-0">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <HeartPulse className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+            Matched Treadmill Tests
+          </div>
+          {treadmill.completedMatchedCount === 0 || !treadmill.latest ? (
+            <div className="font-tabular text-base font-bold text-slate-400">Unavailable</div>
+          ) : (
+            <div className="font-tabular text-xl font-bold text-white">
+              {Math.round(treadmill.latest.final5mHr)} bpm
+              <span
+                className={`ml-2 text-xs font-semibold ${
+                  treadmill.hrDeltaBpm === null
+                    ? 'text-slate-400'
+                    : treadmill.hrDeltaBpm <= 0
+                      ? 'text-lime-300'
+                      : 'text-amber-300'
+                }`}
+              >
+                {treadmill.hrDeltaBpm === null
+                  ? 'Baseline'
+                  : fmtSigned(treadmill.hrDeltaBpm, 'bpm', 0)}
+              </span>
+            </div>
+          )}
+          <p className="text-[11px] text-slate-400 leading-snug">
+            {treadmill.completedMatchedCount} matched
+            {treadmill.unmatchedCount > 0 ? ` · ${treadmill.unmatchedCount} unmatched` : ''}
+            {treadmill.first && treadmill.latest && treadmill.completedMatchedCount >= 2
+              ? ` · ${treadmill.first.weekLabel} (${Math.round(treadmill.first.final5mHr)}) → ${treadmill.latest.weekLabel} (${Math.round(treadmill.latest.final5mHr)})`
+              : ` · ${treadmill.protocolLabel}`}
+          </p>
+        </div>
+      </div>
+
+      {/* Goal Trend Forecasts */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+          <TrendingUp className="w-4 h-4 text-cyan-300 shrink-0" />
+          Goal Trend Forecast (Big 3)
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {goalForecasts.map((f) => (
+            <div
+              key={f.id}
+              className="rounded-2xl bg-[#090D16]/80 border border-white/10 p-3.5 space-y-2.5 min-w-0"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white truncate">{f.label}</div>
+                  <div className="text-[11px] text-slate-400 font-tabular">
+                    Goal: {f.goalLb > 0 ? `${fmtLb(f.goalLb)} lb` : 'Unavailable'}
+                    {f.currentLoadLb !== null ? ` · Latest: ${fmtLb(f.currentLoadLb)} lb` : ''}
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 px-2 py-0.5 rounded-lg border text-[10px] font-bold uppercase tracking-wide ${forecastBadgeClass(f.status)}`}
+                >
+                  {f.statusLabel}
+                </span>
+              </div>
+
+              <p className="text-[11px] text-slate-200 leading-snug">{f.reason}</p>
+
+              {f.sourceSessions.length > 0 && (
+                <div className="space-y-1 pt-1 border-t border-white/8">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Source workouts ({f.sourceSessions.length}/{f.requiredCount})
+                  </div>
+                  <ul className="space-y-0.5 text-[10px] font-tabular text-slate-300">
+                    {f.sourceSessions.map((s) => (
+                      <li key={`${s.blockId ?? 'cur'}-${s.week}-${s.dateIso}`} className="truncate">
+                        • {s.blockName ? `${s.blockName} · ` : ''}
+                        {s.weekLabel} ({s.dateLabel}): {fmtLb(s.finalLb)} lb × {s.finalReps} @ RPE{' '}
+                        {s.finalRpe}
+                      </li>
+                    ))}
+                  </ul>
+                  {f.deltasLb.length > 0 && (
+                    <div className="text-[10px] font-tabular text-slate-400">
+                      Deltas: [{f.deltasLb.map((d) => `${d > 0 ? '+' : ''}${d}`).join(', ')}] lb ·
+                      Median:{' '}
+                      <strong className="text-slate-200">
+                        {f.medianDeltaLb !== null
+                          ? `${f.medianDeltaLb > 0 ? '+' : ''}${f.medianDeltaLb} lb`
+                          : '—'}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {f.status === 'projected' && f.assumptions.length > 0 && (
+                <ul className="space-y-0.5 pt-1 border-t border-white/8 text-[10px] text-slate-500 leading-snug">
+                  {f.assumptions.slice(0, 2).map((line, i) => (
+                    <li key={i}>• {line}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Big 3 Eligible e1RM Progression */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+          <Target className="w-4 h-4 text-lime-300 shrink-0" />
+          Eligible Big 3 e1RM Progression
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {big3Progression.map((lift) => (
+            <div
+              key={lift.id}
+              className="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-1.5 min-w-0"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-white">{lift.label}</span>
+                {lift.isMaintaining && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-lime-500/20 text-lime-200 border border-lime-400/35 text-[9px] font-bold uppercase">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Maintaining
+                  </span>
+                )}
+              </div>
+              {lift.bestE1rmLb === null ? (
+                <div className="text-sm font-semibold text-slate-400">Unavailable</div>
+              ) : (
+                <>
+                  <div className="font-tabular text-lg font-bold text-white">
+                    {lift.bestE1rmLb.toFixed(1)} lb
+                    <span className="ml-1.5 text-[11px] font-normal text-slate-400">
+                      best e1RM
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-tabular text-slate-300">
+                    {lift.firstE1rmLb !== null && lift.latestE1rmLb !== null
+                      ? `${lift.firstWeekLabel}: ${lift.firstE1rmLb.toFixed(1)} → ${lift.latestWeekLabel}: ${lift.latestE1rmLb.toFixed(1)}`
+                      : ''}
+                    {lift.e1rmDeltaLb !== null && (
+                      <span
+                        className={`ml-1.5 font-semibold ${
+                          lift.e1rmDeltaLb >= 0 ? 'text-lime-300' : 'text-amber-300'
+                        }`}
+                      >
+                        ({fmtSigned(lift.e1rmDeltaLb, 'lb', 1)})
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] font-tabular text-slate-500">
+                    Goal: {fmtLb(lift.goalLb)} lb · {fmtPct(lift.pctOfGoal)} of goal ·{' '}
+                    {lift.loggedCount} {lift.loggedCount === 1 ? 'session' : 'sessions'}
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Currently Flagged Exercises */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+          <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+          Currently Flagged Exercises ({flaggedExercises.length})
+        </div>
+        {flaggedExercises.length === 0 ? (
+          <div className="rounded-xl bg-white/[0.02] border border-white/8 px-3.5 py-2.5 text-xs text-slate-400">
+            No unresolved repeated-difficulty or plateau flags right now.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {flaggedExercises.map((flag) => (
+              <div
+                key={`${flag.exerciseId}-${flag.kind}`}
+                className={`rounded-2xl border p-3 space-y-1 text-xs ${
+                  flag.kind === 'repeated-difficulty'
+                    ? 'bg-amber-500/10 border-amber-400/30 text-amber-100'
+                    : 'bg-sky-500/10 border-sky-400/30 text-sky-100'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-white">
+                    {flag.exerciseName}{' '}
+                    <span className="text-[10px] font-normal text-slate-300">
+                      ({flag.day} · {flag.weekLabel})
+                    </span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-black/25 border border-white/15 text-[10px] font-bold uppercase tracking-wider">
+                    {flag.kind === 'repeated-difficulty' ? 'Repeated difficulty' : '3-session plateau'}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-snug opacity-95">{flag.reason}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* First vs. Latest Comparable Lift Performance */}
+      <div className="space-y-2.5">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          First vs. Latest Comparable Lifts ({exerciseComparisons.length})
+        </h4>
+        {exerciseComparisons.length === 0 ? (
+          <div className="rounded-xl bg-white/[0.02] border border-white/8 px-3.5 py-2.5 text-xs text-slate-400">
+            Unavailable — log comparable Introduce or Build workouts to compare lift progress.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-white/10">
+            <table className="w-full text-left text-[11px] min-w-[520px]">
+              <thead className="bg-white/[0.04] text-[10px] uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th className="py-2 px-3">Exercise</th>
+                  <th className="py-2 px-3">First</th>
+                  <th className="py-2 px-3">Latest</th>
+                  <th className="py-2 px-3">Change</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/6">
+                {exerciseComparisons.map((c) => {
+                  const firstLabel =
+                    c.loadMode === 'Bodyweight'
+                      ? `BW × ${c.first.finalReps}`
+                      : `${fmtLb(c.first.finalLb)} lb × ${c.first.finalReps}`;
+                  const latestLabel =
+                    c.loadMode === 'Bodyweight'
+                      ? `BW × ${c.latest.finalReps}`
+                      : `${fmtLb(c.latest.finalLb)} lb × ${c.latest.finalReps}`;
+                  return (
+                    <tr key={c.exerciseId} className="hover:bg-white/[0.02]">
+                      <td className="py-2 px-3">
+                        <div className="font-semibold text-white">{c.exerciseName}</div>
+                        <div className="text-[10px] text-slate-500">
+                          {c.day} · {c.sessionCount}{' '}
+                          {c.sessionCount === 1 ? 'session' : 'sessions'}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 font-tabular text-slate-300">
+                        <div>{firstLabel}</div>
+                        <div className="text-[10px] text-slate-500">
+                          {c.first.weekLabel} · RPE {c.first.finalRpe}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 font-tabular text-slate-100">
+                        <div>{latestLabel}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {c.latest.weekLabel} · RPE {c.latest.finalRpe}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 font-tabular font-semibold text-cyan-200">
+                        {c.summary}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Roadmap & Recovery Goals */}
+      <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300/80">
+              Active Roadmap Phase {roadmap.activeMacroPhase} · {roadmap.weeksRange}
+            </div>
+            <div className="text-sm font-bold text-white">{roadmap.phaseName}</div>
+          </div>
+          <p className="text-[11px] text-slate-400">{roadmap.focusSummary}</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {roadmap.recoveryMilestones.map((m) => (
+            <div
+              key={m.id}
+              className="rounded-xl bg-[#090D16]/70 border border-white/8 px-3 py-2 text-[11px] min-w-0"
+            >
+              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                {m.label}
+              </div>
+              <div className="font-tabular font-bold text-white mt-0.5">
+                {m.latest === null ? (
+                  <span className="text-slate-400 font-semibold">Unavailable</span>
+                ) : (
+                  <>
+                    {m.id === 'vo2' ? m.latest.toFixed(1) : Math.round(m.latest)}{' '}
+                    <span className="text-[10px] font-normal text-slate-400">{m.unit}</span>
+                  </>
+                )}
+              </div>
+              <div className="font-tabular text-[10px] text-slate-500">
+                Base: {m.baseline === null ? 'Unavailable' : `${m.id === 'vo2' ? m.baseline.toFixed(1) : Math.round(m.baseline)} ${m.unit}`}
+                {m.target !== null ? ` · Target: ${Math.round(m.target)} ${m.unit}` : ''}
+                {m.change !== null ? ` (${fmtSigned(m.change, m.unit, m.id === 'vo2' ? 1 : 0)})` : ''}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <ul className="space-y-1 text-[11px] text-slate-300">
+          {roadmap.graduationCriteria.map((item, i) => (
+            <li key={i} className="flex items-start gap-1.5">
+              <span className="text-cyan-400 mt-0.5">•</span>
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

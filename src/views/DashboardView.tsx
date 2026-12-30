@@ -1,13 +1,14 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { PhasePanel } from '../components/PhasePanel';
+import { ReassessReviewPanel } from '../components/ReassessReviewPanel';
 import { RoadmapPanel } from '../components/RoadmapPanel';
 import { TelemetryPanel } from '../components/TelemetryPanel';
 import { SegmentedTabs } from '../components/ui';
 import { MACRO_PHASES } from '../data/longTermRoadmap';
 import type { ComputedWorkbook, GlobalAssumptions, MacroPhaseBlueprint } from '../engine/types';
 
-type DashboardTab = `phase-${MacroPhaseBlueprint['phaseNumber']}` | 'roadmap';
+type DashboardTab = `phase-${MacroPhaseBlueprint['phaseNumber']}` | 'roadmap' | 'reassess';
 
 interface DashboardViewProps {
   computed: ComputedWorkbook;
@@ -15,6 +16,10 @@ interface DashboardViewProps {
   onUpdateAssumptions: (patch: Partial<GlobalAssumptions>) => void;
   isDemoMode: boolean;
   onEnableDemo: () => void;
+  currentBlockName?: string;
+  onOpenNextBlockDraft?: () => void;
+  newerBlockName?: string | null;
+  onJumpToNewerBlock?: () => void;
 }
 
 export function DashboardView({
@@ -23,6 +28,10 @@ export function DashboardView({
   onUpdateAssumptions,
   isDemoMode,
   onEnableDemo,
+  currentBlockName,
+  onOpenNextBlockDraft,
+  newerBlockName,
+  onJumpToNewerBlock,
 }: DashboardViewProps) {
   const { activeMacroPhase } = assumptions;
   const [tab, setTab] = useState<DashboardTab>(`phase-${activeMacroPhase}`);
@@ -48,6 +57,7 @@ export function DashboardView({
             marker: p.phaseNumber === activeMacroPhase ? 'Active phase' : undefined,
           })),
           { id: 'roadmap', label: 'Roadmap' },
+          { id: 'reassess', label: 'Block Review' },
         ]}
       />
 
@@ -56,10 +66,16 @@ export function DashboardView({
           <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300/80">
             {phase
               ? `Phase ${phase.phaseNumber} · ${phase.weeksRange}`
-              : '48-Week Cardiovascular & Strength Journey'}
+              : tab === 'reassess'
+                ? 'End-of-Block Review & Forecast'
+                : '48-Week Cardiovascular & Strength Journey'}
           </p>
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight mt-0.5">
-            {phase ? phase.name : '4-Phase Long-Term Roadmap'}
+            {phase
+              ? phase.name
+              : tab === 'reassess'
+                ? 'Reassess Block Review'
+                : '4-Phase Long-Term Roadmap'}
           </h2>
           {phase && <p className="text-xs text-slate-400 mt-1">{phase.subtitle}</p>}
         </div>
@@ -80,6 +96,14 @@ export function DashboardView({
           phase={phase}
           assumptions={assumptions}
           onSetActive={() => onUpdateAssumptions({ activeMacroPhase: phase.phaseNumber })}
+        />
+      ) : tab === 'reassess' ? (
+        <ReassessReviewPanel
+          reassess={computed.reassess}
+          currentBlockName={currentBlockName}
+          onOpenNextBlockDraft={onOpenNextBlockDraft}
+          newerBlockName={newerBlockName}
+          onJumpToNewerBlock={onJumpToNewerBlock}
         />
       ) : (
         <RoadmapPanel

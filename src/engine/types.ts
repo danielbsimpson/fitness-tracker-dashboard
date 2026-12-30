@@ -804,6 +804,153 @@ export interface ComputedDashboard {
   };
 }
 
+export interface ReassessComparablePoint {
+  week: number;
+  weekLabel: string;
+  dateIso: string;
+  dateLabel: string;
+  finalLb: number | null;
+  finalReps: number;
+  finalRpe: number;
+  finalRpeSource: RpeSource;
+}
+
+export interface ReassessExerciseComparison {
+  exerciseId: string;
+  exerciseName: string;
+  day: DayOfWeek;
+  category: ExerciseCategory;
+  loadMode: LoadMode;
+  comparableTrackKey: string;
+  sessionCount: number;
+  hasMultipleSessions: boolean;
+  first: ReassessComparablePoint;
+  latest: ReassessComparablePoint;
+  loadDeltaLb: number | null;
+  repsDelta: number | null;
+  rpeDelta: number | null;
+  summary: string;
+}
+
+export interface ReassessBig3Progression {
+  id: 'bench' | 'squat' | 'deadlift';
+  exerciseId: 'bench-press' | 'back-squat' | 'deadlift';
+  label: string;
+  plateLabel: string;
+  goalLb: number;
+  loggedCount: number;
+  firstE1rmLb: number | null;
+  firstWeekLabel: string | null;
+  latestE1rmLb: number | null;
+  latestWeekLabel: string | null;
+  bestE1rmLb: number | null;
+  e1rmDeltaLb: number | null;
+  pctOfGoal: number | null;
+  isMaintaining: boolean;
+  bestWorkingSetOverall: { weightLb: number; reps: number; rpe: number | null } | null;
+  bestWorkingSetAtGoal: { weightLb: number; reps: number; rpe: number | null } | null;
+}
+
+export interface ReassessTreadmillSummary {
+  protocolLabel: string;
+  completedMatchedCount: number;
+  unmatchedCount: number;
+  totalScheduledCount: number;
+  first: { week: number; weekLabel: string; dateLabel: string; final5mHr: number } | null;
+  latest: { week: number; weekLabel: string; dateLabel: string; final5mHr: number } | null;
+  hrDeltaBpm: number | null;
+}
+
+export interface ReassessCardioSummary {
+  completedMin: number | null;
+  plannedMin: number;
+  completionPct: number | null;
+  loggedSessionsCount: number;
+  scheduledSessionsCount: number;
+}
+
+export interface ReassessConsistencySummary {
+  completedWorkouts: number;
+  scheduledWorkouts: number;
+  droppedWorkouts: number;
+  skippedWorkouts: number;
+  remainingWorkouts: number;
+  vacationWeeksExcluded: number;
+  breakDaysExcluded: number;
+  completionPct: number | null;
+}
+
+export interface ReassessFlaggedExercise {
+  exerciseId: string;
+  exerciseName: string;
+  day: DayOfWeek;
+  kind: 'repeated-difficulty' | 'plateau';
+  week: number;
+  weekLabel: string;
+  alreadyReduced: boolean;
+  isApplied: boolean;
+  reason: string;
+  evidenceSummaries: string[];
+  suggestedOverride: NextTargetOverride | null;
+  suggestedLabel: string | null;
+}
+
+export type GoalTrendForecastStatus =
+  | 'projected'
+  | 'goal-met'
+  | 'insufficient-history'
+  | 'no-projection';
+
+export interface GoalTrendForecastSourceSession {
+  blockId?: string;
+  blockName?: string;
+  week: number;
+  weekLabel: string;
+  dateIso: string;
+  dateLabel: string;
+  finalLb: number;
+  finalReps: number;
+  finalRpe: number;
+}
+
+export interface GoalTrendForecast {
+  id: 'bench' | 'squat' | 'deadlift';
+  exerciseId: 'bench-press' | 'back-squat' | 'deadlift';
+  label: string;
+  goalLb: number;
+  status: GoalTrendForecastStatus;
+  statusLabel: string;
+  currentLoadLb: number | null;
+  remainingLb: number | null;
+  qualifyingCount: number;
+  requiredCount: number;
+  sourceSessions: GoalTrendForecastSourceSession[];
+  deltasLb: number[];
+  medianDeltaLb: number | null;
+  estimatedSessions: number | null;
+  assumptions: string[];
+  reason: string;
+}
+
+export interface ComputedReassessReview {
+  exerciseComparisons: ReassessExerciseComparison[];
+  big3Progression: ReassessBig3Progression[];
+  treadmill: ReassessTreadmillSummary;
+  cardio: ReassessCardioSummary;
+  consistency: ReassessConsistencySummary;
+  flaggedExercises: ReassessFlaggedExercise[];
+  goalForecasts: GoalTrendForecast[];
+  roadmap: {
+    activeMacroPhase: 1 | 2 | 3 | 4;
+    phaseName: string;
+    weeksRange: string;
+    focusSummary: string;
+    graduationCriteria: string[];
+    strengthMilestones: StrengthMilestone[];
+    recoveryMilestones: RecoveryMilestone[];
+  };
+}
+
 export interface ComputedWorkbook {
   hrZones: ComputedHrZones;
   sessions: ComputedSession[];
@@ -813,6 +960,7 @@ export interface ComputedWorkbook {
   treadmillTests: ComputedTreadmillTest[];
   weeklyMetrics: ComputedWeeklyMetric[];
   dashboard: ComputedDashboard;
+  reassess: ComputedReassessReview;
   /** Every calendar week of the programme in order, vacations and return weeks included. */
   timeline: ProgramWeek[];
 }

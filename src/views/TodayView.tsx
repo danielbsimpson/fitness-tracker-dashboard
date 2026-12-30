@@ -47,6 +47,7 @@ import type {
 } from '../engine/types';
 import type { RestTimerState } from '../hooks/useTimers';
 import { InlineRestTimer, type RestTimerControls } from '../components/InlineRestTimer';
+import { ReassessReviewPanel } from '../components/ReassessReviewPanel';
 import { SessionRecapModal } from '../components/SessionRecapModal';
 import { SetRow } from '../components/SetRow';
 import { WeekDayPicker } from '../components/WeekDayPicker';
@@ -96,6 +97,10 @@ interface TodayViewProps {
   onClearTargetOverride: (week: number, day: DayOfWeek, exerciseId: string) => void;
   noRackLimits: Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
   autoStartRest: boolean;
+  currentBlockName?: string;
+  onOpenNextBlockDraft?: () => void;
+  newerBlockName?: string | null;
+  onJumpToNewerBlock?: () => void;
 }
 
 const getDefaultRpe = (ep: ComputedExercisePlan) =>
@@ -152,6 +157,10 @@ export function TodayView({
   onClearTargetOverride,
   noRackLimits,
   autoStartRest,
+  currentBlockName,
+  onOpenNextBlockDraft,
+  newerBlockName,
+  onJumpToNewerBlock,
 }: TodayViewProps) {
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
   const [manualExpanded, setManualExpanded] = useState<Record<string, boolean>>({});
@@ -1940,6 +1949,16 @@ export function TodayView({
           );
         })}
       </div>
+
+      {activeSession.phase === 'Reassess' && (
+        <ReassessReviewPanel
+          reassess={computed.reassess}
+          currentBlockName={currentBlockName}
+          onOpenNextBlockDraft={onOpenNextBlockDraft}
+          newerBlockName={newerBlockName}
+          onJumpToNewerBlock={onJumpToNewerBlock}
+        />
+      )}
 
       <SessionRecapModal
         open={recapOpen}
