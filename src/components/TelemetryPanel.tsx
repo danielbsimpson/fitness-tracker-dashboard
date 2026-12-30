@@ -206,6 +206,360 @@ export function TelemetryPanel({
 
   return (
     <div className="space-y-6">
+      <Results computed={computed}/>
+      {/* 4. Strength Goals (Bench · Squat · Deadlift Progress Bars) */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-cyan-300" />
+            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+              Strength Goals
+            </h3>
+          </div>
+          <span className="font-tabular text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30">
+            {strength.maintainingCount}/3 maintaining
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {strength.items.map(({ milestone: m, loggedPct, reportedPct }) => {
+            const accent =
+              m.id === 'bench'
+                ? {
+                    bar: 'from-cyan-400 to-sky-400',
+                    text: 'text-cyan-300',
+                    ring: 'border-cyan-400/20',
+                  }
+                : m.id === 'squat'
+                  ? {
+                      bar: 'from-lime-400 to-emerald-400',
+                      text: 'text-lime-300',
+                      ring: 'border-lime-400/20',
+                    }
+                  : {
+                      bar: 'from-indigo-400 to-violet-400',
+                      text: 'text-indigo-300',
+                      ring: 'border-indigo-400/20',
+                    };
+            const hasLogged = m.bestLoggedE1rm !== null;
+            return (
+              <div
+                key={m.id}
+                className={`glass-card rounded-2xl p-4 sm:p-5 border ${
+                  m.isMaintaining ? 'border-emerald-400/40' : accent.ring
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        {m.label}
+                      </span>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/6 text-slate-300">
+                        {m.plateLabel}
+                      </span>
+                    </div>
+                    <div className="font-tabular text-2xl font-bold text-white mt-1">
+                      {hasLogged
+                        ? `${fmtNum(m.bestLoggedE1rm, 1)} lb`
+                        : `${fmtNum(m.reportedE1rm, 1)} lb`}
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      {hasLogged
+                        ? 'Estimated 1RM · best logged'
+                        : `Reported e1RM (${m.baselineWeight}×${m.baselineReps})`}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className={`font-tabular text-lg font-bold ${hasLogged ? accent.text : 'text-slate-400'}`}>
+                      {hasLogged && m.pctOfGoal !== null
+                        ? `${Math.round(m.pctOfGoal * 100)}%`
+                        : `${Math.round(reportedPct)}%`}
+                    </div>
+                    <div className="font-tabular text-[11px] text-slate-400">
+                      Goal {m.goalLb} lb
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {m.isMaintaining ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+                      <ShieldCheck className="w-3 h-3" />
+                      Maintaining ✓ ({m.maintenanceRepRange})
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 text-slate-300 border border-white/10">
+                      Maintain at {m.goalLb} lb × {m.maintenanceRepRange}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-3 h-2 rounded-full bg-white/8 overflow-hidden">
+                  {hasLogged ? (
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r ${
+                        m.isMaintaining ? 'from-emerald-400 to-lime-400' : accent.bar
+                      } transition-all duration-700`}
+                      style={{ width: `${loggedPct}%` }}
+                    />
+                  ) : (
+                    <div
+                      className="h-full rounded-full bg-slate-400/45 transition-all duration-700"
+                      style={{ width: `${reportedPct}%` }}
+                    />
+                  )}
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 mt-2">
+                  <span>
+                    {m.bestWorkingSetOverall
+                      ? `Actual best set: ${m.bestWorkingSetOverall.weightLb}×${m.bestWorkingSetOverall.reps}`
+                      : `Reported baseline: ${Math.round(reportedPct)}%`}
+                  </span>
+                  <span>
+                    {m.isMaintaining
+                      ? 'Goal standard locked'
+                      : hasLogged
+                        ? m.bestLoggedE1rm! >= m.goalLb
+                          ? 'Maintenance not yet qualified'
+                          : `${fmtNum(m.goalLb - m.bestLoggedE1rm!, 1)} lb to go`
+                        : 'Log sets to track'}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3. VO2 Max & Heart Rate Goals (Always-Visible Progress Bars) */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Flame className="w-4 h-4 text-lime-300" />
+            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+              VO2 Max &amp; Heart Rate Goals
+            </h3>
+          </div>
+          <span className="text-[11px] font-semibold text-slate-400">
+            Phase {goals.phaseNumber} &amp; 4-Phase Targets
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {/* VO2 Max Progress Bar Card */}
+          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-lime-400/30 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-lime-300">
+                VO2 Max
+              </span>
+              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-lime-500/15 text-lime-200 border border-lime-400/30">
+                {Math.round(vo2.phasePct)}% of P{goals.phaseNumber}
+              </span>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="font-tabular text-2xl font-bold text-white">
+                {vo2.latest !== null ? fmtNum(vo2.latest, 1) : '—'}
+              </span>
+              <span className="text-xs text-slate-400">ml/kg/min</span>
+              {vo2.change !== null && (
+                <span
+                  className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
+                    vo2.change >= 0
+                      ? 'bg-lime-500/15 text-lime-300'
+                      : 'bg-rose-500/15 text-rose-300'
+                  }`}
+                >
+                  {vo2.change > 0 ? '+' : ''}
+                  {fmtNum(vo2.change, 1)}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-tabular">
+                <span className="text-slate-300 font-semibold">
+                  Phase {goals.phaseNumber} Goal ({vo2.isEstimatedBaseline ? '~' : ''}
+                  {fmtNum(vo2.startValue, 1)} → {fmtNum(vo2.phaseTarget, 1)})
+                </span>
+                <span className="text-lime-300 font-bold">{Math.round(vo2.phasePct)}%</span>
+              </div>
+              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-400 transition-all duration-700"
+                  style={{ width: `${vo2.phasePct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-tabular">
+                <span className="text-slate-400">
+                  4-Phase Goal (→ {fmtNum(vo2.longTermTarget, 1)} ml/kg/min)
+                </span>
+                <span className="text-slate-200 font-semibold">
+                  {Math.round(vo2.longTermPct)}%
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-lime-300/70 transition-all duration-700"
+                  style={{ width: `${vo2.longTermPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
+              <span>
+                Baseline:{' '}
+                {vo2.baseline !== null
+                  ? fmtNum(vo2.baseline, 1)
+                  : 'Log Garmin VO2'}
+              </span>
+              <span>Target: {fmtNum(vo2.phaseTarget, 1)}</span>
+            </div>
+          </div>
+
+          {/* Resting HR Progress Bar Card */}
+          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-400/25 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+                Resting HR (7d)
+              </span>
+              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/30">
+                {Math.round(rhr.phasePct)}% of P{goals.phaseNumber}
+              </span>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="font-tabular text-2xl font-bold text-white">
+                {rhr.latest !== null ? fmtNum(rhr.latest, 1) : '—'}
+              </span>
+              <span className="text-xs text-slate-400">bpm</span>
+              {rhr.change !== null && (
+                <span
+                  className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
+                    rhr.change <= 0
+                      ? 'bg-lime-500/15 text-lime-300'
+                      : 'bg-rose-500/15 text-rose-300'
+                  }`}
+                >
+                  {rhr.change > 0 ? '+' : ''}
+                  {fmtNum(rhr.change, 1)}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-tabular">
+                <span className="text-slate-300 font-semibold">
+                  Phase {goals.phaseNumber} Goal ({rhr.startValue} → {rhr.phaseTarget} bpm)
+                </span>
+                <span className="text-cyan-300 font-bold">{Math.round(rhr.phasePct)}%</span>
+              </div>
+              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 transition-all duration-700"
+                  style={{ width: `${rhr.phasePct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-tabular">
+                <span className="text-slate-400">
+                  4-Phase Goal ({rhr.startValue} → ≤{rhr.longTermTarget} bpm)
+                </span>
+                <span className="text-slate-200 font-semibold">
+                  {Math.round(rhr.longTermPct)}%
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-cyan-300/70 transition-all duration-700"
+                  style={{ width: `${rhr.longTermPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
+              <span>Start: {rhr.startValue} bpm</span>
+              <span>Target: ≤{rhr.phaseTarget} bpm</span>
+            </div>
+          </div>
+
+          {/* Treadmill HR Progress Bar Card */}
+          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-rose-400/25 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-rose-300">
+                Treadmill HR
+              </span>
+              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-200 border border-rose-400/30">
+                {Math.round(treadmill.phasePct)}% of P{goals.phaseNumber}
+              </span>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="font-tabular text-2xl font-bold text-white">
+                {treadmill.latest !== null ? fmtNum(treadmill.latest, 0) : '—'}
+              </span>
+              <span className="text-xs text-slate-400">bpm</span>
+              {treadmill.change !== null && (
+                <span
+                  className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
+                    treadmill.change <= 0
+                      ? 'bg-lime-500/15 text-lime-300'
+                      : 'bg-rose-500/15 text-rose-300'
+                  }`}
+                >
+                  {treadmill.change > 0 ? '+' : ''}
+                  {fmtNum(treadmill.change, 0)}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-tabular">
+                <span className="text-slate-300 font-semibold">
+                  Phase {goals.phaseNumber} Goal (
+                  {treadmill.baseline !== null && treadmill.target !== null
+                    ? `${fmtNum(treadmill.baseline, 0)} → ${fmtNum(treadmill.target, 0)} bpm`
+                    : `−${treadmill.targetDropBpm} bpm vs W1`}
+                  )
+                </span>
+                <span className="text-rose-300 font-bold">
+                  {Math.round(treadmill.phasePct)}%
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-rose-400 to-amber-400 transition-all duration-700"
+                  style={{ width: `${treadmill.phasePct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+              <HeartPulse className="w-3.5 h-3.5 text-rose-300/80 shrink-0" />
+              <span>
+                {treadmill.baseline === null
+                  ? 'Complete W1 test in Track to set baseline'
+                  : `Matched final 5-min HR target (−${treadmill.targetDropBpm} bpm)`}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
+              <span>
+                W1 Base: {treadmill.baseline !== null ? `${fmtNum(treadmill.baseline, 0)} bpm` : '—'}
+              </span>
+              <span>
+                Target: {treadmill.target !== null ? `≤${fmtNum(treadmill.target, 0)} bpm` : `−${treadmill.targetDropBpm} bpm`}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <details>
+        <summary>Explore workouts by week, month and phase</summary>
       {/* 1. Where You Are Now — Week / Month / Phase Overview */}
       <section className="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -515,357 +869,7 @@ export function TelemetryPanel({
         )}
       </section>
 
-      {/* 3. VO2 Max & Heart Rate Goals (Always-Visible Progress Bars) */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Flame className="w-4 h-4 text-lime-300" />
-            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
-              VO2 Max &amp; Heart Rate Goals
-            </h3>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-400">
-            Phase {goals.phaseNumber} &amp; 4-Phase Targets
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {/* VO2 Max Progress Bar Card */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-lime-400/30 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-lime-300">
-                VO2 Max
-              </span>
-              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-lime-500/15 text-lime-200 border border-lime-400/30">
-                {Math.round(vo2.phasePct)}% of P{goals.phaseNumber}
-              </span>
-            </div>
-
-            <div className="flex items-baseline gap-2">
-              <span className="font-tabular text-2xl font-bold text-white">
-                {vo2.latest !== null ? fmtNum(vo2.latest, 1) : '—'}
-              </span>
-              <span className="text-xs text-slate-400">ml/kg/min</span>
-              {vo2.change !== null && (
-                <span
-                  className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
-                    vo2.change >= 0
-                      ? 'bg-lime-500/15 text-lime-300'
-                      : 'bg-rose-500/15 text-rose-300'
-                  }`}
-                >
-                  {vo2.change > 0 ? '+' : ''}
-                  {fmtNum(vo2.change, 1)}
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-300 font-semibold">
-                  Phase {goals.phaseNumber} Goal ({vo2.isEstimatedBaseline ? '~' : ''}
-                  {fmtNum(vo2.startValue, 1)} → {fmtNum(vo2.phaseTarget, 1)})
-                </span>
-                <span className="text-lime-300 font-bold">{Math.round(vo2.phasePct)}%</span>
-              </div>
-              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-400 transition-all duration-700"
-                  style={{ width: `${vo2.phasePct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-400">
-                  4-Phase Goal (→ {fmtNum(vo2.longTermTarget, 1)} ml/kg/min)
-                </span>
-                <span className="text-slate-200 font-semibold">
-                  {Math.round(vo2.longTermPct)}%
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-lime-300/70 transition-all duration-700"
-                  style={{ width: `${vo2.longTermPct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
-              <span>
-                Baseline:{' '}
-                {vo2.baseline !== null
-                  ? fmtNum(vo2.baseline, 1)
-                  : 'Log Garmin VO2'}
-              </span>
-              <span>Target: {fmtNum(vo2.phaseTarget, 1)}</span>
-            </div>
-          </div>
-
-          {/* Resting HR Progress Bar Card */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-400/25 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
-                Resting HR (7d)
-              </span>
-              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/30">
-                {Math.round(rhr.phasePct)}% of P{goals.phaseNumber}
-              </span>
-            </div>
-
-            <div className="flex items-baseline gap-2">
-              <span className="font-tabular text-2xl font-bold text-white">
-                {rhr.latest !== null ? fmtNum(rhr.latest, 1) : '—'}
-              </span>
-              <span className="text-xs text-slate-400">bpm</span>
-              {rhr.change !== null && (
-                <span
-                  className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
-                    rhr.change <= 0
-                      ? 'bg-lime-500/15 text-lime-300'
-                      : 'bg-rose-500/15 text-rose-300'
-                  }`}
-                >
-                  {rhr.change > 0 ? '+' : ''}
-                  {fmtNum(rhr.change, 1)}
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-300 font-semibold">
-                  Phase {goals.phaseNumber} Goal ({rhr.startValue} → {rhr.phaseTarget} bpm)
-                </span>
-                <span className="text-cyan-300 font-bold">{Math.round(rhr.phasePct)}%</span>
-              </div>
-              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 transition-all duration-700"
-                  style={{ width: `${rhr.phasePct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-400">
-                  4-Phase Goal ({rhr.startValue} → ≤{rhr.longTermTarget} bpm)
-                </span>
-                <span className="text-slate-200 font-semibold">
-                  {Math.round(rhr.longTermPct)}%
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-cyan-300/70 transition-all duration-700"
-                  style={{ width: `${rhr.longTermPct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
-              <span>Start: {rhr.startValue} bpm</span>
-              <span>Target: ≤{rhr.phaseTarget} bpm</span>
-            </div>
-          </div>
-
-          {/* Treadmill HR Progress Bar Card */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 border border-rose-400/25 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-rose-300">
-                Treadmill HR
-              </span>
-              <span className="font-tabular text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-200 border border-rose-400/30">
-                {Math.round(treadmill.phasePct)}% of P{goals.phaseNumber}
-              </span>
-            </div>
-
-            <div className="flex items-baseline gap-2">
-              <span className="font-tabular text-2xl font-bold text-white">
-                {treadmill.latest !== null ? fmtNum(treadmill.latest, 0) : '—'}
-              </span>
-              <span className="text-xs text-slate-400">bpm</span>
-              {treadmill.change !== null && (
-                <span
-                  className={`ml-auto font-tabular text-xs font-bold px-2 py-0.5 rounded-full ${
-                    treadmill.change <= 0
-                      ? 'bg-lime-500/15 text-lime-300'
-                      : 'bg-rose-500/15 text-rose-300'
-                  }`}
-                >
-                  {treadmill.change > 0 ? '+' : ''}
-                  {fmtNum(treadmill.change, 0)}
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px] font-tabular">
-                <span className="text-slate-300 font-semibold">
-                  Phase {goals.phaseNumber} Goal (
-                  {treadmill.baseline !== null && treadmill.target !== null
-                    ? `${fmtNum(treadmill.baseline, 0)} → ${fmtNum(treadmill.target, 0)} bpm`
-                    : `−${treadmill.targetDropBpm} bpm vs W1`}
-                  )
-                </span>
-                <span className="text-rose-300 font-bold">
-                  {Math.round(treadmill.phasePct)}%
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-rose-400 to-amber-400 transition-all duration-700"
-                  style={{ width: `${treadmill.phasePct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <HeartPulse className="w-3.5 h-3.5 text-rose-300/80 shrink-0" />
-              <span>
-                {treadmill.baseline === null
-                  ? 'Complete W1 test in Track to set baseline'
-                  : `Matched final 5-min HR target (−${treadmill.targetDropBpm} bpm)`}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 pt-2 border-t border-white/6">
-              <span>
-                W1 Base: {treadmill.baseline !== null ? `${fmtNum(treadmill.baseline, 0)} bpm` : '—'}
-              </span>
-              <span>
-                Target: {treadmill.target !== null ? `≤${fmtNum(treadmill.target, 0)} bpm` : `−${treadmill.targetDropBpm} bpm`}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Strength Goals (Bench · Squat · Deadlift Progress Bars) */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-cyan-300" />
-            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
-              Strength Goals
-            </h3>
-          </div>
-          <span className="font-tabular text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30">
-            {strength.maintainingCount}/3 maintaining
-          </span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {strength.items.map(({ milestone: m, loggedPct, reportedPct }) => {
-            const accent =
-              m.id === 'bench'
-                ? {
-                    bar: 'from-cyan-400 to-sky-400',
-                    text: 'text-cyan-300',
-                    ring: 'border-cyan-400/20',
-                  }
-                : m.id === 'squat'
-                  ? {
-                      bar: 'from-lime-400 to-emerald-400',
-                      text: 'text-lime-300',
-                      ring: 'border-lime-400/20',
-                    }
-                  : {
-                      bar: 'from-indigo-400 to-violet-400',
-                      text: 'text-indigo-300',
-                      ring: 'border-indigo-400/20',
-                    };
-            const hasLogged = m.bestLoggedE1rm !== null;
-            return (
-              <div
-                key={m.id}
-                className={`glass-card rounded-2xl p-4 sm:p-5 border ${
-                  m.isMaintaining ? 'border-emerald-400/40' : accent.ring
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        {m.label}
-                      </span>
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/6 text-slate-300">
-                        {m.plateLabel}
-                      </span>
-                    </div>
-                    <div className="font-tabular text-2xl font-bold text-white mt-1">
-                      {hasLogged
-                        ? `${fmtNum(m.bestLoggedE1rm, 1)} lb`
-                        : `${fmtNum(m.reportedE1rm, 1)} lb`}
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      {hasLogged
-                        ? 'Best logged e1RM'
-                        : `Reported e1RM (${m.baselineWeight}×${m.baselineReps})`}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className={`font-tabular text-lg font-bold ${hasLogged ? accent.text : 'text-slate-400'}`}>
-                      {hasLogged && m.pctOfGoal !== null
-                        ? `${Math.round(m.pctOfGoal * 100)}%`
-                        : `${Math.round(reportedPct)}%`}
-                    </div>
-                    <div className="font-tabular text-[11px] text-slate-400">
-                      Goal {m.goalLb} lb
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  {m.isMaintaining ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
-                      <ShieldCheck className="w-3 h-3" />
-                      Maintaining ✓ ({m.maintenanceRepRange})
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 text-slate-300 border border-white/10">
-                      Maintain at {m.goalLb} lb × {m.maintenanceRepRange}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-3 h-2 rounded-full bg-white/8 overflow-hidden">
-                  {hasLogged ? (
-                    <div
-                      className={`h-full rounded-full bg-gradient-to-r ${
-                        m.isMaintaining ? 'from-emerald-400 to-lime-400' : accent.bar
-                      } transition-all duration-700`}
-                      style={{ width: `${loggedPct}%` }}
-                    />
-                  ) : (
-                    <div
-                      className="h-full rounded-full bg-slate-400/45 transition-all duration-700"
-                      style={{ width: `${reportedPct}%` }}
-                    />
-                  )}
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-tabular text-slate-400 mt-2">
-                  <span>
-                    {m.bestWorkingSetOverall
-                      ? `Best set: ${m.bestWorkingSetOverall.weightLb}×${m.bestWorkingSetOverall.reps}`
-                      : `Reported baseline: ${Math.round(reportedPct)}%`}
-                  </span>
-                  <span>
-                    {m.isMaintaining
-                      ? 'Goal standard locked'
-                      : hasLogged
-                        ? m.bestLoggedE1rm! >= m.goalLb
-                          ? 'Hit goal × 5–8 to maintain'
-                          : `${fmtNum(m.goalLb - m.bestLoggedE1rm!, 1)} lb to go`
-                        : 'Log sets to track'}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
+      </details>
       {/* 5. All 5 Trend Charts */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* 1. Weekly VO2 Max */}
@@ -949,7 +953,7 @@ export function TelemetryPanel({
               </ResponsiveContainer>
             </div>
           ) : (
-            <EmptyChartNote text="Enter daily resting HR in Track → Garmin Daily to chart 7-day and 28-day rolling averages." />
+            <EmptyChartNote text="Enter daily resting HR in Recovery → Garmin Daily to chart 7-day and 28-day rolling averages." />
           )}
         </div>
 
@@ -1007,7 +1011,7 @@ export function TelemetryPanel({
               </ResponsiveContainer>
             </div>
           ) : (
-            <EmptyChartNote text="Complete a matched treadmill test in Track → Treadmill Tests to chart cardiac drift over time." />
+            <EmptyChartNote text="Complete a matched treadmill test in Recovery → Treadmill Tests to chart cardiac drift over time." />
           )}
         </div>
 
@@ -1070,4 +1074,33 @@ export function TelemetryPanel({
       </p>
     </div>
   );
+}
+
+function Results({computed}:{computed:ComputedWorkbook}){
+  const {progress:p,weeklyMetrics}=computed;
+  const index=weeklyMetrics.findIndex(w=>w.week===p.week);
+  const week=weeklyMetrics[index];
+  const prior=weeklyMetrics[index-1];
+  const readings = [
+    ['Workouts',week?.sessionsDone,prior?.sessionsDone],
+    ['Working sets',week?.loggedSets,prior?.loggedSets],
+    ['Cardio minutes',week?.actualMin,prior?.actualMin],
+    ['Resting HR',week?.rhrMean,prior?.rhrMean],
+    ['VO₂ max',week?.vo2Mean,prior?.vo2Mean],
+  ] as const;
+  return <section className="space-y-3">
+    <h3 className="font-bold text-lg">This week {week && '· '+week.weekStartLabel}</h3>
+    {week ? <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+      {readings.map(([label,value,previous])=><div key={label} className="glass-card rounded-xl p-3 text-sm">
+        {label}<strong className="block text-3xl">{value==null?'—':fmtNum(value,1)}</strong>
+        <span className="text-xs text-slate-300">{value==null?'No reading':previous==null?'No prior reading':(value===previous?'Steady':value>previous?'↑ Up':'↓ Down')+' vs last week'}</span>
+      </div>)}
+    </div>:<p>Outside this block’s schedule</p>}
+    <div className="grid sm:grid-cols-3 gap-3 rounded-2xl bg-cyan-400/10 p-4 text-sm">
+      <div>Adherence to date<strong className="block text-xl text-cyan-200">{p.adherence===null?'Nothing due yet':p.adherence+'% · '+p.done+'/'+p.due}</strong></div>
+      <div>Plan completion<strong className="block text-xl">{p.completion}%</strong></div>
+      <div>Consistency streak<strong className="block text-xl text-lime-200">{p.streak} workouts</strong></div>
+    </div>
+    <p className="text-sm text-slate-300">Full block · {computed.dashboard.adherence.setsDone} working sets · {computed.dashboard.adherence.cardioMinDone} cardio minutes</p>
+  </section>
 }

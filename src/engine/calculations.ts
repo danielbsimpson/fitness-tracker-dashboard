@@ -3460,7 +3460,25 @@ export function computeWorkbook(
     },
   };
 
+  const today = daysSinceWeek1Monday(assumptions,options?.asOf ?? new Date());
+  const week = timeline.find(w=>today!==null && w.startOffset<=today && today<w.startOffset+7);
+  let due=0, done=0, streak=0;
+  // Sessions are in schedule order. Drops follow Sunday and precede the next Monday.
+  for (const session of sessions) {
+    const start=startOffsetByWeek.get(session.week);
+    if(today===null || start===undefined) continue;
+    const offset=start+(session.calendarDay ? CALENDAR_DAYS.indexOf(session.calendarDay) : 7);
+    if(offset>today) continue;
+    due++;
+    if(session.calendarDay && session.status==='Done') {
+      done++;
+      streak++;
+    } else if(!session.calendarDay || offset<today || session.status==='Skipped') streak=0;
+  }
   return {
+    progress:{week:week?.id ?? null,due,done,streak,
+      adherence:due ? Math.round(100*done/due) : null,
+      completion:Math.round(100*dashboard.adherence.sessionsPct)},
     hrZones,
     sessions,
     exercisePlans,
@@ -3883,7 +3901,8 @@ export function detectTodayWeekAndDay(
 
 export function computeMultiBlockWorkbook(
   store: MultiBlockWorkbookState,
-  selectedBlockId: string = store.activeBlockId
+  selectedBlockId: string = store.activeBlockId,
+  asOf: Date = new Date()
 ): ComputedWorkbook {
   const ordered = [...store.blocks].sort((a, b) => a.blockNumber - b.blockNumber);
   const targetIdx = ordered.findIndex((b) => b.id === selectedBlockId);
@@ -3891,6 +3910,7 @@ export function computeMultiBlockWorkbook(
   const targetBlock: TrainingBlock = ordered[idx];
   const priorBlocks = ordered.slice(0, idx);
   return computeWorkbook(targetBlock.state, {
+    asOf,
     priorBlocks,
     currentBlockId: targetBlock.id,
     currentBlockName: targetBlock.name,

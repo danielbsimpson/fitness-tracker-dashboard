@@ -90,12 +90,12 @@ export function DashboardView({
           </p>
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight mt-0.5">
             {phase
-              ? phase.name
+              ? isActivePhase ? (isDemoMode ? 'Progress · Sample data' : 'Progress') : phase.name
               : tab === 'reassess'
                 ? 'Reassess Block Review'
                 : '4-Phase Long-Term Roadmap'}
           </h2>
-          {phase && <p className="text-xs text-slate-400 mt-1">{phase.subtitle}</p>}
+          {phase && !isActivePhase && <p className="text-xs text-slate-400 mt-1">{phase.subtitle}</p>}
         </div>
         {isActivePhase && !hasAnyData && !isDemoMode && (
           <button

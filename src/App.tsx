@@ -208,9 +208,19 @@ export default function App() {
     savePreferences(prefs);
   }, [prefs]);
 
+  const [asOf,setAsOf] = useState(()=>new Date());
+  useEffect(()=>{
+    const refresh=()=>{
+      const now=new Date();
+      setAsOf(prev=>prev.toDateString()===now.toDateString()?prev:now);
+    };
+    const timer=window.setInterval(refresh,30000);
+    window.addEventListener('focus',refresh);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)};
+  },[]);
   const computed = useMemo(
-    () => computeMultiBlockWorkbook(workbookStore, currentBlock.id),
-    [workbookStore, currentBlock.id]
+    () => computeMultiBlockWorkbook(workbookStore, currentBlock.id,asOf),
+    [workbookStore, currentBlock.id,asOf]
   );
 
   // A vacation or return week can vanish under the selection (undo, sync, import)

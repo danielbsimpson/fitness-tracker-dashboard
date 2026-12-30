@@ -361,6 +361,7 @@ export interface MultiBlockWorkbookState {
 }
 
 export interface ComputeWorkbookOptions {
+  asOf?: Date;
   /** Prior blocks in chronological order used to seed comparable history, difficulty trends, and PR baselines. */
   priorBlocks?: TrainingBlock[];
   /** Identity of the block currently being computed (for cross-block evidence labels). */
@@ -1003,6 +1004,14 @@ export interface NextBlockDraft {
 }
 
 export interface ComputedWorkbook {
+  progress: {
+    week: number | null;
+    due: number;
+    done: number;
+    adherence: number | null;
+    completion: number;
+    streak: number;
+  };
   hrZones: ComputedHrZones;
   sessions: ComputedSession[];
   exercisePlans: ComputedExercisePlan[];
