@@ -2,11 +2,13 @@ import { getMacroPhase, getPhaseRhrRange } from '../data/longTermRoadmap';
 import { EXERCISE_TEMPLATES, createDefaultTrainingState } from '../data/templateData';
 import { appendBlock, getActiveBlock, getBlockById, setActiveBlockId } from './blocks';
 import {
+  MAX_TARGET_FINAL_REPS,
   addUtcDays,
   computeMultiBlockWorkbook,
   computeSuggestedLighterOverride,
   formatIsoUtc,
   formatTargetLabel,
+  isAllPlannedLogged,
 } from './calculations';
 import { getVariationsForSlot, resolveVariationSelection } from '../data/exerciseVariations';
 import { lastDayIndex } from './schedule';
@@ -21,10 +23,12 @@ import type {
 } from './types';
 
 const MAX_CLOUD_BLOCKS = 50;
+const MAX_BLOCK_NUMBER = 100;
 
-function isAllPlannedLogged(ep: ComputedExercisePlan): boolean {
-  const planned = ep.sets.slice(0, ep.planSets);
-  return ep.planSets > 0 && planned.length === ep.planSets && planned.every((s) => s.isLogged);
+function normalizeVariationKey(variationId: string, name: string): string {
+  return variationId === 'custom'
+    ? `custom:${name.trim().toLowerCase().replace(/\s+/g, ' ')}`
+    : variationId;
 }
 
 export function generateNextBlockDraft(
@@ -37,7 +41,14 @@ export function generateNextBlockDraft(
   const { assumptions } = sourceBlock.state;
   const { reassess } = sourceComputed;
 
-  const nextBlockNumber = sourceBlock.blockNumber + 1;
+  const maxBlockNumber = Math.max(
+    sourceBlock.blockNumber,
+    ...store.blocks.map((b) => b.blockNumber)
+  );
+  if (maxBlockNumber >= MAX_BLOCK_NUMBER) {
+    throw new Error(`Maximum block number (${MAX_BLOCK_NUMBER}) reached.`);
+  }
+  const nextBlockNumber = maxBlockNumber + 1;
   const draftBlockId = `block-${nextBlockNumber}`;
   const alreadyGeneratedBlockId = store.blocks.some((b) => b.id === draftBlockId)
     ? draftBlockId
@@ -102,12 +113,14 @@ export function generateNextBlockDraft(
           ex.defaultIncrementLb);
 
     // Find latest logged regular comparable session on the matching variation/loadMode track
+    const targetVarKey = normalizeVariationKey(resolvedVar.activeVariationId, resolvedVar.name);
     let latestLoggedRegular: ComputedExercisePlan | undefined;
     for (let i = regularNonSwap.length - 1; i >= 0; i--) {
       const candidate = regularNonSwap[i];
       if (
+        candidate.calendarDay !== null &&
         isAllPlannedLogged(candidate) &&
-        candidate.activeVariationId === resolvedVar.activeVariationId &&
+        normalizeVariationKey(candidate.activeVariationId, candidate.exerciseName) === targetVarKey &&
         candidate.loadMode === loadMode
       ) {
         latestLoggedRegular = candidate;
@@ -276,6 +289,9 @@ export function confirmNextBlockDraft(
   if (store.blocks.length >= MAX_CLOUD_BLOCKS) {
     throw new Error(`Maximum of ${MAX_CLOUD_BLOCKS} blocks reached.`);
   }
+  if (draft.blockNumber < 1 || draft.blockNumber > MAX_BLOCK_NUMBER) {
+    throw new Error(`Block number must be between 1 and ${MAX_BLOCK_NUMBER}.`);
+  }
 
   const sourceBlock = getBlockById(store, draft.sourceBlockId) ?? getActiveBlock(store);
   const blank = createDefaultTrainingState();
@@ -291,7 +307,7 @@ export function confirmNextBlockDraft(
     const template = templateById.get(seed.exerciseId);
     if (!template) continue;
     const prevCfg = sourceBlock.state.exerciseConfigs[seed.exerciseId];
-    const nextReps = Math.max(1, Math.min(50, Math.round(seed.startingFinalReps)));
+    const nextReps = Math.max(1, Math.min(MAX_TARGET_FINAL_REPS, Math.round(seed.startingFinalReps)));
     const nextTopLoad =
       seed.loadMode === 'Bodyweight'
         ? null

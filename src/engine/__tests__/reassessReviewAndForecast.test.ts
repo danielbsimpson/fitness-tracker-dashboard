@@ -427,4 +427,28 @@ describe('Reassess block review and goal trend forecast (#30)', () => {
     expect(bench.medianDeltaLb).toBe(5);
     expect(bench.estimatedSessions).toBe(5);
   });
+
+  it('does not mix a different variation track into Big 3 forecasts', () => {
+    let state = createDefaultTrainingState();
+    state.assumptions.benchGoalLb = 225;
+    // Log 4 qualifying Barbell bench press sessions, then switch remaining weeks to a different variation
+    state = logAllPlannedSets(state, 1, 'bench-press', { finalLb: 185, finalReps: 6, finalRpe: 8 });
+    state = logAllPlannedSets(state, 2, 'bench-press', { finalLb: 190, finalReps: 6, finalRpe: 8 });
+    state = logAllPlannedSets(state, 3, 'bench-press', { finalLb: 195, finalReps: 6, finalRpe: 8 });
+    state = logAllPlannedSets(state, 5, 'bench-press', { finalLb: 200, finalReps: 6, finalRpe: 8 });
+    state = applyExerciseSwap(state, {
+      slotId: 'bench-press',
+      scope: 'remaining',
+      week: 6,
+      day: 'Tuesday',
+      variationId: 'paused-barbell-bench',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 165,
+    });
+    const bench = computeWorkbook(state).reassess.goalForecasts.find((f) => f.id === 'bench')!;
+    expect(bench.status).toBe('insufficient-history');
+    expect(bench.qualifyingCount).toBe(0);
+    expect(bench.sourceSessions).toEqual([]);
+  });
 });

@@ -125,7 +125,7 @@ export function ReassessReviewPanel({
               : '0 dropped · '}
             {consistency.skippedWorkouts} skipped · {consistency.remainingWorkouts} remaining
           </p>
-          <p className="text-[10px] text-slate-500">
+          <p className="text-[10px] text-slate-400">
             Excludes {consistency.vacationWeeksExcluded}{' '}
             {consistency.vacationWeeksExcluded === 1 ? 'vacation week' : 'vacation weeks'} and{' '}
             {consistency.breakDaysExcluded}{' '}
@@ -193,10 +193,10 @@ export function ReassessReviewPanel({
 
       {/* Goal Trend Forecasts */}
       <div className="space-y-2.5">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+        <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
           <TrendingUp className="w-4 h-4 text-cyan-300 shrink-0" />
           Goal Trend Forecast (Big 3)
-        </div>
+        </h4>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           {goalForecasts.map((f) => (
             <div
@@ -249,7 +249,7 @@ export function ReassessReviewPanel({
               )}
 
               {f.status === 'projected' && f.assumptions.length > 0 && (
-                <ul className="space-y-0.5 pt-1 border-t border-white/8 text-[10px] text-slate-500 leading-snug">
+                <ul className="space-y-0.5 pt-1 border-t border-white/8 text-[10px] text-slate-400 leading-snug">
                   {f.assumptions.slice(0, 2).map((line, i) => (
                     <li key={i}>• {line}</li>
                   ))}
@@ -262,10 +262,10 @@ export function ReassessReviewPanel({
 
       {/* Big 3 Eligible e1RM Progression */}
       <div className="space-y-2.5">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+        <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
           <Target className="w-4 h-4 text-lime-300 shrink-0" />
           Eligible Big 3 e1RM Progression
-        </div>
+        </h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {big3Progression.map((lift) => (
             <div
@@ -305,7 +305,7 @@ export function ReassessReviewPanel({
                       </span>
                     )}
                   </div>
-                  <div className="text-[10px] font-tabular text-slate-500">
+                  <div className="text-[10px] font-tabular text-slate-400">
                     Goal: {fmtLb(lift.goalLb)} lb · {fmtPct(lift.pctOfGoal)} of goal ·{' '}
                     {lift.loggedCount} {lift.loggedCount === 1 ? 'session' : 'sessions'}
                   </div>
@@ -318,10 +318,10 @@ export function ReassessReviewPanel({
 
       {/* Currently Flagged Exercises */}
       <div className="space-y-2.5">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+        <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
           <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
           Currently Flagged Exercises ({flaggedExercises.length})
-        </div>
+        </h4>
         {flaggedExercises.length === 0 ? (
           <div className="rounded-xl bg-white/[0.02] border border-white/8 px-3.5 py-2.5 text-xs text-slate-400">
             No unresolved repeated-difficulty or plateau flags right now.
@@ -369,10 +369,10 @@ export function ReassessReviewPanel({
             <table className="w-full text-left text-[11px] min-w-[520px]">
               <thead className="bg-white/[0.04] text-[10px] uppercase tracking-wider text-slate-400">
                 <tr>
-                  <th className="py-2 px-3">Exercise</th>
-                  <th className="py-2 px-3">First</th>
-                  <th className="py-2 px-3">Latest</th>
-                  <th className="py-2 px-3">Change</th>
+                  <th scope="col" className="py-2 px-3">Exercise</th>
+                  <th scope="col" className="py-2 px-3">First</th>
+                  <th scope="col" className="py-2 px-3">Latest</th>
+                  <th scope="col" className="py-2 px-3">Change</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/6">
@@ -389,14 +389,14 @@ export function ReassessReviewPanel({
                     <tr key={c.exerciseId} className="hover:bg-white/[0.02]">
                       <td className="py-2 px-3">
                         <div className="font-semibold text-white">{c.exerciseName}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[10px] text-slate-400">
                           {c.day} · {c.sessionCount}{' '}
                           {c.sessionCount === 1 ? 'session' : 'sessions'}
                         </div>
                       </td>
                       <td className="py-2 px-3 font-tabular text-slate-300">
                         <div>{firstLabel}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[10px] text-slate-400">
                           {c.first.weekLabel} · RPE {c.first.finalRpe}
                         </div>
                       </td>
@@ -449,7 +449,7 @@ export function ReassessReviewPanel({
                   </>
                 )}
               </div>
-              <div className="font-tabular text-[10px] text-slate-500">
+              <div className="font-tabular text-[10px] text-slate-400">
                 Base: {m.baseline === null ? 'Unavailable' : `${m.id === 'vo2' ? m.baseline.toFixed(1) : Math.round(m.baseline)} ${m.unit}`}
                 {m.target !== null ? ` · Target: ${Math.round(m.target)} ${m.unit}` : ''}
                 {m.change !== null ? ` (${fmtSigned(m.change, m.unit, m.id === 'vo2' ? 1 : 0)})` : ''}

@@ -1,5 +1,6 @@
 import { AlertTriangle, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { getVariationsForSlot } from '../data/exerciseVariations';
 import { DAYS_ORDER } from '../data/templateData';
 import type { DraftExerciseSeed, NextBlockDraft } from '../engine/types';
 
@@ -27,6 +28,15 @@ export function NextBlockDraftModal({
     setSearch('');
     setError(null);
   }, [draft]);
+
+  useEffect(() => {
+    if (!draft) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [draft, onClose]);
 
   const filteredByDay = useMemo(() => {
     if (!edited) return [];
@@ -105,7 +115,7 @@ export function NextBlockDraftModal({
             type="button"
             onClick={onClose}
             aria-label="Close draft modal"
-            className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -162,72 +172,28 @@ export function NextBlockDraftModal({
 
           {/* Goals & Equipment Limits */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">Bench Goal (lb)</span>
-              <input
-                type="number"
-                value={edited.benchGoalLb}
-                onChange={(e) =>
-                  setEdited({ ...edited, benchGoalLb: Number(e.target.value) || 0 })
-                }
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white font-tabular focus:outline-none focus:border-cyan-400"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">Squat Goal (lb)</span>
-              <input
-                type="number"
-                value={edited.squatGoalLb}
-                onChange={(e) =>
-                  setEdited({ ...edited, squatGoalLb: Number(e.target.value) || 0 })
-                }
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white font-tabular focus:outline-none focus:border-cyan-400"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">Deadlift Goal (lb)</span>
-              <input
-                type="number"
-                value={edited.deadliftGoalLb}
-                onChange={(e) =>
-                  setEdited({ ...edited, deadliftGoalLb: Number(e.target.value) || 0 })
-                }
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white font-tabular focus:outline-none focus:border-cyan-400"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">RHR Target (bpm)</span>
-              <input
-                type="number"
-                value={edited.rhrAspiration}
-                onChange={(e) =>
-                  setEdited({ ...edited, rhrAspiration: Number(e.target.value) || 0 })
-                }
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white font-tabular focus:outline-none focus:border-cyan-400"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">No-Rack Press Cap (lb)</span>
-              <input
-                type="number"
-                value={edited.noRackPressLimitLb}
-                onChange={(e) =>
-                  setEdited({ ...edited, noRackPressLimitLb: Number(e.target.value) || 0 })
-                }
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white font-tabular focus:outline-none focus:border-cyan-400"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-slate-400 font-semibold">No-Rack Squat Cap (lb)</span>
-              <input
-                type="number"
-                value={edited.noRackSquatLimitLb}
-                onChange={(e) =>
-                  setEdited({ ...edited, noRackSquatLimitLb: Number(e.target.value) || 0 })
-                }
-                className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white font-tabular focus:outline-none focus:border-cyan-400"
-              />
-            </label>
+            {(
+              [
+                ['benchGoalLb', 'Bench Goal (lb)'],
+                ['squatGoalLb', 'Squat Goal (lb)'],
+                ['deadliftGoalLb', 'Deadlift Goal (lb)'],
+                ['rhrAspiration', 'RHR Target (bpm)'],
+                ['noRackPressLimitLb', 'No-Rack Press Cap (lb)'],
+                ['noRackSquatLimitLb', 'No-Rack Squat Cap (lb)'],
+              ] as const
+            ).map(([field, label]) => (
+              <label key={field} className="space-y-1 text-xs">
+                <span className="text-slate-400 font-semibold">{label}</span>
+                <input
+                  type="number"
+                  value={edited[field]}
+                  onChange={(e) =>
+                    setEdited({ ...edited, [field]: Number(e.target.value) || 0 })
+                  }
+                  className="w-full h-10 px-3 rounded-xl bg-[#090D16] border border-white/15 text-white font-tabular text-sm sm:text-xs focus:outline-none focus:border-cyan-400"
+                />
+              </label>
+            ))}
           </div>
 
           {/* Focus Suggestions */}
@@ -240,24 +206,25 @@ export function NextBlockDraftModal({
                 <div key={idx} className="flex items-center gap-2">
                   <input
                     type="text"
+                    aria-label={`Focus suggestion ${idx + 1}`}
                     value={item}
                     onChange={(e) => {
                       const next = [...edited.focusSuggestions];
                       next[idx] = e.target.value;
                       setEdited({ ...edited, focusSuggestions: next });
                     }}
-                    className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-[#090D16] border border-white/10 text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
+                    className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#090D16] border border-white/10 text-sm sm:text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
                   />
                   <button
                     type="button"
-                    aria-label="Remove focus suggestion"
+                    aria-label={`Remove focus suggestion ${idx + 1}`}
                     onClick={() =>
                       setEdited({
                         ...edited,
                         focusSuggestions: edited.focusSuggestions.filter((_, i) => i !== idx),
                       })
                     }
-                    className="w-9 h-9 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-200 flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-10 h-10 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-200 flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -267,6 +234,7 @@ export function NextBlockDraftModal({
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                aria-label="New focus suggestion"
                 placeholder="Add a focus note for this block..."
                 value={newFocus}
                 onChange={(e) => setNewFocus(e.target.value)}
@@ -276,12 +244,12 @@ export function NextBlockDraftModal({
                     handleAddFocus();
                   }
                 }}
-                className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-[#090D16] border border-white/10 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#090D16] border border-white/10 text-sm sm:text-xs text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-cyan-400"
               />
               <button
                 type="button"
                 onClick={handleAddFocus}
-                className="h-9 px-3 rounded-xl bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                className="h-10 px-3.5 rounded-xl bg-white/8 hover:bg-white/14 text-cyan-200 border border-white/10 text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add
@@ -297,10 +265,11 @@ export function NextBlockDraftModal({
               </h3>
               <input
                 type="search"
+                aria-label="Filter exercises"
                 placeholder="Filter exercises..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full sm:w-56 h-9 px-3 rounded-xl bg-[#090D16] border border-white/10 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                className="w-full sm:w-56 h-10 px-3 rounded-xl bg-[#090D16] border border-white/10 text-sm sm:text-xs text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-cyan-400"
               />
             </div>
 
@@ -353,11 +322,47 @@ export function NextBlockDraftModal({
                           </p>
                         )}
 
+                        <label className="block text-[10px] text-slate-400 space-y-0.5">
+                          <span>Variation</span>
+                          <select
+                            aria-label={`Variation for ${ex.baseExerciseName}`}
+                            value={ex.activeVariationId}
+                            onChange={(e) => {
+                              const nextId = e.target.value;
+                              if (nextId === 'custom') return;
+                              const nextVar = getVariationsForSlot(ex.exerciseId).find(
+                                (v) => v.id === nextId
+                              );
+                              if (!nextVar) return;
+                              updateExercise(ex.exerciseId, {
+                                activeVariationId: nextVar.id,
+                                exerciseName: nextVar.name,
+                                customVariationName: undefined,
+                                loadMode: nextVar.loadMode,
+                                incrementLb:
+                                  nextVar.loadMode === 'Bodyweight' ? null : nextVar.incrementLb,
+                                startingTopLoadLb:
+                                  nextVar.loadMode === 'Bodyweight' ? null : ex.startingTopLoadLb,
+                              });
+                            }}
+                            className="w-full h-10 px-2.5 rounded-lg bg-[#090D16] border border-white/15 text-sm sm:text-xs text-white focus:outline-none focus:border-cyan-400"
+                          >
+                            {ex.activeVariationId === 'custom' && (
+                              <option value="custom">{ex.exerciseName} (Custom)</option>
+                            )}
+                            {getVariationsForSlot(ex.exerciseId).map((v) => (
+                              <option key={v.id} value={v.id}>
+                                {v.name} ({v.loadMode})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
                         <div className="grid grid-cols-2 gap-2">
                           <label className="text-[10px] text-slate-400 space-y-0.5">
                             <span>Starting load (lb)</span>
                             {ex.loadMode === 'Bodyweight' ? (
-                              <div className="h-9 px-3 rounded-lg bg-white/[0.04] border border-white/10 flex items-center text-xs text-slate-400">
+                              <div className="h-10 px-3 rounded-lg bg-white/[0.04] border border-white/10 flex items-center text-xs text-slate-400">
                                 Bodyweight
                               </div>
                             ) : (
@@ -372,7 +377,7 @@ export function NextBlockDraftModal({
                                     startingTopLoadLb: raw === '' ? null : Number(raw),
                                   });
                                 }}
-                                className="w-full h-9 px-2.5 rounded-lg bg-[#090D16] border border-white/15 text-xs font-tabular text-white focus:outline-none focus:border-cyan-400"
+                                className="w-full h-10 px-2.5 rounded-lg bg-[#090D16] border border-white/15 text-sm sm:text-xs font-tabular text-white focus:outline-none focus:border-cyan-400"
                               />
                             )}
                           </label>
@@ -388,7 +393,7 @@ export function NextBlockDraftModal({
                                   startingFinalReps: Math.max(1, Number(e.target.value) || 1),
                                 })
                               }
-                              className="w-full h-9 px-2.5 rounded-lg bg-[#090D16] border border-white/15 text-xs font-tabular text-white focus:outline-none focus:border-cyan-400"
+                              className="w-full h-10 px-2.5 rounded-lg bg-[#090D16] border border-white/15 text-sm sm:text-xs font-tabular text-white focus:outline-none focus:border-cyan-400"
                             />
                           </label>
                         </div>
@@ -403,7 +408,11 @@ export function NextBlockDraftModal({
 
         {/* Sticky Footer */}
         <div className="px-4 sm:px-5 py-3.5 border-t border-white/10 bg-[#111827] space-y-2 shrink-0">
-          {error && <p className="text-xs text-rose-300 font-semibold">{error}</p>}
+          {error && (
+            <p role="alert" className="text-xs text-rose-300 font-semibold">
+              {error}
+            </p>
+          )}
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"

@@ -237,6 +237,22 @@ function maxOrNull(vals: Array<number | null>): number | null {
 
 /** The most sets, planned and added, an exercise can have in one workout. */
 export const MAX_SETS_PER_EXERCISE = 8;
+/** Maximum allowed baseline final-set rep target. */
+export const MAX_TARGET_FINAL_REPS = 50;
+
+export function normalizeTargetFinalReps(value: unknown): number | undefined {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_TARGET_FINAL_REPS
+    ? value
+    : undefined;
+}
+
+export function isAllPlannedLogged(ep: ComputedExercisePlan): boolean {
+  const planned = ep.sets.slice(0, ep.planSets);
+  return ep.planSets > 0 && planned.length === ep.planSets && planned.every((s) => s.isLogged);
+}
 
 /** Keeps a weight at or under a limit; a null limit means none applies. */
 function fmtLoadCompact(lb: number | null): string {
@@ -1143,12 +1159,7 @@ export function computeWorkbook(
 
       const isRegularWeek = kind === 'training' && (phase === 'Introduce' || phase === 'Build');
       const configBaseFinalReps =
-        typeof config.targetFinalReps === 'number' &&
-        Number.isInteger(config.targetFinalReps) &&
-        config.targetFinalReps >= 1 &&
-        config.targetFinalReps <= 50
-          ? config.targetFinalReps
-          : ex.targetFinalReps;
+        normalizeTargetFinalReps(config.targetFinalReps) ?? ex.targetFinalReps;
       const carriedRepTarget = isSessionSwap
         ? ex.targetFinalReps
         : (carriedRepTargetByTrack.get(comparableTrackKey) ?? configBaseFinalReps);
@@ -2885,14 +2896,11 @@ export function computeWorkbook(
   const isLoggedComparablePlan = (ep: ComputedExercisePlan): boolean => {
     const isReg = ep.phase === 'Introduce' || ep.phase === 'Build';
     const isBw = ep.loadMode === 'Bodyweight';
-    const planned = ep.sets.slice(0, ep.planSets);
     return (
       isReg &&
       !ep.isSessionSwap &&
       ep.calendarDay !== null &&
-      ep.planSets > 0 &&
-      planned.length === ep.planSets &&
-      planned.every((s) => s.isLogged) &&
+      isAllPlannedLogged(ep) &&
       ep.finalReps !== null &&
       ep.finalRpe !== null &&
       ep.finalRpeSource !== null &&
@@ -3057,7 +3065,8 @@ export function computeWorkbook(
     const latest = e1rmEntries.length > 0 ? e1rmEntries[e1rmEntries.length - 1] : null;
     const firstE1rmLb = first?.bestE1rmLb != null ? excelRound(first.bestE1rmLb, 1) : null;
     const latestE1rmLb = latest?.bestE1rmLb != null ? excelRound(latest.bestE1rmLb, 1) : null;
-    const bestE1rmLb = ms.bestLoggedE1rm !== null ? excelRound(ms.bestLoggedE1rm, 1) : null;
+    const rawBestE1rm = maxOrNull(e1rmEntries.map((ep) => ep.bestE1rmLb));
+    const bestE1rmLb = rawBestE1rm !== null ? excelRound(rawBestE1rm, 1) : null;
     return {
       id,
       exerciseId,
@@ -3074,7 +3083,7 @@ export function computeWorkbook(
         e1rmEntries.length >= 2 && firstE1rmLb !== null && latestE1rmLb !== null
           ? excelRound(latestE1rmLb - firstE1rmLb, 1)
           : null,
-      pctOfGoal: ms.pctOfGoal,
+      pctOfGoal: bestE1rmLb !== null && ms.goalLb > 0 ? bestE1rmLb / ms.goalLb : null,
       isMaintaining: ms.isMaintaining,
       bestWorkingSetOverall: ms.bestWorkingSetOverall,
       bestWorkingSetAtGoal: ms.bestWorkingSetAtGoal,
@@ -3178,17 +3187,9 @@ export function computeWorkbook(
     const activeTrackKey = activeEp
       ? `${exerciseId}|${activeEp.comparableTrackKey}`
       : '';
-    let qualifying = activeTrackKey
+    const qualifying = activeTrackKey
       ? (forecastHistoryByExTrack.get(activeTrackKey) ?? [])
       : [];
-    if (qualifying.length === 0 && activeEp?.tracksE1rm) {
-      const prefix = `${exerciseId}|`;
-      for (const [k, list] of forecastHistoryByExTrack.entries()) {
-        if (k.startsWith(prefix) && list.length > 0) {
-          qualifying = list;
-        }
-      }
-    }
 
     if (ms.isMaintaining) {
       return {
@@ -3214,12 +3215,29 @@ export function computeWorkbook(
     const activeVarNoRack = activeEp
       ? getVariationNoRackLift(exerciseId, activeEp.activeVariationId)
       : undefined;
+    const activeCap = activeEp
+      ? resolveEquipmentCap({
+          gym: activeEp.gym,
+          loadMode: activeEp.loadMode,
+          equipment: activeEp.variationEquipment,
+          name: activeEp.exerciseName,
+          noRackLift: activeVarNoRack,
+          incrementLb: activeEp.incrementLb,
+          limits: assumptions,
+          referenceLb: activeEp.baseTopLb ?? goalLb,
+        })
+      : NO_EQUIPMENT_CAP;
+    const cappedBelowGoal =
+      activeCap.kind !== 'none' &&
+      activeCap.limitLb !== null &&
+      goalLb > activeCap.limitLb;
     const isUnattainable =
       goalLb <= 0 ||
       !activeEp ||
       !activeEp.tracksE1rm ||
       activeEp.loadMode !== 'Total' ||
-      Boolean(activeVarNoRack);
+      Boolean(activeVarNoRack) ||
+      cappedBelowGoal;
 
     if (isUnattainable) {
       return {
@@ -3240,9 +3258,11 @@ export function computeWorkbook(
         assumptions: baseAssumptions,
         reason: activeVarNoRack
           ? `Current variation (${activeEp?.exerciseName}) is a no-rack lift and does not track toward the ${fmtLoadCompact(goalLb)} lb goal.`
-          : goalLb <= 0
-            ? 'Set a positive goal weight to enable trend forecasting.'
-            : `Current variation does not track toward the ${fmtLoadCompact(goalLb)} lb barbell goal.`,
+          : cappedBelowGoal
+            ? `Active equipment limit (${activeCap.reason ?? `${fmtLoadCompact(activeCap.limitLb)} lb cap`}) is below the ${fmtLoadCompact(goalLb)} lb goal.`
+            : goalLb <= 0
+              ? 'Set a positive goal weight to enable trend forecasting.'
+              : `Current variation does not track toward the ${fmtLoadCompact(goalLb)} lb barbell goal.`,
       };
     }
 

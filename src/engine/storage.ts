@@ -5,6 +5,7 @@ import {
   createDefaultTrainingState,
 } from '../data/templateData';
 import { sanitizeNoRackLimits, sanitizeTargetOverride } from './gymRules';
+import { normalizeTargetFinalReps } from './calculations';
 import { clampRestSeconds } from './restTimer';
 import { sanitizeSchedule } from './schedule';
 import type {
@@ -262,11 +263,8 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
         ...(typeof candidate.restSecOverride === 'number' && Number.isFinite(candidate.restSecOverride)
           ? { restSecOverride: clampRestSeconds(candidate.restSecOverride) }
           : {}),
-        ...(typeof candidate.targetFinalReps === 'number' &&
-        Number.isInteger(candidate.targetFinalReps) &&
-        candidate.targetFinalReps >= 1 &&
-        candidate.targetFinalReps <= 50
-          ? { targetFinalReps: candidate.targetFinalReps }
+        ...(normalizeTargetFinalReps(candidate.targetFinalReps) !== undefined
+          ? { targetFinalReps: normalizeTargetFinalReps(candidate.targetFinalReps) }
           : {}),
       };
     }

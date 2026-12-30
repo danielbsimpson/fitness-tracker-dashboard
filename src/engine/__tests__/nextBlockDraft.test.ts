@@ -256,4 +256,16 @@ describe('Reassess draft next-block generator and confirmation (#31)', () => {
     expect(b2CrunchW1.targetFinalReps).toBe(15);
     expect(b2CrunchW1.isTargetOverridden).toBe(false);
   });
+
+  it('assigns maxBlockNumber + 1 when drafting from an older block after Block 2 already exists', () => {
+    const store = makeStore(createDefaultTrainingState());
+    const d2 = generateNextBlockDraft(store, 'block-1');
+    const { nextStore } = confirmNextBlockDraft(store, d2, 2000);
+    expect(nextStore.blocks.map((b) => b.id)).toEqual(['block-1', 'block-2']);
+
+    const d3FromBlock1 = generateNextBlockDraft(nextStore, 'block-1');
+    expect(d3FromBlock1.blockNumber).toBe(3);
+    expect(d3FromBlock1.draftBlockId).toBe('block-3');
+    expect(d3FromBlock1.alreadyGeneratedBlockId).toBeNull();
+  });
 });
