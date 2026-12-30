@@ -858,9 +858,9 @@ export function createDefaultTrainingState(): TrainingState {
 
 export const GUIDE_STEPS: Array<{ step: string; detail: string }> = [
   {step:'1. Set up in More',detail:'In Training settings, choose your Week 1 Monday and check your heart rate zones. Set your goals and review your equipment and starting loads.'},
-  {step:'2. Review your Program',detail:'Choose a week and open a workout by date. Week 0 is an optional warm-up. Use Workout options on Today to schedule a break or vacation.'},
-  {step:'3. Train on Today',detail:'Start with strength or cardio. Enter weight, reps and effort (RPE). Use reps and effort for bodyweight sets. Exercise options include swaps and planned values.'},
-  {step:'4. Finish your workout',detail:'Review missing sets and cardio before confirming. Open the recap again from Today.'},
+  {step:'2. Review your Program',detail:'Choose a week and open a workout by date. Week 0 is an optional warm-up. Use Break Day on Today. Open Details and expand the week to undo a break.'},
+  {step:'3. Train on Today',detail:'Run the cardio timer or enter minutes manually. Log weight, reps and effort (RPE). The next exercise opens when all sets are logged.'},
+  {step:'4. Finish your workout',detail:'Review your workout after the last exercise, or choose Done in Details to finish early. Open the recap again from Today.'},
   {step:'5. Check Recovery',detail:'Use Garmin Daily for readings and Treadmill Tests for fixed-workload comparisons. Leave missing measurements blank.'},
   {step:'6. Review Progress',detail:'Check completed workouts, actual lifts and estimates. Explore weekly trends and the roadmap.'},
 ];

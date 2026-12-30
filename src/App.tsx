@@ -75,6 +75,7 @@ import type {
   MultiBlockWorkbookState,
   NextBlockDraft,
   NextTargetOverride,
+  IntervalProtocol,
   SessionLogInput,
   SetLogInput,
   TrainingState,
@@ -645,13 +646,86 @@ export default function App() {
     [startRest, toggleRest, adjustRest, resetRest]
   );
 
-  const handleLaunchIntervalTimer = useCallback(() => {
-    timers.loadProtocol(suggestedWeekProtocol, false);
+  // Only a timer launched from a workout can log automatically to that workout.
+  const cardioTimer = useRef<{
+    blockId: string;
+    demo: boolean;
+    key: string;
+    protocol: IntervalProtocol;
+    skipped: boolean;
+  } | null>(null);
+  const interval = timers.intervalState;
+  const handleLaunchIntervalTimer = (protocol = suggestedWeekProtocol) => {
+    const key = sessionKey(selectedWeek, selectedDay);
+    const owner = cardioTimer.current;
+    if (
+      !owner ||
+      owner.key !== key ||
+      owner.blockId !== currentBlock.id ||
+      owner.demo !== isDemoMode ||
+      owner.protocol.id !== protocol.id ||
+      interval.completed
+    ) {
+      cardioTimer.current = {
+        blockId: currentBlock.id,
+        demo: isDemoMode,
+        key,
+        protocol,
+        skipped: false,
+      };
+      timers.loadProtocol(protocol);
+    }
     setTimerMode('interval');
     setTimerOpen(true);
-  }, [timers, suggestedWeekProtocol]);
+  };
+
+  useEffect(() => {
+    const owner = cardioTimer.current;
+    if (!owner) return;
+    if (
+      owner.blockId !== currentBlock.id ||
+      owner.demo !== isDemoMode ||
+      owner.protocol !== interval.protocol
+    ) {
+      cardioTimer.current = null;
+      return;
+    }
+    const session = computed.sessions.find((s) => s.key === owner.key);
+    if (!session?.calendarDay || session.status === 'Done' || session.status === 'Skipped') {
+      cardioTimer.current = null;
+      return;
+    }
+    if (interval.running && !session.status)
+      handleUpdateSession(owner.key, { status: 'In progress' });
+    if (!interval.completed) return;
+    cardioTimer.current = null;
+    if (owner.skipped || session.actualMin !== null) return;
+    handleUpdateSession(owner.key, {
+      actualMin: owner.protocol.totalMinutes,
+      actualMode: session.actualMode || session.plannedCardio,
+    });
+    if (
+      activeTab === 'today' &&
+      timerMode === 'interval' &&
+      owner.key === sessionKey(selectedWeek, selectedDay)
+    )
+      setTimerOpen(false);
+  }, [
+    interval.protocol,
+    interval.running,
+    interval.completed,
+    computed.sessions,
+    currentBlock.id,
+    isDemoMode,
+    handleUpdateSession,
+    activeTab,
+    timerMode,
+    selectedWeek,
+    selectedDay,
+  ]);
 
   const handleLaunchTreadmillTimer = useCallback(() => {
+    cardioTimer.current = null;
     timers.loadProtocol(treadmillProtocol, false);
     setTimerMode('interval');
     setTimerOpen(true);
@@ -693,6 +767,13 @@ export default function App() {
     ? null
     : (runningTimerSec ?? (isRestPaused ? timers.rest.remainingSec : null));
 
+  const phaseDetails = (
+    <ActivePhaseBanner
+      assumptions={state.assumptions}
+      week={selectedWeek}
+      vo2Milestone={computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')}
+    />
+  );
   return (
     <NavShell
       activeTab={activeTab}
@@ -717,32 +798,9 @@ export default function App() {
       viewedBlockId={currentBlock.id}
       onSelectViewedBlock={handleSelectViewedBlock}
     >
-      {!prefs.onboardingDismissed && (activeTab === 'today' || activeTab === 'more') && (
-        <aside className="rounded-xl bg-cyan-400/10 px-3 py-2 text-sm flex items-center gap-2 mb-2">
-          <p>
-            Set your start date in More → Training settings. Choose a workout on Today to begin.
-          </p>
-          <button
-            className="text-cyan-200 font-semibold"
-            onClick={() => setPrefs((p) => ({ ...p, onboardingDismissed: true }))}
-          >
-            Dismiss
-          </button>
-        </aside>
-      )}
-      {activeTab === 'today' && (
-        <details className="mb-2 text-sm text-slate-300">
-          <summary>Phase details</summary>
-          <ActivePhaseBanner
-            assumptions={state.assumptions}
-            week={selectedWeek}
-            vo2Milestone={computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')}
-          />
-        </details>
-      )}
-
       {activeTab === 'today' && selectedWeekInfo.kind === 'vacation' && (
         <VacationWeekView
+          phaseDetails={phaseDetails}
           computed={computed}
           week={selectedWeek}
           day={selectedDay}
@@ -754,6 +812,7 @@ export default function App() {
 
       {activeTab === 'today' && selectedWeekInfo.kind !== 'vacation' && (
         <TodayView
+          phaseDetails={phaseDetails}
           restDate={
             restDay
               ? computed.garminDays.find((d) => d.dayIndex === today.dayIndex)?.dateLabel
@@ -786,7 +845,7 @@ export default function App() {
           onRemoveAddedSet={handleRemoveAddedSet}
           onUpdateExerciseNote={handleUpdateExerciseNote}
           onLaunchIntervalTimer={handleLaunchIntervalTimer}
-          onLaunchTreadmillTimer={handleLaunchTreadmillTimer}
+          onLaunchTreadmillTimer={() => handleLaunchIntervalTimer(treadmillProtocol)}
           rest={timers.rest}
           restControls={restControls}
           exerciseConfigs={state.exerciseConfigs}
@@ -824,7 +883,9 @@ export default function App() {
             currentBlockName={currentBlock.name}
             onOpenNextBlockDraft={handleOpenNextBlockDraft}
             newerBlockName={newerBlock?.name ?? null}
-            onJumpToNewerBlock={newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined}
+            onJumpToNewerBlock={
+              newerBlock ? () => handleSelectViewedBlock(newerBlock.id) : undefined
+            }
           />
         )}
 
@@ -897,6 +958,19 @@ export default function App() {
         )}
       </Suspense>
 
+      {!prefs.onboardingDismissed && (activeTab === 'today' || activeTab === 'more') && (
+        <aside className="mt-3 rounded-xl bg-cyan-400/10 px-3 py-2 text-sm flex items-center gap-2 mb-2">
+          <p>
+            Set your start date in More → Training settings. Choose a workout on Today to begin.
+          </p>
+          <button
+            className="text-cyan-200 font-semibold"
+            onClick={() => setPrefs((p) => ({ ...p, onboardingDismissed: true }))}
+          >
+            Dismiss
+          </button>
+        </aside>
+      )}
       <NextBlockDraftModal
         draft={nextBlockDraft}
         onClose={() => setNextBlockDraft(null)}
@@ -945,10 +1019,19 @@ export default function App() {
         onToggleRest={timers.toggleRest}
         onAdjustRest={timers.adjustRest}
         onResetRest={timers.resetRest}
-        onLoadProtocol={timers.loadProtocol}
+        onLoadProtocol={(protocol, start) => {
+          cardioTimer.current = null;
+          timers.loadProtocol(protocol, start);
+        }}
         onToggleInterval={timers.toggleInterval}
-        onSkipIntervalStep={timers.skipIntervalStep}
-        onResetInterval={timers.resetInterval}
+        onSkipIntervalStep={() => {
+          if (cardioTimer.current) cardioTimer.current.skipped = true;
+          timers.skipIntervalStep();
+        }}
+        onResetInterval={() => {
+          if (cardioTimer.current) cardioTimer.current.skipped = false;
+          timers.resetInterval();
+        }}
         suggestedWeekProtocol={suggestedWeekProtocol}
         treadmillProtocol={treadmillProtocol}
         autoStartRest={prefs.autoStartRestTimer}

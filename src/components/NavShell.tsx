@@ -279,53 +279,6 @@ export function NavShell({
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {isDemoMode && (
-          <div className="bg-amber-500/15 border-b border-amber-400/65 px-4 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm">
-            <div className="flex items-center gap-2 text-amber-100 font-medium min-w-0">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
-              <span>
-                <strong>Sample Data Preview</strong> — your real logs are safely stashed.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={onExitDemo}
-              className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-semibold border border-amber-400/65 cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-              Exit Preview
-            </button>
-          </div>
-        )}
-
-        {showSignInHint && syncStatus === 'signed-out' && !isDemoMode && (
-          <div className="bg-cyan-500/12 border-b border-cyan-400/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-cyan-100 min-w-0">
-              <Cloud className="w-4 h-4 shrink-0 text-cyan-200" aria-hidden="true" />
-              <span className="truncate sm:whitespace-normal">
-                Sign in to auto-save &amp; sync workouts across phone &amp; desktop.
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs hover:bg-cyan-300 cursor-pointer"
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                onClick={onDismissSignInHint}
-                aria-label="Dismiss sign-in hint"
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-cyan-100 hover:bg-[#161D2E] cursor-pointer"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Mobile Sticky Top Header */}
         <header className="lg:hidden sticky top-0 z-30 glass-nav border-b border-slate-500/35 px-3 safe-pt pb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -374,6 +327,53 @@ export function NavShell({
             </button>
           </div>
         </header>
+
+        {isDemoMode && (
+          <div className="bg-amber-500/15 border-b border-amber-400/65 px-4 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 text-amber-100 font-medium min-w-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <span>
+                <strong>Sample Data Preview</strong> — your real logs are safely stashed.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onExitDemo}
+              className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 font-semibold border border-amber-400/65 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+              Exit Preview
+            </button>
+          </div>
+        )}
+
+        {showSignInHint && syncStatus === 'signed-out' && !isDemoMode && (
+          <div className="bg-cyan-500/12 border-b border-cyan-400/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-cyan-100 min-w-0">
+              <Cloud className="w-4 h-4 shrink-0 text-cyan-200" aria-hidden="true" />
+              <span className="truncate sm:whitespace-normal">
+                Sign in to auto-save &amp; sync workouts across phone &amp; desktop.
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs hover:bg-cyan-300 cursor-pointer"
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={onDismissSignInHint}
+                aria-label="Dismiss sign-in hint"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-cyan-100 hover:bg-[#161D2E] cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {showBlockSwitcher && (
           <div className="lg:hidden px-3 py-2 border-b border-slate-500/35 bg-[#080B13] flex items-center justify-between gap-2">

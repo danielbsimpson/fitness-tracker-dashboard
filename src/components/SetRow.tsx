@@ -37,7 +37,7 @@ interface SetRowProps {
   /** Logs an incomplete set, filling gaps from the plan. */
   onLogSet: (rpe?: number, confirmRpe?: boolean) => void;
   /** The user finished typing a new set in and left or confirmed the row. */
-  onTypedSetLogged: (collapseCard?: boolean) => void;
+  onTypedSetLogged: () => void;
   /** Confirms an estimated RPE value without reopening edit inputs. */
   onConfirmRpe: () => void;
   /** Takes the set away. Only sets the user added can be removed. */
@@ -70,10 +70,10 @@ export function SetRow({
     if (isFolded) isNewSet.current = false;
   });
 
-  const announceTypedSet = (collapseCard = false) => {
+  const announceTypedSet = () => {
     if (!latest.current.isLogged || !isNewSet.current) return;
     isNewSet.current = false;
-    latest.current.onTypedSetLogged(collapseCard);
+    latest.current.onTypedSetLogged();
   };
   const cancelSettle = () => {
     if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
@@ -175,7 +175,7 @@ export function SetRow({
     if (set.hasValidationError) return;
     if (set.isLogged) {
       // Values are already saved via onUpdate; confirm and fold without clearing RPE
-      announceTypedSet(true);
+      announceTypedSet();
     } else {
       const willBeLogged =
         (isBw || set.actualLb !== null || set.planLb !== null) &&

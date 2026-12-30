@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { TodayView } from '../../views/TodayView';
 import { createDefaultTrainingState } from '../../data/templateData';
-import { computeWorkbook } from '../../engine/calculations';
+import { markBreakDay, removeBreakDay } from '../../engine/schedule';
+import { computeWorkbook, sessionKey } from '../../engine/calculations';
 
 function renderToday(extra: Partial<React.ComponentProps<typeof TodayView>> = {}) {
   const computed = computeWorkbook(createDefaultTrainingState());
@@ -13,21 +14,70 @@ function renderToday(extra: Partial<React.ComponentProps<typeof TodayView>> = {}
     breakSlots: [],
     exerciseConfigs: {},
     rest: {},
-    restControls: {start:()=>{},toggle:()=>{},adjust:()=>{},reset:()=>{}},
+    restControls: { start: () => {}, toggle: () => {}, adjust: () => {}, reset: () => {} },
     ...extra,
   };
   return renderToStaticMarkup(<TodayView {...(props as React.ComponentProps<typeof TodayView>)} />);
 }
 
-it('offers Start and workout options on a scheduled day', () => {
-  const html = renderToday();
-  expect(html.includes('Start Workout')).toBe(true);
-  expect(html).toContain('Workout options');
-});
-it('labels the current prescription and separates exercise options from set entry', () => {
-  const html = renderToday();
-  for (const label of ['Exercise options', 'Weight', 'Reps', 'RPE', 'Current set'])
+it('opens directly on cardio with the week and phase inside Details', () => {
+  const html = renderToday({ week: 0, day: 'Tuesday', onMarkBreakDay: () => {} });
+  expect(html).toContain('Tuesday - Easy Muay Thai - Push');
+  for (const label of [
+    'Details',
+    'Week 0',
+    'Phase',
+    'Break Day',
+    'Actual min',
+    'Barbell bench press',
+  ])
     expect(html.includes(label)).toBe(true);
+  for (const label of [
+    'Start Workout',
+    'Resume Workout',
+    'Cardio first',
+    '>Finish<',
+    'Current set',
+  ])
+    expect(html.includes(label)).toBe(false);
+});
+
+it('opens just the first remaining lift after cardio and leaves completed sessions folded', () => {
+  const state = createDefaultTrainingState();
+  const key = sessionKey(1, 'Monday');
+  const log = {
+    actualMin: 30,
+    actualMode: '',
+    avgHr: null,
+    hardMin: null,
+    notes: '',
+    status: 'In progress' as const,
+  };
+  state.sessionLogs[key] = log;
+  const html = renderToday({ computed: computeWorkbook(state) });
+  expect(html.match(/Current set/g)).toHaveLength(1);
+  for (const label of ['Exercise options', 'Weight', 'Reps', 'RPE'])
+    expect(html.includes(label)).toBe(true);
+  state.sessionLogs[key] = { ...log, status: 'Done' };
+  expect(renderToday({ computed: computeWorkbook(state) }).includes('Current set')).toBe(false);
+});
+
+it('shows the moved weekday and allows undo from the week plan', () => {
+  const shifted = markBreakDay(createDefaultTrainingState(), 0, 'Tuesday');
+  const html = renderToday({
+    week: 0,
+    day: 'Tuesday',
+    breakSlots: [1],
+    computed: computeWorkbook(shifted),
+  });
+  expect(html.includes('Wednesday - Easy Muay Thai - Push')).toBe(true);
+  expect(html.includes('Undo Tuesday break')).toBe(true);
+  const restored = removeBreakDay(shifted, 0, 'Tuesday');
+  expect(
+    renderToday({ week: 0, day: 'Tuesday', computed: computeWorkbook(restored) }).includes(
+      'Tuesday - Easy Muay Thai - Push'
+    )
+  ).toBe(true);
 });
 
 it('offers day selection instead of Start on a rest day', () => {

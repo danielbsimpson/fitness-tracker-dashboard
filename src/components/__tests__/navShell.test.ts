@@ -105,6 +105,24 @@ describe('plain-language navigation and accessible shell', () => {
     expect(hintHtml).toContain('min-w-[44px]');
   });
 
+  it('renders the mobile safe-area header before top banners so they stay below the status bar', () => {
+    const hintHtml = renderToStaticMarkup(
+      createElement(NavShell, { ...baseProps, showSignInHint: true })
+    );
+    const hintHeaderIdx = hintHtml.indexOf('<header');
+    expect(hintHeaderIdx).toBeGreaterThan(-1);
+    expect(hintHtml.slice(hintHeaderIdx)).toContain('safe-pt');
+    expect(hintHeaderIdx).toBeLessThan(hintHtml.indexOf('aria-label="Dismiss sign-in hint"'));
+
+    const demoHtml = renderToStaticMarkup(
+      createElement(NavShell, { ...baseProps, isDemoMode: true })
+    );
+    const demoHeaderIdx = demoHtml.indexOf('<header');
+    expect(demoHeaderIdx).toBeGreaterThan(-1);
+    expect(demoHtml.slice(demoHeaderIdx)).toContain('safe-pt');
+    expect(demoHeaderIdx).toBeLessThan(demoHtml.indexOf('Exit Preview'));
+  });
+
   it('pairs icon and text label for every sync status state', () => {
     const statuses: Array<{ status: SyncStatus; text: string }> = [
       { status: 'synced', text: 'Synced' },

@@ -1,10 +1,11 @@
 import { ArrowRight, Palmtree, RotateCcw } from 'lucide-react';
-import { WeekDayPicker } from '../components/WeekDayPicker';
+import { WeekDayPicker, WorkoutHeadline } from '../components/WeekDayPicker';
 import { addUtcDays, formatDayMonthLabel } from '../engine/calculations';
 import { describeWeek, returnWeekId } from '../engine/schedule';
 import type { ComputedWorkbook, DayOfWeek } from '../engine/types';
 
 interface VacationWeekViewProps {
+  phaseDetails: React.ReactNode;
   computed: ComputedWorkbook;
   week: number;
   day: DayOfWeek;
@@ -15,6 +16,7 @@ interface VacationWeekViewProps {
 
 /** Stands in for Today's workout during a vacation week, which has none. */
 export function VacationWeekView({
+  phaseDetails,
   computed,
   week,
   day,
@@ -30,13 +32,19 @@ export function VacationWeekView({
 
   return (
     <div className="space-y-5">
-      <WeekDayPicker
-        computed={computed}
-        week={week}
-        day={day}
-        breakSlots={[]}
-        onSelectWeekDay={onSelectWeekDay}
-        onJumpToToday={onJumpToToday}
+      <WorkoutHeadline
+        title="Vacation week"
+        phase={phaseDetails}
+        picker={
+          <WeekDayPicker
+            computed={computed}
+            week={week}
+            day={day}
+            breakSlots={[]}
+            onSelectWeekDay={onSelectWeekDay}
+            onJumpToToday={onJumpToToday}
+          />
+        }
       />
 
       <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-br from-orange-500/15 via-amber-500/8 to-transparent border border-orange-400/30 space-y-4">
@@ -81,14 +89,17 @@ export function VacationWeekView({
             See return week
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
-          <details><summary>Workout options</summary><button
-            type="button"
-            onClick={() => onRemoveVacation(trainingWeek)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/6 hover:bg-white/12 text-slate-200 border border-white/10 cursor-pointer min-h-[44px]"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Undo Vacation Week
-          </button></details>
+          <details>
+            <summary>Workout options</summary>
+            <button
+              type="button"
+              onClick={() => onRemoveVacation(trainingWeek)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/6 hover:bg-white/12 text-slate-200 border border-white/10 cursor-pointer min-h-[44px]"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Undo Vacation Week
+            </button>
+          </details>
         </div>
       </div>
     </div>

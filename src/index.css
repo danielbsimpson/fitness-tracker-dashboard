@@ -31,7 +31,7 @@
   }
 
   html {
-    scroll-padding-top: 4.5rem;
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
     scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
   }
 
@@ -165,7 +165,7 @@
   }
 
   .safe-pt {
-    padding-top: max(0.5rem, env(safe-area-inset-top));
+    padding-top: calc(0.5rem + env(safe-area-inset-top));
   }
 
   .safe-main-pb {
