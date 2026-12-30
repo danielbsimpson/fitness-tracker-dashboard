@@ -109,7 +109,7 @@ export function SegmentedTabs<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-[#090D16] border border-slate-500 overflow-x-auto no-scrollbar">
+    <div className="inline-flex flex-wrap max-w-full w-full sm:w-auto p-1 rounded-xl bg-[#090D16] border border-slate-500 overflow-x-auto no-scrollbar">
       {options.map((opt) => {
         const active = opt.id === value;
         return (

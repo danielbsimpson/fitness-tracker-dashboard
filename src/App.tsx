@@ -774,7 +774,7 @@ export default function App() {
       )}
 
       {activeTab === 'plan' && (
-        <PlanView
+        <PlanView selectedWeek={selectedWeek}
           computed={computed}
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}

@@ -234,3 +234,13 @@ main :focus {scroll-margin-block: 12rem}
 @media(max-width:360px){.set-entry > .grid {grid-template-columns:repeat(auto-fit,minmax(75px,1fr))}}
 .session-dialog {margin:auto;width:min(94vw,32rem);max-height:90dvh;background:#0d1320;color:white;border-radius:1.5rem;overflow-wrap:anywhere}
 .session-dialog::backdrop {background:#03060ec9}
+.history-heading {display:none}
+@media(max-width:767px){
+ .history,.history tbody,.history tr,.history td {display:block;white-space:normal;width:100%;max-width:none;overflow-wrap:anywhere}
+ .history thead,.history tr[data-expanded=false] > [data-field] {display:none}
+ .history td {padding:.5rem 1rem;font-size:.875rem}
+ .history td[data-field]::before {content:attr(data-field);display:block;color:#a5b4ca;font-size:.8rem}
+ .history td :is(input,select) {width:100%}
+ .history tr {border-bottom:1px solid #334155}
+ div:has(> table.history) {max-height:none;overflow:visible}
+}
