@@ -296,6 +296,7 @@ export function WeekDayPicker({
 }
 
 interface WorkoutHeadlineProps {
+  artwork?: string;
   title: string;
   picker: ReactNode;
   phase: ReactNode;
@@ -306,6 +307,7 @@ interface WorkoutHeadlineProps {
 }
 
 export function WorkoutHeadline({
+  artwork,
   title,
   picker,
   phase,
@@ -318,34 +320,45 @@ export function WorkoutHeadline({
   const detailsId = useId();
 
   return (
-    <section className="glass-card rounded-[var(--alpine-panel-radius)]">
-      <div className="alpine-session p-4 sm:p-[22px]">
+    <section className="session-panel glass-card rounded-[var(--alpine-panel-radius)]">
+      <div className="alpine-session p-4 sm:p-[22px]" data-illustrated={artwork ? true : undefined}>
         <h2 className="alpine-today-title">{title}</h2>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {gymControl}
-          {onBreak && (
-            <button
-              type="button"
-              onClick={onBreak}
-              className="inline-flex items-center gap-2 min-h-[44px] rounded-full px-3.5 text-xs sm:text-sm font-semibold text-[#eaca9f] bg-[#101b2a]/60 hover:bg-[#101b2a]/80 border border-[var(--alpine-muted)]/30 cursor-pointer"
-            >
-              <Coffee className="size-4 shrink-0" aria-hidden="true" />
-              Break Day
-            </button>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            {picker}
-            <button
-              type="button"
-              aria-expanded={detailsOpen}
-              aria-controls={detailsId}
-              onClick={() => setDetailsOpen((open) => !open)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] rounded-full px-3 text-xs sm:text-sm font-semibold text-[var(--alpine-text)] bg-obsidian/60 hover:bg-obsidian/80 border border-[var(--alpine-muted)]/30 cursor-pointer aria-expanded:border-accent/60 aria-expanded:text-accent"
-            >
-              Details
-              <ChevronDown className={detailsOpen ? 'size-4 rotate-180' : 'size-4'} aria-hidden="true" />
-            </button>
+        <div className="session-body mt-3">
+          <div className="session-controls">
+            {(gymControl || onBreak) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {gymControl}
+                {onBreak && (
+                  <button
+                    type="button"
+                    onClick={onBreak}
+                    className="inline-flex items-center gap-2 min-h-[44px] rounded-full px-3.5 text-xs sm:text-sm font-semibold text-[#eaca9f] bg-[#101b2a]/60 hover:bg-[#101b2a]/80 border border-[var(--alpine-muted)]/30 cursor-pointer"
+                  >
+                    <Coffee className="size-4 shrink-0" aria-hidden="true" />
+                    Break Day
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {picker}
+              <button
+                type="button"
+                aria-expanded={detailsOpen}
+                aria-controls={detailsId}
+                onClick={() => setDetailsOpen((open) => !open)}
+                className="inline-flex items-center gap-1.5 min-h-[44px] rounded-full px-3 text-xs sm:text-sm font-semibold text-[var(--alpine-text)] bg-obsidian/60 hover:bg-obsidian/80 border border-[var(--alpine-muted)]/30 cursor-pointer aria-expanded:border-accent/60 aria-expanded:text-accent"
+              >
+                Details
+                <ChevronDown className={detailsOpen ? 'size-4 rotate-180' : 'size-4'} aria-hidden="true" />
+              </button>
+            </div>
           </div>
+          {artwork && (
+            <div className="session-figure" aria-hidden="true">
+              <img src={artwork} alt="" />
+            </div>
+          )}
         </div>
         {warning && <p className="mt-2 text-[#eaca9f] text-sm">{warning}</p>}
       </div>

@@ -12,14 +12,14 @@
     </linearGradient>
   </defs>
   <style>
-    @media (max-width: 24px) {
-      text { display: none }
-      #signal { transform: translateY(85px) }
+    @media (max-width: 64px) {
+      text { font-size: 162px; transform: translateY(52px) }
+      #signal { stroke-width: 44px }
     }
   </style>
   <rect width="512" height="512" rx="112" fill="url(#slate)"/>
-  <g id="signal" stroke="url(#pulse)" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M82 195H154L201 89L261 253L313 138L348 195H424" stroke-width="34"/>
+  <g id="signal" stroke="url(#pulse)" stroke-linecap="round" stroke-linejoin="round" stroke-width="34">
+    <path d="M82 195H154L201 89L261 253L313 138L348 195H424"/>
     <circle cx="424" cy="195" r="23" fill="#b3dca2" stroke="none"/>
   </g>
   <text x="256" y="383" text-anchor="middle" fill="#e2edfb" font-family="Arial, sans-serif" font-weight="700" font-size="126" letter-spacing="-4">DS Fit</text>

@@ -50,6 +50,7 @@ import { InlineRestTimer, type RestTimerControls } from '../components/InlineRes
 import { ReassessReviewPanel } from '../components/ReassessReviewPanel';
 import { SessionRecapModal } from '../components/SessionRecapModal';
 import { SetRow } from '../components/SetRow';
+import { workoutArtwork } from '../components/workoutArtwork';
 import { WeekDayPicker, WorkoutHeadline } from '../components/WeekDayPicker';
 import { ActionBadge, PhaseBadge, fmtLb, fmtNum, parseNullableNumber } from '../components/ui';
 
@@ -877,6 +878,7 @@ export function TodayView({
           <WorkoutHeadline
             key={activeSession.key}
             title={title}
+            artwork={workoutArtwork(activeSession.plannedCardio, activeSession.actualMode)}
             picker={picker}
             phase={
               <>

@@ -220,3 +220,25 @@ test('add picker suggests Wednesday muscles first and alphabetizes both groups',
     expect(options).toEqual([...options].sort((a, b) => a.localeCompare(b)));
   }
 });
+
+test('header artwork follows the selected workout and actual mode', async ({ page }) => {
+  const figure = page.locator('.session-figure img');
+  await expect(figure).toHaveAttribute('src', /bike\.webp/);
+  await page.getByPlaceholder('Mode', { exact: true }).fill('StairMaster');
+  await expect(figure).toHaveAttribute('src', /stairs\.webp/);
+  await page.getByRole('button', { name: 'Change workout' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Select workout' });
+  await dialog.getByRole('button', { name: /Fri 1\/1/ }).click();
+  await dialog.getByRole('button', { name: 'Open workout' }).click();
+  await expect(figure).toHaveAttribute('src', /mobility\.webp/);
+  await expect.poll(() => figure.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(async () => {
+      const image = (await figure.boundingBox())!;
+      const controls = (await page.locator('.session-controls').boundingBox())!;
+      expect(image.width).toBeGreaterThan(80);
+      expect(controls.x + controls.width).toBeLessThan(image.x);
+    }).toPass({ timeout: 2000 });
+  }
+});

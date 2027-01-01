@@ -8,6 +8,14 @@ const browser = await chromium.launch();
 
 try {
   const page = await browser.newPage();
+  // Render the compact wordmark with rounded corners for browser tabs.
+  await page.setViewportSize({ width: 64, height: 64 });
+  await page.setContent(`<style>body { margin: 0 } svg { display: block }</style>${svg}`);
+  await page.screenshot({
+    path: fileURLToPath(new URL('ds-fit.png', publicDir)),
+    omitBackground: true,
+  });
+
   // Home-screen launchers apply their own corner masks to a full-bleed icon.
   await page.setContent(`
     <style>body { margin: 0 } svg { display: block } svg > rect { rx: 0 }</style>
