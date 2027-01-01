@@ -69,7 +69,7 @@ export function VacationWeekView({
               {dateIn(returnWeekId(trainingWeek), 0)} · Return Warm-up
             </dt>
             <dd className="text-xs text-[var(--alpine-muted)] mt-0.5">
-              2 light sets per exercise and easy cardio
+              Three workouts with easy cardio. Push, pull and legs each get two light sets per exercise.
             </dd>
           </div>
           <div className="rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-line)] px-3.5 py-3">
@@ -85,7 +85,7 @@ export function VacationWeekView({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => onSelectWeekDay(returnWeekId(trainingWeek), 'Monday')}
+            onClick={() => onSelectWeekDay(returnWeekId(trainingWeek), 'Tuesday')}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[var(--alpine-control-radius)] text-xs font-bold bg-[var(--alpine-tint)] hover:brightness-110 text-[var(--alpine-accent)] border border-[var(--alpine-accent)]/45 cursor-pointer min-h-[44px]"
           >
             See return week

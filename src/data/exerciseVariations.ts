@@ -7,11 +7,64 @@ import type {
   VariationPreset,
 } from '../engine/types';
 
+// Keep the original Wednesday and Thursday IDs for saved workouts.
+function homePulldowns(slotId: string, suffix: string): ExerciseVariation[] {
+  return [
+    {
+      id: 'home-pulley-lat-pulldown-' + suffix,
+      slotId,
+      name: 'Home pulley neutral-grip lat pulldown',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Home pulley + dual handles',
+      gymFit: 'Apartment',
+      muscleGroup: 'lats',
+      cue: 'Tall-kneeling or seated holding both single handles; smooth RPE 6–7 vertical pull.',
+    },
+    {
+      id: 'home-pulley-single-pulldown-' + suffix,
+      slotId,
+      name: 'Home pulley single-arm pulldown',
+      loadMode: 'Per side',
+      incrementLb: 5,
+      equipment: 'Home pulley + single handle',
+      gymFit: 'Apartment',
+      muscleGroup: 'lats',
+      cue: 'Full overhead reach, pull elbow to hip pocket without side-bending.',
+    },
+    {
+      id: 'home-pulley-straight-arm-' + suffix,
+      slotId,
+      name: 'Home pulley straight-arm pulldown',
+      loadMode: 'Total',
+      incrementLb: 5,
+      equipment: 'Home pulley + dual handles',
+      gymFit: 'Apartment',
+      muscleGroup: 'lats',
+      cue: 'Light hinge holding both single handles; sweep stiff arms from overhead down to thighs for pure lat pump.',
+    },
+  ];
+}
+
+function bentOverRow(slotId: string, suffix: string, gymFit: ExerciseVariation['gymFit'] = 'Apartment'): ExerciseVariation {
+  return {
+    id: 'barbell-row-' + suffix,
+    slotId,
+    name: 'Bent-over barbell row',
+    loadMode: 'Total',
+    incrementLb: 5,
+    equipment: 'Barbell',
+    gymFit,
+    cue: 'Lift the bar from the floor, hold a flat-back hinge, and pull to your lower ribs.',
+    muscleGroup: 'back',
+  };
+}
+
 /**
  * Curated variation catalog strictly matching actual gym equipment:
  * - Apartment (Mon/Thu default): Smith machine, dumbbells (5–50 lb by 5 lb, gap 55–70, plus 75 lb pair),
  *   adjustable bench + decline adjustable sit-up bench, mat/step, single kettlebells up to 50 lb, bodyweight,
- *   high pulley (2 single cable handles, no bars/rope, 75 lb single-pulley safety limit),
+ *   high pulley (2 single cable handles, no bars/rope),
  *   and a barbell with NO rack, stands or safety bars: only lifts that start from the floor or the lap.
  * - Office (Tue/Wed/Fri default): Barbells + squat rack + flat/incline/decline benches, dumbbells + benches,
  *   dual cable stack / crossover + lat pulldown, EZ-bar, adjustable chest/shoulder press machine,
@@ -1276,36 +1329,8 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       gymFit: 'Office',
       cue: 'Shoulder-width palms-up grip adds elbow flexion leverage and full lat stretch.',
     },
-    {
-      id: 'home-pulley-lat-pulldown-wed',
-      slotId: 'lat-pulldown',
-      name: 'Home pulley neutral-grip lat pulldown',
-      loadMode: 'Total',
-      incrementLb: 5,
-      equipment: 'Home pulley + dual handles',
-      gymFit: 'Apartment',
-      cue: 'Tall-kneeling or seated holding both single handles; brace ribs down and pull elbows cleanly to hips.',
-    },
-    {
-      id: 'home-pulley-single-pulldown-wed',
-      slotId: 'lat-pulldown',
-      name: 'Home pulley single-arm pulldown',
-      loadMode: 'Per side',
-      incrementLb: 5,
-      equipment: 'Home pulley + single handle',
-      gymFit: 'Apartment',
-      cue: 'Kneel slightly off-center, full overhead reach, drive elbow down to hip pocket.',
-    },
-    {
-      id: 'home-pulley-straight-arm-wed',
-      slotId: 'lat-pulldown',
-      name: 'Home pulley straight-arm pulldown',
-      loadMode: 'Total',
-      incrementLb: 5,
-      equipment: 'Home pulley + dual handles',
-      gymFit: 'Apartment',
-      cue: 'Hinge slightly forward holding both single handles; sweep stiff arms from overhead straight to outer thighs.',
-    },
+    ...homePulldowns('lat-pulldown', 'wed'),
+    bentOverRow('lat-pulldown', 'wed'),
   ],
   'chest-supported-row': [
     {
@@ -1379,6 +1404,8 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       gymFit: 'Apartment',
       cue: 'Kneel facing high pulley holding both single handles; drive elbows smoothly toward hips with tall chest.',
     },
+    bentOverRow('chest-supported-row', 'chest-supported-row'),
+    ...homePulldowns('chest-supported-row', 'chest-supported-row'),
   ],
   'single-arm-cable-row': [
     {
@@ -1442,6 +1469,8 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       gymFit: 'Apartment',
       cue: 'Kneel facing high pulley (diagonal angle), pull single handle to hip with ribs square.',
     },
+    bentOverRow('single-arm-cable-row', 'single-arm-cable-row'),
+    ...homePulldowns('single-arm-cable-row', 'single-arm-cable-row'),
   ],
   'reverse-pec-deck': [
     {
@@ -1810,16 +1839,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       gymFit: 'Apartment',
       cue: 'Pause at top with shoulder blade packed down.',
     },
-    {
-      id: 'barbell-row-thu',
-      slotId: 'single-arm-db-row',
-      name: 'Bent-over barbell row',
-      loadMode: 'Total',
-      incrementLb: 5,
-      equipment: 'Barbell',
-      gymFit: 'Both',
-      cue: 'Lift the bar from the floor, hold a flat-back hinge, and pull to your lower ribs.',
-    },
+    bentOverRow('single-arm-db-row', 'thu', 'Both'),
     {
       id: 'single-arm-cable-row-thu-off',
       slotId: 'single-arm-db-row',
@@ -1830,39 +1850,7 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
       gymFit: 'Office',
       cue: 'Smooth office cable substitute when not at the apartment gym.',
     },
-    {
-      id: 'home-pulley-lat-pulldown-thu',
-      slotId: 'single-arm-db-row',
-      name: 'Home pulley neutral-grip lat pulldown',
-      loadMode: 'Total',
-      incrementLb: 5,
-      equipment: 'Home pulley + dual handles',
-      gymFit: 'Apartment',
-      muscleGroup: 'lats',
-      cue: 'Tall-kneeling or seated holding both single handles; smooth RPE 6–7 vertical pull.',
-    },
-    {
-      id: 'home-pulley-single-pulldown-thu',
-      slotId: 'single-arm-db-row',
-      name: 'Home pulley single-arm pulldown',
-      loadMode: 'Per side',
-      incrementLb: 5,
-      equipment: 'Home pulley + single handle',
-      gymFit: 'Apartment',
-      muscleGroup: 'lats',
-      cue: 'Full overhead reach, pull elbow to hip pocket without side-bending.',
-    },
-    {
-      id: 'home-pulley-straight-arm-thu',
-      slotId: 'single-arm-db-row',
-      name: 'Home pulley straight-arm pulldown',
-      loadMode: 'Total',
-      incrementLb: 5,
-      equipment: 'Home pulley + dual handles',
-      gymFit: 'Apartment',
-      muscleGroup: 'lats',
-      cue: 'Light hinge holding both single handles; sweep stiff arms from overhead down to thighs for pure lat pump.',
-    },
+    ...homePulldowns('single-arm-db-row', 'thu'),
     {
       id: 'wide-grip-seated-row-thu-off',
       slotId: 'single-arm-db-row',
@@ -2691,12 +2679,36 @@ export const EXERCISE_VARIATIONS: Record<string, ExerciseVariation[]> = {
   ],
 };
 
+// Give the additional slots independent swap and load histories.
+function copyOptions(slotId: string, source: string, first: string, name?: string, cue?: string) {
+  const options = EXERCISE_VARIATIONS[source];
+  const primary = options.find((v) => v.id === first)!;
+  return [primary, ...options.filter((v) => v !== primary)].map((v, i) => ({
+    ...v, slotId, id: i ? slotId + '-' + v.id : slotId, isDefault: i === 0,
+    name: !i && name ? name : v.name,
+    cue: !i && cue ? cue : v.cue,
+  }));
+}
+EXERCISE_VARIATIONS['lateral-mon'] = copyOptions('lateral-mon', 'db-lateral-raise', 'db-lateral-raise');
+EXERCISE_VARIATIONS['rear-delt-thu'] = copyOptions('rear-delt-thu', 'db-lateral-raise', 'bent-over-rear-delt-raise');
+EXERCISE_VARIATIONS['dead-bug-tue'] = copyOptions('dead-bug-tue', 'cable-crunch', 'dead-bug-fri',
+  'Dead bug (alternating)', 'Keep your lower back down. Count each reach as one rep.');
+EXERCISE_VARIATIONS['knee-tuck-wed'] = copyOptions('knee-tuck-wed', 'cable-crunch', 'reverse-crunch-fri',
+  'Seated knee tuck', 'Sit on the floor, draw knees toward the chest and extend slowly.');
+EXERCISE_VARIATIONS['heel-tap-thu'] = copyOptions('heel-tap-thu', 'reverse-crunch', 'dead-bug',
+  'Supine heel tap (alternating)', 'From tabletop, lower one heel at a time. Count each tap as one rep.');
+
 export const SLOT_MUSCLE_GROUP: Record<string, MuscleGroup> = {
   // Monday
   'smith-squat': 'quads',
   'db-rdl': 'hamstrings',
   'db-calf-raise': 'calves',
   'reverse-crunch': 'core',
+  'lateral-mon': 'shoulders',
+  'rear-delt-thu': 'rear-delts',
+  'dead-bug-tue': 'core',
+  'knee-tuck-wed': 'core',
+  'heel-tap-thu': 'core',
   // Tuesday
   'bench-press': 'chest',
   'incline-db-press': 'chest',
@@ -2808,7 +2820,7 @@ export const VARIATION_PRESETS: VariationPreset[] = [
   {
     id: 'classic',
     label: 'Classic (Default)',
-    description: 'Updated 29-exercise Hybrid 12 template matched to your actual apartment & office gyms.',
+    description: 'Hybrid 12 exercises for your apartment and office gyms.',
     mapping: {},
   },
   {
@@ -2868,7 +2880,7 @@ export const VARIATION_PRESETS: VariationPreset[] = [
   {
     id: 'home-pulley',
     label: 'Apartment Pulley',
-    description: 'High-pulley dual- and single-handle work on Monday and Thursday (75 lb safety cap). Office days stay as they are.',
+    description: 'High-pulley dual- and single-handle work on Monday and Thursday. Office days stay as they are.',
     gym: 'Apartment',
     mapping: {
       'reverse-crunch': 'home-pulley-crunch-mon',

@@ -1,6 +1,8 @@
 import { fmtLb, fmtNum } from './format';
 import {
-  DAYS_ORDER,
+  BASELINE_EXERCISES,
+  TRAINING_EXERCISES,
+  REBUILD_EXERCISES,
   EXERCISE_TEMPLATES,
   TREADMILL_TEST_WEEKS,
 } from '../data/templateData';
@@ -33,6 +35,7 @@ import {
   getBreakSlots,
   getTimeline,
   getWeekSessionTemplates,
+  isRebuildWeek,
   getWorkoutSlots,
   lastDayIndex,
   weekAtDayIndex,
@@ -782,7 +785,9 @@ export function computeWorkbook(
   state: TrainingState,
   options?: ComputeWorkbookOptions
 ): ComputedWorkbook {
-  const { assumptions } = state;
+  const assumptions = options?.priorBlocks?.length
+    ? { ...state.assumptions, laterBlock: true }
+    : state.assumptions;
   const hrZones = computeHrZones(assumptions);
   const timeline = getTimeline(assumptions);
   const startOffsetByWeek = new Map(timeline.map((w) => [w.id, w.startOffset]));
@@ -800,9 +805,9 @@ export function computeWorkbook(
       : { calendarDay: CALENDAR_DAYS[slot], date: weekDate(week, slot) };
   };
 
-  // 1. Sessions (65 rows, plus 5 per return week)
+  // 1. Sessions
   const sessionByWeekDay = new Map<string, ComputedSession>();
-  const sessionTemplates = timeline.flatMap((w) => getWeekSessionTemplates(w.id));
+  const sessionTemplates = timeline.flatMap((w) => getWeekSessionTemplates(w.id, assumptions));
   const sessions: ComputedSession[] = sessionTemplates.map((tpl) => {
     const key = sessionKey(tpl.week, tpl.day);
     const input = state.sessionLogs[key];
@@ -880,7 +885,7 @@ export function computeWorkbook(
     return row;
   });
 
-  // 2. Exercise Plan (377 rows) & Set Log (1,261 rows) for W0–W12, plus any return weeks
+  // 2. Exercise Plan & Set Log for W0–W12, plus any return weeks
   const exercisePlans: ComputedExercisePlan[] = [];
   const setLogs: ComputedSetLog[] = [];
   const carriedByWeekEx = new Map<string, CarriedLoad>();
@@ -1054,7 +1059,10 @@ export function computeWorkbook(
 
   for (const { id: week, kind, trainingWeek, phase } of timeline) {
     if (kind === 'vacation') continue;
-    for (const ex of EXERCISE_TEMPLATES) {
+    const exercises = isRebuildWeek(week, assumptions)
+      ? REBUILD_EXERCISES
+      : week === 0 ? BASELINE_EXERCISES : TRAINING_EXERCISES;
+    for (const ex of exercises) {
       const config = state.exerciseConfigs[ex.id] ?? {
         loadMode: ex.loadMode,
         topLoadLb: ex.defaultTopLoadLb,
@@ -1738,7 +1746,8 @@ export function computeWorkbook(
         resolvedVar.equipment,
         resolvedVar.name,
         planTopLb,
-        plannedSetLogs
+        plannedSetLogs,
+        assumptions.pulleyLimitLb
       );
 
       const firstUnfinishedPlanned = plannedSetLogs.find((s) => !s.isLogged) ?? null;
@@ -1948,6 +1957,7 @@ export function computeWorkbook(
         exerciseName: resolvedVar.name,
         baseExerciseName: ex.name,
         plannedExerciseName: plannedVar.name,
+        plannedVariationId: plannedVar.activeVariationId,
         activeVariationId: resolvedVar.activeVariationId,
         isSwapped: resolvedVar.isSwapped,
         isSessionSwap,
@@ -3915,10 +3925,11 @@ export function detectTodayWeekAndDay(
   const todaySlot = dayIndex - startOffset;
 
   const slots = getWorkoutSlots(getBreakSlots(assumptions, week));
-  const upcoming = slots.findIndex((slot) => slot !== null && slot >= todaySlot);
-  const lastPlanned = slots.filter((slot) => slot !== null).length - 1;
-  const workout = upcoming !== -1 ? upcoming : Math.max(0, lastPlanned);
-  return { week, day: DAYS_ORDER[workout], dayIndex };
+  const planned = getWeekSessionTemplates(week, assumptions)
+    .filter((tpl) => slots[tpl.dayOffset] !== null);
+  const upcoming = planned.find((tpl) => slots[tpl.dayOffset]! >= todaySlot);
+  const fallback = planned[planned.length - 1] ?? getWeekSessionTemplates(week, assumptions)[0];
+  return { week, day: upcoming?.day ?? fallback?.day ?? 'Monday', dayIndex };
 }
 
 export function computeMultiBlockWorkbook(

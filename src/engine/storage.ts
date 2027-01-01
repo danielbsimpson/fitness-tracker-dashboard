@@ -4,7 +4,7 @@ import {
   createDefaultExerciseConfigs,
   createDefaultTrainingState,
 } from '../data/templateData';
-import { sanitizeNoRackLimits, sanitizeTargetOverride } from './gymRules';
+import { sanitizeEquipmentLimits, sanitizeTargetOverride } from './gymRules';
 import { normalizeTargetFinalReps } from './calculations';
 import { clampRestSeconds } from './restTimer';
 import { sanitizeSchedule } from './schedule';
@@ -263,7 +263,7 @@ export function validateAndNormalizeState(raw: unknown): TrainingState | null {
     ...DEFAULT_ASSUMPTIONS,
     ...migratedAssumptions,
     ...sanitizeSchedule(rawAssumptions),
-    ...sanitizeNoRackLimits(rawAssumptions),
+    ...sanitizeEquipmentLimits(rawAssumptions),
   };
 
   const defaultConfigs = createDefaultExerciseConfigs();
@@ -514,6 +514,7 @@ export function validateAndNormalizeMultiBlockState(
         typeof b.updatedAt === 'number' && Number.isFinite(b.updatedAt) && b.updatedAt > 0
           ? Math.round(b.updatedAt)
           : createdAt;
+      if (blockNumber > 1) normalizedState.assumptions.laterBlock = true;
       blocks.push({
         id,
         blockNumber,

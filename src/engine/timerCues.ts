@@ -1,7 +1,7 @@
 /** Seconds before zero during which a running timer flashes. */
 const FLASH_WINDOW_SEC = 10;
 /** Seconds before zero that each get a soft ding. */
-const DING_WINDOW_SEC = 3;
+const DING_WINDOW_SEC = 4;
 
 export function isCountdownWarning(running: boolean, remainingSec: number): boolean {
   return running && remainingSec >= 1 && remainingSec <= FLASH_WINDOW_SEC;

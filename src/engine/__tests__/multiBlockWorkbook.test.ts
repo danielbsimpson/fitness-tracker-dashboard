@@ -419,3 +419,18 @@ describe('multi-block workbook storage, legacy migration, and history browser (#
     expect(headers).toContain('Decision reason');
   });
 });
+
+it('preserves the first calibration week and gives later blocks three light sessions', () => {
+  const store = createDefaultMultiBlockState();
+  const initial = computeMultiBlockWorkbook(store);
+  expect(initial.sessions.filter((s) => s.week === 0)).toHaveLength(5);
+  expect(initial.exercisePlans.filter((ep) => ep.week === 0)).toHaveLength(29);
+
+  const second = makeBlock('second', 2, 'Second', createDefaultTrainingState());
+  store.blocks.push(second);
+  const later = computeMultiBlockWorkbook(store, second.id);
+  expect(later.sessions.filter((s) => s.week === 0).map((s) => s.day))
+    .toEqual(['Tuesday', 'Wednesday', 'Friday']);
+  expect(later.weeklyMetrics[0]).toMatchObject({ plannedSets: 30, planMin: 45 });
+  expect(later.sessions.filter((s) => s.week === 1)).toHaveLength(5);
+});

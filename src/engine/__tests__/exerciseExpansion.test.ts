@@ -4,7 +4,6 @@ import { createDefaultTrainingState } from '../../data/templateData';
 import { addSet } from '../addedSets';
 import { computeWorkbook, setLogKey } from '../calculations';
 import {
-  APT_PULLEY_MAX_LB,
   getApartmentDbRackWarning,
   isApartmentPulley,
   resolveEquipmentCap,
@@ -44,7 +43,27 @@ function logAllPlanned(
   return { ...state, setLogs };
 }
 
-describe('Apartment single-pulley 75 lb safety cap (apt-pulley)', () => {
+describe('Apartment single-pulley 90 lb planning cap (apt-pulley)', () => {
+  it('uses the configured ceiling for targets and warnings without changing entered weights', () => {
+    const state = createDefaultTrainingState();
+    state.assumptions.pulleyLimitLb = 80;
+    const swapped = applyExerciseSwap(state, {
+      slotId: 'single-arm-db-row',
+      scope: 'session',
+      week: 1,
+      day: 'Thursday',
+      variationId: 'home-pulley-lat-pulldown-thu',
+      loadMode: 'Total',
+      incrementLb: 5,
+      topLoadLb: 90,
+    });
+    const logged = logAllPlanned(swapped, 1, 'single-arm-db-row', 90, 8);
+    const row = plan(logged, 1, 'single-arm-db-row');
+    expect(row.planTopLb).toBe(80);
+    expect(row.sets[0].actualLb).toBe(90);
+    expect(row.dbRackWarning).toContain('80 lb (logged 90 lb)');
+  });
+
   it('detects home pulley equipment independently from DB/KB regex caps', () => {
     expect(
       isApartmentPulley(
@@ -74,13 +93,13 @@ describe('Apartment single-pulley 75 lb safety cap (apt-pulley)', () => {
     });
     expect(cap).toEqual({
       kind: 'apt-pulley',
-      limitLb: APT_PULLEY_MAX_LB,
-      reason: '75 lb Apartment pulley safety limit',
-      trackToken: 'apt-pulley:75',
+      limitLb: 90,
+      reason: '90 lb Apartment pulley planning limit',
+      trackToken: 'apt-pulley:90',
     });
   });
 
-  it('clamps planned loads, warm-up/deload, single-session swaps, and added sets to ≤ 75 lb', () => {
+  it('clamps planned loads, warm-up/deload, single-session swaps, and added sets to ≤ 90 lb', () => {
     let state = applyExerciseSwap(createDefaultTrainingState(), {
       slotId: 'single-arm-db-row',
       scope: 'remaining',
@@ -95,11 +114,11 @@ describe('Apartment single-pulley 75 lb safety cap (apt-pulley)', () => {
     const w0 = plan(state, 0, 'single-arm-db-row');
     const w1 = plan(state, 1, 'single-arm-db-row');
     const w4 = plan(state, 4, 'single-arm-db-row');
-    expect(w0.planTopLb).toBe(55); // 70% of 75 lb rounded to 5 lb
-    expect(w1.planTopLb).toBe(75);
-    expect(w4.planTopLb).toBe(65); // 85% of 75 lb rounded to 5 lb
+    expect(w0.planTopLb).toBe(65); // 70% of 90 lb rounded to 5 lb
+    expect(w1.planTopLb).toBe(90);
+    expect(w4.planTopLb).toBe(75); // 85% of 90 lb rounded to 5 lb
 
-    // Single-session swap with explicit 100 lb is clamped to 75 lb
+    // Single-session swap with explicit 100 lb is clamped to 90 lb
     const sessionState = applyExerciseSwap(createDefaultTrainingState(), {
       slotId: 'reverse-crunch',
       scope: 'session',
@@ -110,17 +129,17 @@ describe('Apartment single-pulley 75 lb safety cap (apt-pulley)', () => {
       incrementLb: 5,
       topLoadLb: 100,
     });
-    expect(plan(sessionState, 2, 'reverse-crunch').planTopLb).toBe(75);
+    expect(plan(sessionState, 2, 'reverse-crunch').planTopLb).toBe(90);
 
-    // Added set inherits clamped 75 lb even if user typed 90 lb on last planned set
-    state = logAllPlanned(state, 1, 'single-arm-db-row', 90, 6, 7);
+    // Added set inherits clamped 90 lb even if user typed 100 lb on last planned set
+    state = logAllPlanned(state, 1, 'single-arm-db-row', 100, 6, 7);
     state = addSet(state, 1, 'single-arm-db-row');
     const w1WithAdded = plan(state, 1, 'single-arm-db-row');
     const addedSet = w1WithAdded.sets.find((s) => s.isAdded)!;
-    expect(addedSet.planLb).toBe(75);
+    expect(addedSet.planLb).toBe(90);
   });
 
-  it('steps up 70 → 75 lb, builds reps at 75 lb, and steps down 75 → 70 lb on a miss', () => {
+  it('steps up 85 → 90 lb, builds reps at 90 lb, and steps down 90 → 85 lb on a miss', () => {
     let state = applyExerciseSwap(createDefaultTrainingState(), {
       slotId: 'single-arm-db-row',
       scope: 'remaining',
@@ -129,33 +148,33 @@ describe('Apartment single-pulley 75 lb safety cap (apt-pulley)', () => {
       variationId: 'home-pulley-lat-pulldown-thu',
       loadMode: 'Total',
       incrementLb: 5,
-      topLoadLb: 70,
+      topLoadLb: 85,
     });
 
-    // W1: 70 lb × 7 (target 6) -> Increase to 75 lb
-    state = logAllPlanned(state, 1, 'single-arm-db-row', 70, 7, 7);
+    // W1: 85 lb × 7 (target 6) -> Increase to 90 lb
+    state = logAllPlanned(state, 1, 'single-arm-db-row', 85, 7, 7);
     expect(plan(state, 1, 'single-arm-db-row')).toMatchObject({
       action: 'Increase',
-      nextBaseLb: 75,
+      nextBaseLb: 90,
     });
 
-    // W2: 75 lb × 7 (at 75 lb pulley safety cap) -> Build reps to 7
-    state = logAllPlanned(state, 2, 'single-arm-db-row', 75, 7, 7);
+    // W2: 90 lb × 7 (at 90 lb pulley planning cap) -> Build reps to 7
+    state = logAllPlanned(state, 2, 'single-arm-db-row', 90, 7, 7);
     expect(plan(state, 2, 'single-arm-db-row')).toMatchObject({
       action: 'Build reps',
-      nextBaseLb: 75,
+      nextBaseLb: 90,
       nextTargetFinalReps: 7,
     });
 
-    // W3: miss target reps at 75 lb -> Reduce smoothly to 70 lb (NOT 50 lb DB gap jump)
-    state = logAllPlanned(state, 3, 'single-arm-db-row', 75, 4, 9.5);
+    // W3: miss target reps at 90 lb -> Reduce smoothly to 85 lb (NOT 50 lb DB gap jump)
+    state = logAllPlanned(state, 3, 'single-arm-db-row', 90, 4, 9.5);
     expect(plan(state, 3, 'single-arm-db-row')).toMatchObject({
       action: 'Reduce',
-      nextBaseLb: 70,
+      nextBaseLb: 85,
     });
   });
 
-  it('validates target overrides and warns only above 75 lb logged/planned', () => {
+  it('validates target overrides and warns only above 90 lb logged/planned', () => {
     const base = {
       loadMode: 'Total' as const,
       incrementLb: 5,
@@ -166,9 +185,9 @@ describe('Apartment single-pulley 75 lb safety cap (apt-pulley)', () => {
       limits: { noRackPressLimitLb: 135, noRackSquatLimitLb: 135 },
     };
     expect(validateTargetOverride({ ...base, loadLb: 65 }).valid).toBe(true);
-    expect(validateTargetOverride({ ...base, loadLb: 75 }).valid).toBe(true);
-    expect(validateTargetOverride({ ...base, loadLb: 80 }).loadError).toMatch(
-      /75 lb Apartment pulley safety limit/i
+    expect(validateTargetOverride({ ...base, loadLb: 90 }).valid).toBe(true);
+    expect(validateTargetOverride({ ...base, loadLb: 95 }).loadError).toMatch(
+      /90 lb Apartment pulley planning limit/i
     );
 
     let state = applyExerciseSwap(createDefaultTrainingState(), {
@@ -186,29 +205,29 @@ describe('Apartment single-pulley 75 lb safety cap (apt-pulley)', () => {
       reps: 12,
     });
     expect(plan(over65, 2, 'db-lateral-raise').planTopLb).toBe(65);
-    const over80 = setTargetOverride(state, 2, 'Thursday', 'db-lateral-raise', {
-      loadLb: 80,
+    const over95 = setTargetOverride(state, 2, 'Thursday', 'db-lateral-raise', {
+      loadLb: 95,
       reps: 12,
     });
-    expect(plan(over80, 2, 'db-lateral-raise').planTopLb).toBe(60);
+    expect(plan(over95, 2, 'db-lateral-raise').planTopLb).toBe(60);
 
-    // Warning behavior: null ≤ 75 lb, warns when actual > 75 lb
+    // Warning behavior: null ≤ 90 lb, warns when actual > 90 lb
     expect(
       getApartmentDbRackWarning(
         'Apartment',
         'Total',
         'Home pulley + dual handles',
         'Home pulley face pull',
-        75
+        90
       )
     ).toBeNull();
-    state = logAllPlanned(state, 1, 'db-lateral-raise', 80, 12, 8);
+    state = logAllPlanned(state, 1, 'db-lateral-raise', 95, 12, 8);
     expect(plan(state, 1, 'db-lateral-raise').dbRackWarning).toMatch(
-      /Single-pulley safety limit is 75 lb \(logged 80 lb\)/i
+      /Single-pulley planning limit is 90 lb \(logged 95 lb\)/i
     );
   });
 
-  it('clamps Home pulley starting top load to 75 lb when generating the next block draft', () => {
+  it('clamps Home pulley starting top load to 90 lb when generating the next block draft', () => {
     const state = applyExerciseSwap(createDefaultTrainingState(), {
       slotId: 'single-arm-db-row',
       scope: 'remaining',
@@ -226,7 +245,7 @@ describe('Apartment single-pulley 75 lb safety cap (apt-pulley)', () => {
     };
     const draft = generateNextBlockDraft(store, 'block-1');
     const rowSeed = draft.exercises.find((e) => e.exerciseId === 'single-arm-db-row')!;
-    expect(rowSeed.startingTopLoadLb).toBe(75);
+    expect(rowSeed.startingTopLoadLb).toBe(90);
     expect(rowSeed.adjustmentNote).toBeNull();
   });
 });

@@ -65,6 +65,7 @@ export type SessionStatus = '' | 'In progress' | 'Done' | 'Skipped';
 export type HrZoneType = 'interval' | 'threshold' | 'conversational' | 'recovery';
 
 export interface GlobalAssumptions {
+  laterBlock?: boolean;
   week1Monday: string; // YYYY-MM-DD
   age: number;
   baselineRhr: number;
@@ -98,6 +99,7 @@ export interface GlobalAssumptions {
   longTermVo2Target: number;
   /** Heaviest total bar weight planned for floor presses where there is no rack. */
   noRackPressLimitLb: number;
+  pulleyLimitLb: number;
   /** Heaviest total bar weight planned for front and Zercher squats where there is no rack. */
   noRackSquatLimitLb: number;
   /** Calendar slots (0 = Monday … 6 = Sunday) taken as breaks, by week key ("w3"). */
@@ -669,6 +671,7 @@ export interface ComputedExercisePlan {
   exerciseName: string;
   baseExerciseName: string;
   plannedExerciseName: string;
+  plannedVariationId: string;
   activeVariationId: string;
   isSwapped: boolean;
   isSessionSwap: boolean;

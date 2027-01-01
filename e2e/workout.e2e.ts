@@ -88,3 +88,37 @@ test('program rows keep their identity when scrolled to the last column', async 
     await expect(row.getByRole('cell').last()).toBeInViewport();
   }
 });
+
+test('exercise title swaps rows for this gym and reviews changes after entry', async ({ page }) => {
+  await page.getByRole('button', { name: /Chest-supported incline DB row/ }).click();
+  const picker = page.getByRole('combobox', { name: /Swap .* for this workout at Office/ });
+  await expect(picker.locator('option')).toContainText([
+    'Chest-supported incline DB row', 'Pendlay barbell row', 'Wide-grip seated cable row',
+    'Close-grip seated cable row', 'Wide-elbow incline DB row', 'More swap options',
+  ]);
+  await expect(picker).not.toContainText('Smith machine');
+  await picker.selectOption('pendlay-barbell-row');
+  await expect(page.getByLabel('Pendlay barbell row set 1 weight')).toBeVisible();
+  await picker.selectOption('chest-supported-row');
+  await expect(page.getByText(/Today only/)).toHaveCount(0);
+  const weight = page.getByLabel('Chest-supported incline DB row set 1 weight');
+  await weight.fill('35');
+  await picker.selectOption('pendlay-barbell-row');
+  const review = page.getByRole('dialog', { name: /Swap exercise/ });
+  await expect(review.getByRole('button', { name: /Pendlay barbell row/, pressed: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(weight).toHaveValue('35');
+});
+
+test('home back swaps work in both directions across rows and pulldowns', async ({ page }) => {
+  await page.getByRole('button', { name: 'Switch gym from Office to Apartment' }).first().click();
+  await page.getByRole('button', { name: /Chest-supported incline DB row/ }).click();
+  const picker = page.getByRole('combobox', { name: /Swap .* for this workout at Apartment/ });
+  await expect(picker).not.toContainText('Wide-grip seated cable row');
+  await picker.selectOption({ label: 'Home pulley neutral-grip lat pulldown' });
+  await expect(picker).toHaveAccessibleName(/Swap Home pulley neutral-grip lat pulldown/);
+  await picker.selectOption({ label: 'Bent-over barbell row' });
+  await expect(picker).toHaveAccessibleName(/Swap Bent-over barbell row/);
+  await expect(picker).toContainText('Home pulley single-arm pulldown');
+  await expect(picker).toContainText('Home pulley straight-arm pulldown');
+});

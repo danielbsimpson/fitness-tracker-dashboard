@@ -124,7 +124,7 @@ describe('dashboard progress horizons and goal bars', () => {
     expect(vacItem?.status).toBe('vacation');
     expect(horizon.phase.totalTrainingWeeks).toBe(14); // 13 training + 1 return week
     expect(horizon.month.monthNumber).toBe(2);
-    expect(horizon.month.adherence.sessionsPlanned).toBe(25); // W5–W8 + R5
+    expect(horizon.month.adherence.sessionsPlanned).toBe(23); // W5–W8 plus three return workouts
   });
 
   it('clamps regressed values to 0% and exceeded values to 100%', () => {

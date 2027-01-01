@@ -35,7 +35,7 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
 
     // Total counts (including Week 0 Warm-up week)
     expect(wb.sessions).toHaveLength(65);
-    expect(wb.exercisePlans).toHaveLength(377); // 29 exercises * 13 weeks (W0–W12)
+    expect(wb.exercisePlans).toHaveLength(29 + 34 * 12); // Original W0 plus twelve expanded weeks
     expect(wb.garminDays).toHaveLength(91); // -7..83
     expect(wb.treadmillTests).toHaveLength(7);
     expect(wb.weeklyMetrics).toHaveLength(13);
@@ -43,19 +43,19 @@ describe('Hybrid Training 12-week workbook Excel parity', () => {
     // Adherence planned totals (W0 adds 5 sessions, 80 min cardio, 58 warm-up sets; Build W5-11 add +30m)
     expect(wb.dashboard.adherence.sessionsPlanned).toBe(65);
     expect(wb.dashboard.adherence.cardioMinPlanned).toBe(1615);
-    expect(wb.dashboard.adherence.setsPlanned).toBe(1080);
+    expect(wb.dashboard.adherence.setsPlanned).toBe(1235);
     expect(wb.dashboard.adherence.sessionsDone).toBe(0);
 
-    // Per-week planned working sets match W0 + Excel W1–W12
+    // Per-week planned working sets include five additional exercises after W0
     const getPlannedSets = (w: number) =>
       wb.weeklyMetrics.find((m) => m.week === w)!.plannedSets;
     expect(getPlannedSets(0)).toBe(58); // W0 Warm-up (29 * 2)
-    expect(getPlannedSets(1)).toBe(80); // W1 Intro
-    expect(getPlannedSets(2)).toBe(80); // W2 Intro
-    expect(getPlannedSets(3)).toBe(97); // W3 Build
-    expect(getPlannedSets(4)).toBe(61); // W4 Deload
-    expect(getPlannedSets(8)).toBe(61); // W8 Deload
-    expect(getPlannedSets(12)).toBe(61); // W12 Reassess
+    expect(getPlannedSets(1)).toBe(90); // W1 Intro
+    expect(getPlannedSets(2)).toBe(90); // W2 Intro
+    expect(getPlannedSets(3)).toBe(112); // W3 Build
+    expect(getPlannedSets(4)).toBe(71); // W4 Deload
+    expect(getPlannedSets(8)).toBe(71); // W8 Deload
+    expect(getPlannedSets(12)).toBe(71); // W12 Reassess
 
     // Reported e1RMs & plate labels
     const [bench, squat, deadlift] = wb.dashboard.strengthMilestones;

@@ -175,6 +175,7 @@ export function buildWorkbookForXlsx(
     ['Maintenance max reps', assumptions.strengthMaintenanceMaxReps],
     ['Long-term RHR target (bpm)', assumptions.longTermRhrTarget],
     ['Long-term VO2 target', assumptions.longTermVo2Target],
+    ['Home pulley planning limit (lb)', assumptions.pulleyLimitLb],
     ['No-rack press limit (lb)', assumptions.noRackPressLimitLb],
     ['No-rack squat limit (lb)', assumptions.noRackSquatLimitLb],
     ['Vacation before week', assumptions.vacationWeeks.join(', ')],

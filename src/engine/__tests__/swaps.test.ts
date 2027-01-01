@@ -20,8 +20,8 @@ const FORBIDDEN_EQUIPMENT_RE =
   /pec deck|\btrap\s|hex bar|safety squat|landmine|\bt-bar\b|hack squat|belt squat|prone leg curl|lying hamstring|standing calf machine|lateral raise machine|hammer\/plate|iso-lateral|preacher|ab wheel|resistance band|plyo box|box step-up|dip station|dip bars/i;
 
 describe('Gym equipment catalog & defaults (Slice 1)', () => {
-  it('provides at least one Apartment and one Office variation for all 29 slots', () => {
-    expect(EXERCISE_TEMPLATES).toHaveLength(29);
+  it('provides at least one Apartment and one Office variation for all 34 slots', () => {
+    expect(EXERCISE_TEMPLATES).toHaveLength(34);
     for (const slot of EXERCISE_TEMPLATES) {
       const vars = getVariationsForSlot(slot.id);
       expect(vars.length, `${slot.id} should have variations`).toBeGreaterThan(0);

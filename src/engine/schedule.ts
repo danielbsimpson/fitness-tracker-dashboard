@@ -107,16 +107,24 @@ export function removeVacationWeek(state: TrainingState, trainingWeek: number): 
   };
 }
 
-/** The workouts of a week. A return week repeats Week 0's easy primer; a vacation has none. */
-export function getWeekSessionTemplates(week: number): SessionTemplate[] {
+export function isRebuildWeek(week: number, assumptions?: GlobalAssumptions): boolean {
+  return describeWeek(week).kind === 'return' ||
+    (week === 0 && (assumptions?.laterBlock === true || (assumptions?.activeMacroPhase ?? 1) > 1));
+}
+
+export function getWeekSessionTemplates(week: number, assumptions?: GlobalAssumptions): SessionTemplate[] {
   const { kind, phase } = describeWeek(week);
   if (kind === 'vacation') return [];
-  const source = kind === 'return' ? 0 : week;
-  return SESSION_TEMPLATES.filter((tpl) => tpl.week === source).map((tpl) => ({
-    ...tpl,
-    week,
-    phase,
-  }));
+  if (!isRebuildWeek(week, assumptions)) return SESSION_TEMPLATES.filter((tpl) => tpl.week === week);
+
+  // Keep the office days and keys. Move the elliptical primer onto push day.
+  const warmup = SESSION_TEMPLATES.filter((tpl) => tpl.week === 0);
+  const { plannedCardio, planMin, intensity, hrZoneType } = warmup[0];
+  return warmup.filter((tpl) => ['Tuesday', 'Wednesday', 'Friday'].includes(tpl.day))
+    .map((tpl) => ({
+      ...tpl, week, phase,
+      ...(tpl.day === 'Tuesday' ? { plannedCardio, planMin, intensity, hrZoneType } : {}),
+    }));
 }
 
 /** Calendar slots of a training week; workouts default to the first five. */
@@ -166,6 +174,7 @@ export function canTakeBreakDay(
 ): boolean {
   const slots = getWorkoutSlots(getBreakSlots(state.assumptions, week));
   const from = DAYS_ORDER.indexOf(workoutDay);
+  if (!getWeekSessionTemplates(week, state.assumptions).some((tpl) => tpl.day === workoutDay)) return false;
   if (slots[from] === null) return false;
   return !DAYS_ORDER.some(
     (day, i) =>

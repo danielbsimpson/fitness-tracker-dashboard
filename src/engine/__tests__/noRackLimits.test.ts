@@ -116,7 +116,7 @@ describe('Light apartment pressing and squatting (no rack)', () => {
         day: undefined,
       });
       const weeks = heaviestPlannedByWeek(state, slotId);
-      expect(weeks.size).toBe(14); // weeks 0–12 plus the return week
+      expect(weeks.size).toBe(13); // Supplementary lifts skip the return week
       expect(Math.max(...weeks.values()), variationId).toBe(135);
       // Deload is lighter than the light plan: 85% of 135 lb
       expect(weeks.get(4), variationId).toBe(115);

@@ -174,14 +174,14 @@ export function PlanView({
               onChange={(e) => setExerciseFilter(e.target.value)}
               className="min-h-[44px] px-3 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-input-line)] text-sm text-[var(--alpine-text)] max-w-[220px] cursor-pointer"
             >
-              <option value="all">All exercises (29)</option>
+              <option value="all">All exercises ({EXERCISE_TEMPLATES.length})</option>
               {EXERCISE_TEMPLATES.map((ex) => {
                 const activeName =
                   computed.exercisePlans.find((ep) => ep.exerciseId === ex.id)?.exerciseName ??
                   ex.name;
                 return (
                   <option key={ex.id} value={ex.id}>
-                    {activeName}
+                    {activeName} · {ex.day}
                   </option>
                 );
               })}

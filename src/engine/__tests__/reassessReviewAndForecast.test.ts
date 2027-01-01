@@ -96,12 +96,12 @@ describe('Reassess block review and goal trend forecast (#30)', () => {
     let state = createDefaultTrainingState();
     const baselineScheduled = computeWorkbook(state).reassess.consistency.scheduledWorkouts;
 
-    // Vacation adds 1 vacation week (excluded) + 1 return warm-up week (5 workouts)
+    // Vacation adds 1 vacation week (excluded) + 1 return warm-up week (3 workouts)
     state = markVacationWeek(state, 5);
     const afterVacation = computeWorkbook(state).reassess.consistency;
     expect(afterVacation.vacationWeeksExcluded).toBe(1);
-    // Vacation itself has 0 workouts; return week adds 5 real scheduled workouts
-    expect(afterVacation.scheduledWorkouts).toBe(baselineScheduled + 5);
+    // Vacation itself has 0 workouts; return week adds 3 real scheduled workouts
+    expect(afterVacation.scheduledWorkouts).toBe(baselineScheduled + 3);
 
     // 2 break days in week 2 push Thu/Fri into Sat/Sun — 0 dropped, rest days excluded
     state = markBreakDay(state, 2, 'Monday');
@@ -109,7 +109,7 @@ describe('Reassess block review and goal trend forecast (#30)', () => {
     const after2Breaks = computeWorkbook(state).reassess.consistency;
     expect(after2Breaks.breakDaysExcluded).toBe(2);
     expect(after2Breaks.droppedWorkouts).toBe(0);
-    expect(after2Breaks.scheduledWorkouts).toBe(baselineScheduled + 5);
+    expect(after2Breaks.scheduledWorkouts).toBe(baselineScheduled + 3);
 
     // 3rd break day in week 2 drops Friday past Sunday — still inside scheduled denominator as missed
     state = markBreakDay(state, 2, 'Wednesday');
@@ -125,8 +125,8 @@ describe('Reassess block review and goal trend forecast (#30)', () => {
     expect(afterDrop.breakDaysExcluded).toBe(3);
     expect(afterDrop.droppedWorkouts).toBe(1);
     expect(afterDrop.completedWorkouts).toBe(1);
-    expect(afterDrop.scheduledWorkouts).toBe(baselineScheduled + 5);
-    expect(afterDrop.completionPct).toBeCloseTo(1 / (baselineScheduled + 5), 6);
+    expect(afterDrop.scheduledWorkouts).toBe(baselineScheduled + 3);
+    expect(afterDrop.completionPct).toBeCloseTo(1 / (baselineScheduled + 3), 6);
   });
 
   it('compares first vs latest comparable lifts, Big 3 e1RM, matched treadmill tests, cardio, and unresolved flags only', () => {

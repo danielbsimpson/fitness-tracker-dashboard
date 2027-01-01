@@ -515,16 +515,17 @@ export function MoreView({
           <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
             <div>
               <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
-                Apartment No-Rack Limits
+                Apartment Equipment Limits
               </h3>
               <p className="text-[11px] text-[var(--alpine-muted)] mt-0.5">
-                The apartment has no safety bars, so these lifts are never planned above the limit
-                there. Weights are the total on the bar, including the bar itself.
+                Press and squat limits include the bar. The pulley limit controls workout targets.
+                Check the equipment rating before increasing it.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(
                 [
+                  ['pulleyLimitLb', 'Home pulley limit (lb)', 'Planning ceiling only'],
                   ['noRackPressLimitLb', 'Press Limit (lb)', 'Floor press'],
                   ['noRackSquatLimitLb', 'Squat Limit (lb)', 'Front and Zercher squats'],
                 ] as const
@@ -574,11 +575,11 @@ export function MoreView({
               ))}
             </div>
           </div>
-          {/* 29-Exercise Catalog */}
+          {/* Exercise catalog */}
           <div className="glass-card rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between">
               <h3 className="font-display font-bold text-white text-sm uppercase tracking-wider">
-                Exercise Calibration (29 Slots · Apartment &amp; Office)
+                Exercise Calibration ({EXERCISE_TEMPLATES.length} Slots · Apartment &amp; Office)
               </h3>
             </div>
             <div className="overflow-x-auto max-h-[60vh]">

@@ -35,6 +35,8 @@ export function createSampleTrainingState(): TrainingState {
     'smith-bench': 165,
     'single-arm-db-row': 50,
     'db-lateral-raise': 20,
+    'lateral-mon': 15,
+    'rear-delt-thu': 10,
     'incline-db-press-apt': 50,
     'leg-press': 360,
     'seated-hamstring-curl': 115,

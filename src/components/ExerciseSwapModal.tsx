@@ -12,7 +12,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { getVariationsForSlot } from '../data/exerciseVariations';
 import { EXERCISE_TEMPLATES } from '../data/templateData';
-import { APT_PULLEY_MAX_LB, getNoRackLimitLb, isApartmentPulley } from '../engine/gymRules';
+import { getNoRackLimitLb, isApartmentPulley } from '../engine/gymRules';
 import { weekLabel } from '../engine/schedule';
 import {
   findLastLoggedTopLoadForVariation,
@@ -38,6 +38,7 @@ export interface SwapModalContext {
   gym: GymLocation;
   currentPlan?: ComputedExercisePlan;
   hasEnteredSetWeights?: boolean;
+  initialVariationId?: string;
 }
 
 interface ExerciseSwapModalProps {
@@ -117,26 +118,16 @@ export function ExerciseSwapModal({
     setRecalledLabel(null);
     setTopLoadInput('');
 
-    if (currentActiveVarId === 'custom') {
-      setSelectedId('custom');
-      setShowCustom(true);
-      setCustomName(currentActiveName);
-      setCustomLoadMode(currentLoadMode);
-      setCustomIncrement(
-        (currentPlan?.incrementLb ?? config.incrementLb) !== null
-          ? String(currentPlan?.incrementLb ?? config.incrementLb)
-          : '5'
-      );
+    const initial = allVariations.find((v) => v.id === context.initialVariationId);
+    const custom = currentActiveVarId === 'custom' && !initial;
+    setCustomName(custom ? currentActiveName : '');
+    setCustomLoadMode(currentLoadMode);
+    setCustomIncrement(String(currentPlan?.incrementLb ?? config.incrementLb ?? 5));
+    if (initial) {
+      handleSelectVariation(initial);
     } else {
       setSelectedId(currentActiveVarId);
-      setShowCustom(false);
-      setCustomName('');
-      setCustomLoadMode(currentLoadMode);
-      setCustomIncrement(
-        (currentPlan?.incrementLb ?? config.incrementLb) !== null
-          ? String(currentPlan?.incrementLb ?? config.incrementLb)
-          : '5'
-      );
+      setShowCustom(custom);
     }
   }, [
     context,
@@ -434,6 +425,7 @@ export function ExerciseSwapModal({
               <button
                 key={v.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => handleSelectVariation(v)}
                 className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
                   active
@@ -634,8 +626,7 @@ export function ExerciseSwapModal({
                   )}
                   {isHomePulleyCapped && (
                     <p className="text-[11px] text-[#eaca9f]/90">
-                      Single-pulley safety limit: never planned above {APT_PULLEY_MAX_LB} lb. Build
-                      reps once you hit {APT_PULLEY_MAX_LB} lb.
+                      Home pulley planning limit is {assumptions.pulleyLimitLb} lb. Adjust it in More.
                     </p>
                   )}
                   {isSpecialtyBig3 && (

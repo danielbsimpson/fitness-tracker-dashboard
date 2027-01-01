@@ -16,8 +16,8 @@ describe('Timer countdown warnings', () => {
     expect(isCountdownWarning(false, 5)).toBe(false);
   });
 
-  it('dings once each at 3, 2, and 1 even when ticks repeat within a second', () => {
-    expect(dingsFor([5, 4, 4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 0])).toEqual([3, 2, 1]);
+  it('dings once each at 4, 3, 2, and 1 even when ticks repeat within a second', () => {
+    expect(dingsFor([5, 4, 4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 0])).toEqual([4, 3, 2, 1]);
   });
 
   it('does not repeat a ding when paused and resumed inside the same second', () => {
@@ -29,7 +29,7 @@ describe('Timer countdown warnings', () => {
   });
 
   it('dings again after time is added back or the next step begins', () => {
-    expect(dingsFor([3, 2, 17, 4, 3, 2, 1])).toEqual([3, 2, 3, 2, 1]);
+    expect(dingsFor([3, 2, 17, 4, 3, 2, 1])).toEqual([3, 2, 4, 3, 2, 1]);
   });
 
   it('dings once for the current second when a throttled tab skips ahead', () => {
@@ -38,7 +38,7 @@ describe('Timer countdown warnings', () => {
 });
 it('keeps one cue sequence when the same timer is displayed again after navigation', () => {
   const cue = createCountdownCue();
-  for (const seconds of [3, 2, 1]) {
+  for (const seconds of [4, 3, 2, 1]) {
     expect(cue.shouldDing(seconds)).toBe(true);
     expect(cue.shouldDing(seconds)).toBe(false);
   }

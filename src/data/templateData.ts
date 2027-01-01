@@ -54,6 +54,7 @@ export const DEFAULT_ASSUMPTIONS: GlobalAssumptions = {
   strengthMaintenanceMaxReps: 8,
   longTermRhrTarget: 45,
   longTermVo2Target: 52,
+  pulleyLimitLb: 90,
   noRackPressLimitLb: 135,
   noRackSquatLimitLb: 135,
   breakDays: {},
@@ -68,7 +69,7 @@ export function getWeekPhase(week: number): Phase {
   return 'Build';
 }
 
-export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
+export const BASELINE_EXERCISES: ExerciseTemplate[] = [
   // Monday (Apartment — VO2 max + supplementary legs)
   {
     id: 'smith-squat',
@@ -688,6 +689,39 @@ export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
     repsDeload: [15, 12],
   },
 ];
+
+// Keep the original slots and their indices intact for the first calibration week.
+const core = BASELINE_EXERCISES.find((ex) => ex.id === 'reverse-crunch')!;
+const raise = BASELINE_EXERCISES.find((ex) => ex.id === 'db-lateral-raise')!;
+export const EXERCISE_TEMPLATES: ExerciseTemplate[] = [
+  ...BASELINE_EXERCISES,
+  { ...raise, index: 29, id: 'lateral-mon', name: 'Dumbbell lateral raise', day: 'Monday', dayOffset: 0 },
+  { ...core, index: 30, id: 'dead-bug-tue', name: 'Dead bug (alternating)', day: 'Tuesday', dayOffset: 1, gym: 'Office' },
+  { ...core, index: 31, id: 'knee-tuck-wed', name: 'Seated knee tuck', day: 'Wednesday', dayOffset: 2, gym: 'Office' },
+  { ...raise, index: 32, id: 'rear-delt-thu', name: 'Bent-over rear delt DB raise' },
+  { ...core, index: 33, id: 'heel-tap-thu', name: 'Supine heel tap (alternating)', day: 'Thursday', dayOffset: 3 },
+];
+
+// Main lift first, then alternate accessory targets between exercises.
+const trainingOrder = [
+  'smith-squat', 'lateral-mon', 'db-rdl', 'db-calf-raise', 'reverse-crunch',
+  'bench-press', 'rope-triceps-pushdown', 'incline-db-press', 'cable-lateral-raise',
+  'cable-chest-fly', 'seated-shoulder-press', 'overhead-cable-triceps', 'dead-bug-tue',
+  'deadlift', 'lat-pulldown', 'ez-bar-curl', 'chest-supported-row', 'reverse-pec-deck',
+  'single-arm-cable-row', 'hammer-curl', 'knee-tuck-wed',
+  'smith-bench', 'single-arm-db-row', 'db-lateral-raise', 'incline-db-press-apt',
+  'rear-delt-thu', 'heel-tap-thu',
+  'back-squat', 'seated-hamstring-curl', 'leg-press', 'seated-calf-raise',
+  'bulgarian-split-squat', 'cable-crunch', 'leg-extension',
+];
+const rebuildOrder = [
+  'bench-press', 'rope-triceps-pushdown', 'incline-db-press', 'cable-lateral-raise', 'dead-bug-tue',
+  'deadlift', 'lat-pulldown', 'ez-bar-curl', 'chest-supported-row', 'knee-tuck-wed',
+  'back-squat', 'seated-hamstring-curl', 'leg-press', 'seated-calf-raise', 'cable-crunch',
+];
+const byId = new Map(EXERCISE_TEMPLATES.map((ex) => [ex.id, ex]));
+export const TRAINING_EXERCISES = trainingOrder.map((id) => byId.get(id)!);
+export const REBUILD_EXERCISES = rebuildOrder.map((id) => byId.get(id)!);
 
 const DAY_META: Record<
   DayOfWeek,

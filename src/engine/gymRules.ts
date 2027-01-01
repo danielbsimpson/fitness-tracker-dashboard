@@ -8,7 +8,8 @@ import type {
   NoRackLift,
 } from './types';
 
-type NoRackLimits = Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
+type EquipmentLimits = Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'> &
+  Partial<Pick<GlobalAssumptions, 'pulleyLimitLb'>>;
 
 const BAR_WEIGHT_LB = 45;
 
@@ -25,7 +26,8 @@ export function getApartmentDbRackWarning(
   equipment: string,
   name: string,
   planTopLb: number | null,
-  sets?: ComputedSetLog[]
+  sets?: ComputedSetLog[],
+  pulleyLimitLb = DEFAULT_ASSUMPTIONS.pulleyLimitLb
 ): string | null {
   if (gym !== 'Apartment' || loadMode === 'Bodyweight') return null;
 
@@ -45,11 +47,11 @@ export function getApartmentDbRackWarning(
     planTopLb !== null && Number.isFinite(planTopLb) ? planTopLb : maxSetLb;
 
   if (isApartmentPulley(gym, loadMode, equipment, name)) {
-    if (maxActualLb !== null && maxActualLb > APT_PULLEY_MAX_LB) {
-      return `Single-pulley safety limit is ${APT_PULLEY_MAX_LB} lb (logged ${maxActualLb} lb). Keep loads ≤ ${APT_PULLEY_MAX_LB} lb and add reps or slow tempo instead.`;
+    if (maxActualLb !== null && maxActualLb > pulleyLimitLb) {
+      return `Single-pulley planning limit is ${pulleyLimitLb} lb (logged ${maxActualLb} lb). Keep loads ≤ ${pulleyLimitLb} lb and add reps or slow tempo instead.`;
     }
-    if (refLb !== null && refLb > APT_PULLEY_MAX_LB) {
-      return `Single-pulley safety limit is ${APT_PULLEY_MAX_LB} lb (planned ${refLb} lb). Build reps at ${APT_PULLEY_MAX_LB} lb or slow tempo instead.`;
+    if (refLb !== null && refLb > pulleyLimitLb) {
+      return `Single-pulley planning limit is ${pulleyLimitLb} lb (planned ${refLb} lb). Build reps at ${pulleyLimitLb} lb or slow tempo instead.`;
     }
     return null;
   }
@@ -82,7 +84,7 @@ export function getApartmentDbRackWarning(
 export function getNoRackLimitLb(
   lift: NoRackLift | undefined,
   gym: GymLocation,
-  limits: NoRackLimits
+  limits: EquipmentLimits
 ): number | null {
   if (!lift || gym !== 'Apartment') return null;
   return lift === 'press' ? limits.noRackPressLimitLb : limits.noRackSquatLimitLb;
@@ -131,10 +133,11 @@ export function getNoRackWarning(
 }
 
 /** Falls back to the default limits when saved or imported data has none that make sense. */
-export function sanitizeNoRackLimits(raw: Partial<NoRackLimits>): NoRackLimits {
+export function sanitizeEquipmentLimits(raw: Partial<EquipmentLimits>): EquipmentLimits {
   const valid = (value: unknown, fallback: number) =>
     typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
   return {
+    pulleyLimitLb: valid(raw.pulleyLimitLb, DEFAULT_ASSUMPTIONS.pulleyLimitLb),
     noRackPressLimitLb: valid(raw.noRackPressLimitLb, DEFAULT_ASSUMPTIONS.noRackPressLimitLb),
     noRackSquatLimitLb: valid(raw.noRackSquatLimitLb, DEFAULT_ASSUMPTIONS.noRackSquatLimitLb),
   };
@@ -143,7 +146,7 @@ export function sanitizeNoRackLimits(raw: Partial<NoRackLimits>): NoRackLimits {
 export const APT_KB_MAX_LB = 50;
 export const APT_DB_GAP_LOW_LB = 50;
 export const APT_DB_MAX_LB = 75;
-export const APT_PULLEY_MAX_LB = 75;
+
 
 export interface EquipmentCapInfo {
   kind: 'none' | 'no-rack' | 'apt-kb' | 'apt-db' | 'apt-pulley';
@@ -205,7 +208,7 @@ export function resolveEquipmentCap(params: {
   name: string;
   noRackLift?: NoRackLift;
   incrementLb: number | null;
-  limits: NoRackLimits;
+  limits: EquipmentLimits;
   referenceLb: number | null;
 }): EquipmentCapInfo {
   const { gym, loadMode, equipment, name, noRackLift, incrementLb, limits, referenceLb } = params;
@@ -223,15 +226,16 @@ export function resolveEquipmentCap(params: {
   }
 
   if (isApartmentPulley(gym, loadMode, equipment, name)) {
+    const pulleyLimitLb = limits.pulleyLimitLb ?? DEFAULT_ASSUMPTIONS.pulleyLimitLb;
     const step =
       incrementLb && incrementLb > 0
-        ? Math.floor(APT_PULLEY_MAX_LB / incrementLb) * incrementLb
-        : APT_PULLEY_MAX_LB;
-    const limitLb = step > 0 ? step : APT_PULLEY_MAX_LB;
+        ? Math.floor(pulleyLimitLb / incrementLb) * incrementLb
+        : pulleyLimitLb;
+    const limitLb = step > 0 ? step : pulleyLimitLb;
     return {
       kind: 'apt-pulley',
       limitLb,
-      reason: `${limitLb} lb Apartment pulley safety limit`,
+      reason: `${limitLb} lb Apartment pulley planning limit`,
       trackToken: `apt-pulley:${limitLb}`,
     };
   }
@@ -362,7 +366,7 @@ export interface ValidateTargetOverrideParams {
   equipment: string;
   name: string;
   noRackLift?: NoRackLift;
-  limits: NoRackLimits;
+  limits: EquipmentLimits;
 }
 
 export function sanitizeTargetOverride(raw: unknown): NextTargetOverride | null {
@@ -418,7 +422,7 @@ export function validateTargetOverride(
       if (cap.kind === 'no-rack' && cap.limitLb !== null && loadLb > cap.limitLb) {
         loadError = `Exceeds ${cap.limitLb} lb no-rack limit`;
       } else if (cap.kind === 'apt-pulley' && cap.limitLb !== null && loadLb > cap.limitLb) {
-        loadError = `Exceeds ${cap.limitLb} lb Apartment pulley safety limit`;
+        loadError = `Exceeds ${cap.limitLb} lb Apartment pulley planning limit`;
       } else if (cap.kind === 'apt-kb' && cap.limitLb !== null && loadLb > cap.limitLb) {
         loadError = `Exceeds ${cap.limitLb} lb Apartment kettlebell max`;
       } else if (cap.kind === 'apt-db') {

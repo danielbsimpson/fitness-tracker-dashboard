@@ -138,12 +138,12 @@ export default function App() {
     []
   );
   const [pickedWeek, setPickedWeek] = useState<number>(initialDay.week);
-  const [selectedDay, setSelectedDay] = useState<DayOfWeek>(initialDay.day);
+  const [pickedDay, setSelectedDay] = useState<DayOfWeek>(initialDay.day);
 
   const [followToday, setFollowToday] = useState(true);
   const previewSelection = useRef({
     week: pickedWeek,
-    day: selectedDay,
+    day: pickedDay,
     block: viewedBlockId,
     followToday,
   });
@@ -155,6 +155,7 @@ export default function App() {
     slotId: string;
     week?: number;
     day?: DayOfWeek;
+    initialVariationId?: string;
   } | null>(null);
   const [nextBlockDraft, setNextBlockDraft] = useState<NextBlockDraft | null>(null);
   const [showSignInHint, setShowSignInHint] = useState(() => {
@@ -244,6 +245,10 @@ export default function App() {
     ? pickedWeek
     : describeWeek(pickedWeek).trainingWeek;
   const selectedWeekInfo = describeWeek(selectedWeek);
+  const weekSessions = computed.sessions.filter((session) => session.week === selectedWeek);
+  const selectedDay = weekSessions.some((session) => session.day === pickedDay)
+    ? pickedDay
+    : (weekSessions[0]?.day ?? pickedDay);
 
   const suggestedWeekProtocol = useMemo(
     () => buildIntervalProtocolForWeek(selectedWeek, computed.hrZones, selectedDay),
@@ -386,6 +391,7 @@ export default function App() {
         gym: session?.gym ?? slot.gym,
         currentPlan,
         hasEnteredSetWeights,
+        initialVariationId: swapModalTarget.initialVariationId,
       };
     }
     return {
@@ -850,15 +856,15 @@ export default function App() {
           restControls={restControls}
           exerciseConfigs={state.exerciseConfigs}
           onUpdateRestOverride={handleUpdateRestOverride}
-          onOpenSwapModal={(slotId, w, d) => setSwapModalTarget({ slotId, week: w, day: d })}
+          onApplySwap={handleApplySwap}
+          onOpenSwapModal={(slotId, week, day, initialVariationId) =>
+            setSwapModalTarget({ slotId, week, day, initialVariationId })
+          }
           onToggleSessionGym={handleToggleSessionGym}
           onRevertSessionSwap={handleRevertSessionSwap}
           onSetTargetOverride={handleSetTargetOverride}
           onClearTargetOverride={handleClearTargetOverride}
-          noRackLimits={{
-            noRackPressLimitLb: state.assumptions.noRackPressLimitLb,
-            noRackSquatLimitLb: state.assumptions.noRackSquatLimitLb,
-          }}
+          equipmentLimits={state.assumptions}
           autoStartRest={prefs.autoStartRestTimer}
           haptics={prefs.hapticsEnabled}
           focusMode={prefs.focusModeEnabled}

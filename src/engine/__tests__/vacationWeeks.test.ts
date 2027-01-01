@@ -110,11 +110,11 @@ describe('Vacation weeks', () => {
     expect(after.sessions.some((s) => s.week === vacationWeekId(5))).toBe(false);
     expect(after.exercisePlans.some((e) => e.week === vacationWeekId(5))).toBe(false);
 
-    // Only the return week's own light work is added: 5 workouts, 80 easy minutes, 58 sets
+    // Only the return week's own light work is added: 3 workouts, 45 easy minutes, 30 sets
     const { adherence } = after.dashboard;
-    expect(adherence.sessionsPlanned).toBe(70);
-    expect(adherence.cardioMinPlanned).toBe(before.dashboard.adherence.cardioMinPlanned + 80);
-    expect(adherence.setsPlanned).toBe(before.dashboard.adherence.setsPlanned + 58);
+    expect(adherence.sessionsPlanned).toBe(68);
+    expect(adherence.cardioMinPlanned).toBe(before.dashboard.adherence.cardioMinPlanned + 45);
+    expect(adherence.setsPlanned).toBe(before.dashboard.adherence.setsPlanned + 30);
   });
 
   it('prescribes a light ramp-in for the return week without touching the resumed base loads', () => {
@@ -138,10 +138,8 @@ describe('Vacation weeks', () => {
 
     const r5 = computeWorkbook(state).sessions.filter((s) => s.week === returnWeekId(5));
     expect(r5.map((s) => `${s.key} ${s.dateIso} ${s.planMin}m ${s.phase}`)).toEqual([
-      'r5-Monday 2027-02-08 20m Warm-up',
-      'r5-Tuesday 2027-02-09 15m Warm-up',
+      'r5-Tuesday 2027-02-09 20m Warm-up',
       'r5-Wednesday 2027-02-10 15m Warm-up',
-      'r5-Thursday 2027-02-11 20m Warm-up',
       'r5-Friday 2027-02-12 10m Warm-up',
     ]);
 
@@ -204,11 +202,11 @@ describe('Vacation weeks', () => {
     const state = markBreakDay(
       markVacationWeek(createDefaultTrainingState(), 5),
       returnWeekId(5),
-      'Monday'
+      'Tuesday'
     );
     const raw = JSON.parse(JSON.stringify(state));
     expect(weekStarts(validateAndNormalizeState(raw)!)).toEqual(weekStarts(state));
-    expect(validateAndNormalizeState(raw)!.assumptions.breakDays).toEqual({ r5: [0] });
+    expect(validateAndNormalizeState(raw)!.assumptions.breakDays).toEqual({ r5: [1] });
 
     raw.assumptions.vacationWeeks = [9, 5, 5, 13, -1, 2.5, '3', null];
     expect(validateAndNormalizeState(raw)!.assumptions.vacationWeeks).toEqual([5, 9]);
@@ -315,4 +313,39 @@ describe('Vacation weeks', () => {
       expect(tuesday).toMatchObject({ gym: 'Apartment', isGymOverridden: true });
     });
   });
+});
+
+it('pairs each rebuild workout with cardio and core and selects the next planned lift on rest days', () => {
+  const state = createDefaultTrainingState();
+  state.assumptions.activeMacroPhase = 2;
+  const wb = computeWorkbook(markVacationWeek(state, 3));
+  for (const week of [0, returnWeekId(3)]) {
+    const workouts = wb.sessions.filter((s) => s.week === week);
+    expect(workouts.map((s) => s.planMin)).toEqual([20, 15, 10]);
+    expect(workouts[0].plannedCardio).toContain('pickups');
+    for (const session of workouts) {
+      const lifts = wb.exercisePlans.filter((ep) => ep.week === week && ep.day === session.day);
+      expect(lifts).toHaveLength(5);
+      expect(lifts.every((ep) => ep.planSets === 2)).toBe(true);
+      expect(lifts.some((ep) => ep.category === 'Core')).toBe(true);
+    }
+  }
+  expect(detectTodayWeekAndDay(state.assumptions, new Date(2026, 11, 28, 12)).day).toBe('Tuesday');
+  expect(detectTodayWeekAndDay(state.assumptions, new Date(2026, 11, 31, 12)).day).toBe('Friday');
+});
+
+it('alternates accessories after calibration and includes core and supplementary shoulder work', () => {
+  const wb = computeWorkbook(createDefaultTrainingState());
+  const ids = (week: number, day: string) => wb.exercisePlans
+    .filter((ep) => ep.week === week && ep.day === day).map((ep) => ep.exerciseId);
+  expect(ids(0, 'Tuesday').slice(0, 2)).toEqual(['bench-press', 'incline-db-press']);
+  expect(ids(1, 'Tuesday').slice(0, 3)).toEqual(['bench-press', 'rope-triceps-pushdown', 'incline-db-press']);
+  expect(ids(1, 'Wednesday').slice(1, 4)).toEqual(['lat-pulldown', 'ez-bar-curl', 'chest-supported-row']);
+  expect(ids(1, 'Monday')).toContain('lateral-mon');
+  expect(ids(1, 'Thursday')).toEqual(expect.arrayContaining(['db-lateral-raise', 'rear-delt-thu']));
+  for (const session of wb.sessions.filter((s) => s.week > 0)) {
+    const lifts = wb.exercisePlans.filter((ep) => ep.week === session.week && ep.day === session.day);
+    expect(lifts.some((ep) => ep.category === 'Core')).toBe(true);
+    expect(new Set(lifts.map((ep) => ep.exerciseId)).size).toBe(lifts.length);
+  }
 });

@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
-import { getVariationsForSlot } from '../data/exerciseVariations';
+import { findLastLoggedTopLoadForVariation, isVariationAvailableAtGym, type ApplySwapParams } from '../engine/swaps';
+import { getVariationMuscleGroup, getVariationsForSlot } from '../data/exerciseVariations';
 import { MAX_SETS_PER_EXERCISE, formatTargetLabel } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
 import { WEEKEND_BUFFER_DAYS, describeWeek, weekLabel } from '../engine/schedule';
@@ -78,7 +79,8 @@ interface TodayViewProps {
   restControls: RestTimerControls;
   exerciseConfigs: Record<string, ExerciseConfigOverride>;
   onUpdateRestOverride: (exerciseId: string, seconds: number | null) => void;
-  onOpenSwapModal: (slotId: string, week: number, day: DayOfWeek) => void;
+  onApplySwap: (params: ApplySwapParams) => void;
+  onOpenSwapModal: (slotId: string, week: number, day: DayOfWeek, initialVariationId?: string) => void;
   onToggleSessionGym: (week: number, day: DayOfWeek, nextGym: GymLocation) => void;
   onRevertSessionSwap: (week: number, day: DayOfWeek, slotId: string) => void;
   onSetTargetOverride: (
@@ -88,7 +90,7 @@ interface TodayViewProps {
     override: NextTargetOverride
   ) => void;
   onClearTargetOverride: (week: number, day: DayOfWeek, exerciseId: string) => void;
-  noRackLimits: Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb'>;
+  equipmentLimits: Pick<GlobalAssumptions, 'noRackPressLimitLb' | 'noRackSquatLimitLb' | 'pulleyLimitLb'>;
   phaseDetails: React.ReactNode;
   restDate?: string;
   reviewRequested?: boolean;
@@ -160,12 +162,13 @@ export function TodayView({
   restControls,
   exerciseConfigs,
   onUpdateRestOverride,
+  onApplySwap,
   onOpenSwapModal,
   onToggleSessionGym,
   onRevertSessionSwap,
   onSetTargetOverride,
   onClearTargetOverride,
-  noRackLimits,
+  equipmentLimits,
   phaseDetails,
   restDate,
   reviewRequested,
@@ -292,7 +295,7 @@ export function TodayView({
       equipment: targetEp?.variationEquipment ?? ep.variationEquipment,
       name: targetEp?.exerciseName ?? ep.exerciseName,
       noRackLift: targetEp ? getVariationNoRackLift(targetEp) : getVariationNoRackLift(ep),
-      limits: noRackLimits,
+      limits: equipmentLimits,
     });
     return (
       <div className="mt-2 p-3 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] border border-[var(--alpine-line)] space-y-2">
@@ -440,7 +443,7 @@ export function TodayView({
   const isWarmupWeek = week === 0 || isReturnWeek;
   const isIntervalDay = activeSession.hrZoneType === 'interval';
   const isThresholdDay = activeSession.hrZoneType === 'threshold';
-  const isWarmupPrimerDay = isWarmupWeek && day === 'Monday';
+  const isWarmupPrimerDay = isWarmupWeek && activeSession.intensity === 'Warm-up primer';
   const isTreadmillTestDay =
     day === 'Thursday' && (TREADMILL_TEST_WEEKS as readonly number[]).includes(week);
 
@@ -1162,8 +1165,8 @@ export function TodayView({
                         : 0.7) * 100
                     )}
                     % working load (target <strong>RPE 5–6</strong>).{' '}
-                    {isReturnWeek
-                      ? 'Ease back in after your vacation with light sets and easy cardio'
+                    {computed.sessions.filter((s) => s.week === week).length === 3
+                      ? 'Ease back in with push, pull and legs, each paired with cardio'
                       : 'Groove technique, rehearse treadmill pace, and calibrate HR zones'}{' '}
                     —{' '}
                     <strong>
@@ -1653,6 +1656,48 @@ export function TodayView({
                 );
               }
 
+              const variations = getVariationsForSlot(ep.exerciseId);
+              const active = variations.find((v) => v.id === ep.activeVariationId);
+              const muscle = getVariationMuscleGroup(ep.exerciseId, active);
+              const matchesMuscle = (group: typeof muscle) =>
+                group === muscle || (activeSession.gym === 'Apartment' &&
+                  [muscle, group].every((m) => m === 'back' || m === 'lats'));
+              const alternatives = variations.filter((v) =>
+                v.id !== ep.activeVariationId &&
+                isVariationAvailableAtGym(v.gymFit, activeSession.gym) &&
+                matchesMuscle(getVariationMuscleGroup(ep.exerciseId, v))
+              );
+              const selectVariation = (id: string) => {
+                const choice = alternatives.find((v) => v.id === id);
+                // Review existing entries before changing the lift or its weight units.
+                if (!choice || ep.sets.some((set) =>
+                  set.actualLb !== null || set.actualReps !== null || set.rpe !== null
+                )) {
+                  onOpenSwapModal(ep.exerciseId, week, day, choice?.id);
+                  return;
+                }
+                if (ep.isSessionSwap && id === ep.plannedVariationId) {
+                  onRevertSessionSwap(week, day, ep.exerciseId);
+                  return;
+                }
+                const recalled = findLastLoggedTopLoadForVariation(computed, {
+                  variationId: id,
+                  name: choice.name,
+                  loadMode: choice.loadMode,
+                  beforeOrAtWeek: week,
+                });
+                onApplySwap({
+                  slotId: ep.exerciseId,
+                  scope: 'session',
+                  week,
+                  day,
+                  variationId: id,
+                  loadMode: choice.loadMode,
+                  incrementLb: choice.incrementLb,
+                  topLoadLb: recalled?.topLoadLb ?? null,
+                });
+              };
+
               return (
                 <div
                   key={ep.key}
@@ -1728,7 +1773,22 @@ export function TodayView({
                             ))}
                         </div>
                         <h4 className="font-display font-bold text-white text-lg leading-snug break-words">
-                          {ep.exerciseName}
+                          <label className="relative inline-flex max-w-full items-center gap-2 min-h-[44px] rounded-md focus-within:ring-2 focus-within:ring-[var(--alpine-accent)]">
+                            <span className="min-w-0">{ep.exerciseName}</span>
+                            <ChevronDown className="size-5 shrink-0 text-[var(--alpine-accent)]" aria-hidden="true" />
+                            <select
+                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base"
+                              aria-label={`Swap ${ep.exerciseName} for this workout at ${activeSession.gym}`}
+                              value={ep.activeVariationId}
+                              onChange={(event) => selectVariation(event.target.value)}
+                            >
+                              <option value={ep.activeVariationId}>{ep.exerciseName}</option>
+                              {alternatives.map((v) => (
+                                <option key={v.id} value={v.id}>{v.name}</option>
+                              ))}
+                              <option value="more">More swap options…</option>
+                            </select>
+                          </label>
                         </h4>
                         {ep.effortEfficiencyProgress && (
                           <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-100 border border-teal-400/35 text-[10px] font-semibold font-tabular">
@@ -1872,14 +1932,6 @@ export function TodayView({
                               Revert
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => onOpenSwapModal(ep.exerciseId, week, day)}
-                            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] hover:bg-[var(--alpine-tint)] text-[var(--alpine-text)] text-xs font-semibold border border-[var(--alpine-line)] cursor-pointer"
-                          >
-                            <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--alpine-accent)]" aria-hidden="true" />
-                            Swap
-                          </button>
                           <button
                             type="button"
                             onClick={() => handleFillExercisePlanned(ep)}

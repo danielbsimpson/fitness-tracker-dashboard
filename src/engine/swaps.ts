@@ -293,7 +293,7 @@ export function setSessionGymOverride(
   nextGym: GymLocation,
   options?: { autoSwapUnavailable?: boolean }
 ): TrainingState {
-  const tpl = getWeekSessionTemplates(week).find((s) => s.day === day);
+  const tpl = getWeekSessionTemplates(week, state.assumptions).find((s) => s.day === day);
   if (!tpl) return state;
 
   const sk = sessionKey(week, day);
