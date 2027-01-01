@@ -136,9 +136,7 @@
       url('./assets/alpine-mountains.svg') right bottom / cover no-repeat,
       linear-gradient(150deg, #2b425d, #709cc6);
   }
-  .alpine-session:has(details[open]) {
-    background: var(--alpine-card);
-  }
+
 
   .alpine-today-title {
     font-family: var(--font-display);
@@ -689,5 +687,31 @@ main .set-entry > .grid {
   }
   .workout-strip .text-sm {
     font-size: 0.8rem;
+  }
+}
+
+.workout-picker[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.workout-picker button {
+  min-width: 44px;
+  cursor: pointer;
+}
+.workout-picker button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+html:has(.workout-picker[open]) {
+  overflow: hidden;
+}
+@media (max-width: 767px) {
+  .workout-picker {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--alpine-panel-radius) var(--alpine-panel-radius) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
   }
 }

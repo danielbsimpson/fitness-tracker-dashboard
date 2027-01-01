@@ -12,7 +12,7 @@ function renderToday(extra: Partial<React.ComponentProps<typeof TodayView>> = {}
     computed,
     week: 1,
     day: 'Monday',
-    breakSlots: [],
+    breaksForWeek: () => [],
     exerciseConfigs: {},
     rest: {},
     restControls: { start: () => {}, toggle: () => {}, adjust: () => {}, reset: () => {} },
@@ -47,13 +47,16 @@ it('distinguishes a planned set from actual input and discloses planned defaults
   expect(render(null, null, 7)).toContain('Your entry · RPE 7');
 });
 
-it('opens directly on cardio with the week and phase inside Details', () => {
+it('opens on cardio with workout navigation separate from session information', () => {
   const html = renderToday({ week: 0, day: 'Tuesday', onMarkBreakDay: () => {} });
+  expect(html.indexOf('Change workout')).toBeGreaterThan(-1);
+  expect(html.indexOf('</dialog>')).toBeLessThan(html.indexOf('Session details'));
+  expect(html).toContain('aria-haspopup="dialog"');
   expect(html).toContain('Tuesday - Easy Muay Thai - Push');
   for (const label of [
-    'Details',
+    'Session details',
     'Week 0',
-    'Phase',
+    'Training phase',
     'Break Day',
     'Actual min',
     'Barbell bench press',
@@ -94,7 +97,7 @@ it('shows the moved weekday and allows undo from the week plan', () => {
   const html = renderToday({
     week: 0,
     day: 'Tuesday',
-    breakSlots: [1],
+    breaksForWeek: () => [1],
     computed: computeWorkbook(shifted),
   });
   expect(html.includes('Wednesday - Easy Muay Thai - Push')).toBe(true);

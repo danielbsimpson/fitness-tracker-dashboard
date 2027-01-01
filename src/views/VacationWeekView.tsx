@@ -2,7 +2,7 @@ import { ArrowRight, Palmtree, RotateCcw } from 'lucide-react';
 import { WeekDayPicker, WorkoutHeadline } from '../components/WeekDayPicker';
 import { addUtcDays, formatDayMonthLabel } from '../engine/calculations';
 import { describeWeek, returnWeekId } from '../engine/schedule';
-import type { ComputedWorkbook, DayOfWeek } from '../engine/types';
+import type { CalendarDay, ComputedWorkbook, DayOfWeek } from '../engine/types';
 
 interface VacationWeekViewProps {
   phaseDetails: React.ReactNode;
@@ -10,6 +10,8 @@ interface VacationWeekViewProps {
   week: number;
   day: DayOfWeek;
   onSelectWeekDay: (week: number, day: DayOfWeek) => void;
+  breaksForWeek: (week: number) => number[];
+  onRemoveBreakDay: (week: number, day: CalendarDay) => void;
   onJumpToToday: () => void;
   onRemoveVacation: (trainingWeek: number) => void;
 }
@@ -21,6 +23,8 @@ export function VacationWeekView({
   week,
   day,
   onSelectWeekDay,
+  breaksForWeek,
+  onRemoveBreakDay,
   onJumpToToday,
   onRemoveVacation,
 }: VacationWeekViewProps) {
@@ -40,7 +44,8 @@ export function VacationWeekView({
             computed={computed}
             week={week}
             day={day}
-            breakSlots={[]}
+            breaksForWeek={breaksForWeek}
+            onRemoveBreakDay={onRemoveBreakDay}
             onSelectWeekDay={onSelectWeekDay}
             onJumpToToday={onJumpToToday}
           />

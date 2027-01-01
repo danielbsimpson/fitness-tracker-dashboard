@@ -60,7 +60,7 @@ interface TodayViewProps {
   onSelectWeekDay: (week: number, day: DayOfWeek) => void;
   onJumpToToday: () => void;
   /** Calendar slots (0 = Monday) taken as breaks in the selected week. */
-  breakSlots: number[];
+  breaksForWeek: (week: number) => number[];
   /** Given only while this workout and the ones after it can still move. */
   onMarkBreakDay?: () => void;
   onRemoveBreakDay: (week: number, breakDay: CalendarDay) => void;
@@ -145,7 +145,7 @@ export function TodayView({
   day,
   onSelectWeekDay,
   onJumpToToday,
-  breakSlots,
+  breaksForWeek,
   onMarkBreakDay,
   onRemoveBreakDay,
   onTakeVacation,
@@ -450,7 +450,7 @@ export function TodayView({
   const isDropped = activeSession.calendarDay === null;
   // With the weekend already used up, one more break costs the week its last workout
   const lostToNextBreak =
-    breakSlots.length >= WEEKEND_BUFFER_DAYS
+    breaksForWeek(week).length >= WEEKEND_BUFFER_DAYS
       ? computed.sessions.filter((s) => s.week === week && s.calendarDay !== null).at(-1)
       : undefined;
 
@@ -718,7 +718,7 @@ export function TodayView({
       computed={computed}
       week={week}
       day={day}
-      breakSlots={breakSlots}
+      breaksForWeek={breaksForWeek}
       onSelectWeekDay={onSelectWeekDay}
       onJumpToToday={onJumpToToday}
       onRemoveBreakDay={onRemoveBreakDay}
@@ -751,7 +751,7 @@ export function TodayView({
     onMarkBreakDay && lostToNextBreak
       ? 'Another break drops ' + lostToNextBreak.trainingFocus + ' this week.'
       : activeSession.recovery.isHighFatigue && !dismissedFatigueSessions[activeSession.key]
-        ? 'High fatigue · Check Recovery in Details.'
+        ? 'High fatigue · Check Recovery below.'
         : undefined;
   const nextGym: GymLocation = activeSession.gym === 'Apartment' ? 'Office' : 'Apartment';
   const gymControl = !isDropped ? (
@@ -825,93 +825,139 @@ export function TodayView({
       <div className={dayExercises.length > 0 ? 'alpine-workout' : 'alpine-context'}>
         <div className="alpine-context">
           <WorkoutHeadline
+            key={activeSession.key}
             title={title}
             picker={picker}
-            phase={phaseDetails}
+            phase={
+              <>
+                {phaseDetails}
+                {/* Warm-up Week Banner */}
+                {isWarmupWeek && (
+                  <div className="rounded-[var(--alpine-control-radius)] p-4 bg-[var(--alpine-tint)]/60 border border-[var(--alpine-accent)]/35 flex items-start gap-3 mt-2">
+                    <Sparkles className="w-5 h-5 text-[var(--alpine-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[var(--alpine-accent)]">
+                        {isReturnWeek ? 'Return Warm-Up Week' : 'Week 0 · Warm-Up Week Primer'}
+                      </div>
+                      <p className="text-xs text-[var(--alpine-text)] leading-relaxed">
+                        2 light sets at ~
+                        {Math.round(
+                          (computed.exercisePlans[0]?.planTopLb && computed.exercisePlans[0]?.baseTopLb
+                            ? computed.exercisePlans[0].planTopLb / computed.exercisePlans[0].baseTopLb
+                            : 0.7) * 100
+                        )}
+                        % working load (target <strong>RPE 5–6</strong>).{' '}
+                        {computed.sessions.filter((s) => s.week === week).length === 3
+                          ? 'Ease back in with push, pull and legs, each paired with cardio'
+                          : 'Groove technique, rehearse treadmill pace, and calibrate HR zones'}{' '}
+                        —{' '}
+                        <strong>
+                          does not alter Week {isReturnWeek ? trainingWeek : 1}{' '}
+                          {isReturnWeek ? 'working' : 'starting'} weights
+                        </strong>
+                        .
+                      </p>
+                      {isReturnWeek && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveVacation(trainingWeek)}
+                          className="mt-1.5 inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--alpine-accent)] hover:underline cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                          Undo the vacation before Week {trainingWeek}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            }
             gymControl={gymControl}
             onBreak={onMarkBreakDay}
             warning={warning}
           >
-            <div className="py-3 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`font-tabular text-xs font-semibold ${isDropped ? 'text-rose-300' : 'text-[var(--alpine-accent)]'}`}
-                >
-                  {isDropped ? 'Dropped' : activeSession.dateLabel}
-                </span>
-                {!isDropped && activeSession.calendarDay !== activeSession.day && (
-                  <span className="text-[11px] text-[#eaca9f]">Moved from {activeSession.day}</span>
-                )}
-                <PhaseBadge phase={activeSession.phase} />
-              </div>
-              <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--alpine-muted)] pt-0.5">
-                <span>
-                  Sets logged:{' '}
-                  <strong className="font-tabular text-[var(--alpine-text)]">
-                    {totalSetsDone}/{totalSetsPlanned}
-                  </strong>
-                </span>
-                <span>
-                  Planned cardio:{' '}
-                  <strong className="font-tabular text-[var(--alpine-text)]">
-                    {activeSession.planMin} min
-                  </strong>
-                </span>
-              </div>
+            <details name="today-info">
+              <summary className="text-accent">Session details</summary>
+              <div className="pb-3 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`font-tabular text-xs font-semibold ${isDropped ? 'text-rose-300' : 'text-[var(--alpine-accent)]'}`}
+                  >
+                    {isDropped ? 'Dropped' : activeSession.dateLabel}
+                  </span>
+                  {!isDropped && activeSession.calendarDay !== activeSession.day && (
+                    <span className="text-[11px] text-[#eaca9f]">Moved from {activeSession.day}</span>
+                  )}
+                  <PhaseBadge phase={activeSession.phase} />
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--alpine-muted)] pt-0.5">
+                  <span>
+                    Sets logged:{' '}
+                    <strong className="font-tabular text-[var(--alpine-text)]">
+                      {totalSetsDone}/{totalSetsPlanned}
+                    </strong>
+                  </span>
+                  <span>
+                    Planned cardio:{' '}
+                    <strong className="font-tabular text-[var(--alpine-text)]">
+                      {activeSession.planMin} min
+                    </strong>
+                  </span>
+                </div>
 
-              <div className="flex flex-wrap gap-2 items-center">
-                <select
-                  aria-label="Session status"
-                  value={activeSession.status}
-                  onChange={(e) =>
-                    e.target.value === 'Done'
-                      ? setRecapOpen(true)
-                      : onUpdateSession(activeSession.key, {
-                          status: e.target.value as SessionStatus,
-                        })
-                  }
-                  className="h-[44px] px-3 py-0 leading-[44px] rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] text-sm font-semibold text-[var(--alpine-text)] border border-[var(--alpine-input-line)] cursor-pointer"
-                >
-                  <option value="">Not started</option>
-                  <option value="In progress">In progress</option>
-                  <option value="Done">Done</option>
-                  <option value="Skipped">Skipped</option>
-                </select>
+                <div className="flex flex-wrap gap-2 items-center">
+                  <select
+                    aria-label="Session status"
+                    value={activeSession.status}
+                    onChange={(e) =>
+                      e.target.value === 'Done'
+                        ? setRecapOpen(true)
+                        : onUpdateSession(activeSession.key, {
+                            status: e.target.value as SessionStatus,
+                          })
+                    }
+                    className="h-[44px] px-3 py-0 leading-[44px] rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)] text-sm font-semibold text-[var(--alpine-text)] border border-[var(--alpine-input-line)] cursor-pointer"
+                  >
+                    <option value="">Not started</option>
+                    <option value="In progress">In progress</option>
+                    <option value="Done">Done</option>
+                    <option value="Skipped">Skipped</option>
+                  </select>
+                </div>
+                {!onMarkBreakDay && !isDropped && activeSession.status !== 'Done' && (
+                  <p className="text-xs text-[var(--alpine-muted)]">
+                    Break Day is unavailable because a later workout is complete.
+                  </p>
+                )}
               </div>
-              {!onMarkBreakDay && !isDropped && activeSession.status !== 'Done' && (
-                <p className="text-xs text-[var(--alpine-muted)]">
-                  Break Day is unavailable because a later workout is complete.
-                </p>
-              )}
-            </div>
-            <details>
-              <summary className="text-[var(--alpine-accent)]">Vacation</summary>
-              {onTakeVacation ? (
-                <div className="space-y-2 pb-2">
-                  <button className="secondary" onClick={onTakeVacation}>
-                    Take vacation week
-                  </button>
-                  <p className="text-xs text-[#eaca9f]">
-                    This week and later workouts move back two weeks, including any completed
-                    sessions.
+              <div className="pb-3">
+                {onTakeVacation ? (
+                  <div className="space-y-2 pb-2">
+                    <button className="secondary" onClick={onTakeVacation}>
+                      Take vacation week
+                    </button>
+                    <p className="text-xs text-[#eaca9f]">
+                      This week and later workouts move back two weeks, including any completed
+                      sessions.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--alpine-muted)] pb-2">
+                    Vacation is available for eligible training weeks that have not ended.
+                  </p>
+                )}
+              </div>
+              {isDropped && (
+                <div className="rounded-[var(--alpine-control-radius)] p-4 bg-rose-500/12 border border-rose-400/35 flex items-start gap-3">
+                  <Coffee className="w-5 h-5 text-rose-300 shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="text-xs text-[var(--alpine-text)] leading-relaxed">
+                    <strong className="text-rose-200">Dropped this week.</strong> Break days pushed
+                    this workout past Sunday. Next week is unchanged. Use Change workout to remove a break and
+                    bring it back.
                   </p>
                 </div>
-              ) : (
-                <p className="text-xs text-[var(--alpine-muted)] pb-2">
-                  Vacation is available for eligible training weeks that have not ended.
-                </p>
               )}
             </details>
-            {isDropped && (
-              <div className="rounded-[var(--alpine-control-radius)] p-4 bg-rose-500/12 border border-rose-400/35 flex items-start gap-3">
-                <Coffee className="w-5 h-5 text-rose-300 shrink-0 mt-0.5" aria-hidden="true" />
-                <p className="text-xs text-[var(--alpine-text)] leading-relaxed">
-                  <strong className="text-rose-200">Dropped this week.</strong> Break days pushed
-                  this workout past Sunday. Next week is unchanged. Remove a break day above to
-                  bring it back.
-                </p>
-              </div>
-            )}
 
             {/* Offline Recovery Context & High-Fatigue Review */}
             {!isDropped &&
@@ -940,11 +986,12 @@ export function TodayView({
 
                 return (
                   <details
+                    name="today-info"
                     open={showHighFatiguePrompt || undefined}
-                    className="rounded-[var(--alpine-control-radius)] bg-[var(--alpine-input)]/50 px-3 space-y-3"
+                    className="open:space-y-3 open:pb-3"
                   >
                     <summary className="text-[var(--alpine-accent)]">
-                      Recovery {showHighFatiguePrompt ? '· High fatigue' : '· Daily check-in'}
+                      {showHighFatiguePrompt ? 'Recovery · High fatigue' : 'Recovery check-in'}
                     </summary>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--alpine-muted)]">
@@ -1149,45 +1196,6 @@ export function TodayView({
                 );
               })()}
 
-            {/* Warm-up Week Banner */}
-            {isWarmupWeek && (
-              <div className="rounded-[var(--alpine-control-radius)] p-4 bg-[var(--alpine-tint)]/60 border border-[var(--alpine-accent)]/35 flex items-start gap-3 mt-2">
-                <Sparkles className="w-5 h-5 text-[var(--alpine-accent)] shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="space-y-0.5">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--alpine-accent)]">
-                    {isReturnWeek ? 'Return Warm-Up Week' : 'Week 0 · Warm-Up Week Primer'}
-                  </div>
-                  <p className="text-xs text-[var(--alpine-text)] leading-relaxed">
-                    2 light sets at ~
-                    {Math.round(
-                      (computed.exercisePlans[0]?.planTopLb && computed.exercisePlans[0]?.baseTopLb
-                        ? computed.exercisePlans[0].planTopLb / computed.exercisePlans[0].baseTopLb
-                        : 0.7) * 100
-                    )}
-                    % working load (target <strong>RPE 5–6</strong>).{' '}
-                    {computed.sessions.filter((s) => s.week === week).length === 3
-                      ? 'Ease back in with push, pull and legs, each paired with cardio'
-                      : 'Groove technique, rehearse treadmill pace, and calibrate HR zones'}{' '}
-                    —{' '}
-                    <strong>
-                      does not alter Week {isReturnWeek ? trainingWeek : 1}{' '}
-                      {isReturnWeek ? 'working' : 'starting'} weights
-                    </strong>
-                    .
-                  </p>
-                  {isReturnWeek && (
-                    <button
-                      type="button"
-                      onClick={() => onRemoveVacation(trainingWeek)}
-                      className="mt-1.5 inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--alpine-accent)] hover:underline cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                      Undo the vacation before Week {trainingWeek}
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
           </WorkoutHeadline>
 
           {activeSession.status === 'Done' ? (
@@ -1199,7 +1207,7 @@ export function TodayView({
             </button>
           ) : activeSession.status === 'Skipped' ? (
             <p className="text-sm text-[var(--alpine-muted)]">
-              Skipped · Change status in Details to log this session.
+              Skipped · Change status in Session details to log this session.
             </p>
           ) : (
             !isDropped &&

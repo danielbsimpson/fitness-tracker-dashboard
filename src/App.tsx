@@ -812,6 +812,8 @@ export default function App() {
           day={selectedDay}
           onSelectWeekDay={handleSelectWeekDay}
           onJumpToToday={handleJumpToToday}
+          breaksForWeek={(w) => getBreakSlots(state.assumptions, w)}
+          onRemoveBreakDay={handleRemoveBreakDay}
           onRemoveVacation={handleRemoveVacation}
         />
       )}
@@ -831,7 +833,7 @@ export default function App() {
           day={selectedDay}
           onSelectWeekDay={handleSelectWeekDay}
           onJumpToToday={handleJumpToToday}
-          breakSlots={getBreakSlots(state.assumptions, selectedWeek)}
+          breaksForWeek={(w) => getBreakSlots(state.assumptions, w)}
           onMarkBreakDay={
             canTakeBreakDay(state, selectedWeek, selectedDay)
               ? () => handleMarkBreakDay(selectedWeek, selectedDay)

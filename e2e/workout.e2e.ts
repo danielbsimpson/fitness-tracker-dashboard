@@ -122,3 +122,37 @@ test('home back swaps work in both directions across rows and pulldowns', async 
   await expect(picker).toContainText('Home pulley single-arm pulldown');
   await expect(picker).toContainText('Home pulley straight-arm pulldown');
 });
+
+for (const width of [320, 1280]) {
+  test(`workout browser preserves the active lift at ${width}px`, async ({ page }) => {
+    const height = width === 320 ? 568 : 844;
+    await page.setViewportSize({ width, height });
+    await page.getByRole('button', { name: /Conventional deadlift/ }).click();
+    const weight = page.getByLabel('Conventional deadlift set 1 weight');
+    await expect(weight).toBeVisible();
+    const trigger = page.getByRole('button', { name: 'Change workout' });
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'Select workout' });
+    await expect(dialog).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(width);
+    const expectedTop = (height - box.height) / (width === 320 ? 1 : 2);
+    expect(Math.abs(box.y - expectedTop)).toBeLessThan(2);
+    await dialog.getByLabel('Training week').selectOption('1');
+    await dialog.getByText(/View exercises/).click();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await expect(weight).toBeVisible();
+    await trigger.click();
+    await expect(dialog.getByLabel('Training week')).toHaveValue('0');
+    await expect(dialog.getByRole('list')).toBeHidden();
+    await dialog.getByRole('button', { name: /Tue 12\/29/ }).click();
+    await dialog.getByRole('button', { name: 'Open workout' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { name: /Tuesday - Easy Muay Thai/ })).toBeVisible();
+    await trigger.click();
+    await dialog.getByRole('button', { name: 'Jump to Today' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { name: /Wednesday - Easy bike/ })).toBeVisible();
+  });
+}
