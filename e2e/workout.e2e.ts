@@ -174,3 +174,49 @@ test('Details hides the three sections without closing the current lift', async 
   await expect(page.getByLabel('Session status')).toBeHidden();
   await expect(page.getByLabel('Conventional deadlift set 1 weight')).toBeVisible();
 });
+
+test('add an exercise at the current gym and keep its log after reload', async ({ page }) => {
+  const picker = page.getByRole('combobox', { name: 'Add Exercise at Office' });
+  const lift = 'Cable leg press machine';
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('option')).not.toContainText(['Smith machine squat']);
+  await picker.selectOption({ label: lift });
+  const weight = page.getByLabel(lift + ' set 1 weight');
+  await expect(weight).toBeFocused();
+  await weight.fill('95');
+  await weight.blur();
+  await page.getByRole('button', { name: 'Add set to ' + lift }).click();
+  await expect(page.getByLabel(lift + ' set 2 weight')).toBeFocused();
+  await expect(picker.locator('option')).not.toContainText([lift]);
+  await page.reload();
+  if (!(await weight.isVisible())) await page.getByRole('button', { name: new RegExp(lift) }).click();
+  await expect(weight).toHaveValue('95');
+});
+
+test('changing gyms updates the add picker and an untouched addition can be removed', async ({ page }) => {
+  await page.getByRole('button', { name: 'Switch gym from Office to Apartment' }).first().click();
+  const picker = page.getByRole('combobox', { name: 'Add Exercise at Apartment' });
+  await expect(picker).not.toContainText('Cable leg press machine');
+  await picker.selectOption({ label: 'Smith machine squat' });
+  const weight = page.getByLabel('Smith machine squat set 1 weight');
+  await expect(weight).toBeFocused();
+  await page.getByText('Exercise options', { exact: true }).click();
+  await page.getByRole('button', { name: 'Remove exercise' }).click();
+  await expect(weight).toHaveCount(0);
+  await expect(picker).toContainText('Smith machine squat');
+});
+
+test('add picker suggests Wednesday muscles first and alphabetizes both groups', async ({ page }) => {
+  const picker = page.getByRole('combobox', { name: 'Add Exercise at Office' });
+  const groups = picker.locator('optgroup');
+  await expect(groups.first()).toHaveAttribute('label', 'Suggested');
+  await expect(groups.last()).toHaveAttribute('label', 'Other exercises');
+  await expect(groups.first()).toContainText('Neutral-grip lat pulldown');
+  await expect(groups.last()).toContainText('Cable leg press machine');
+  const names = await picker.locator('optgroup option').allTextContents();
+  expect(new Set(names).size).toBe(names.length);
+  for (const group of await groups.all()) {
+    const options = await group.locator('option').allTextContents();
+    expect(options).toEqual([...options].sort((a, b) => a.localeCompare(b)));
+  }
+});

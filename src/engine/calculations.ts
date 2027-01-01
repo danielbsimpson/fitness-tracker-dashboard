@@ -6,7 +6,7 @@ import {
   EXERCISE_TEMPLATES,
   TREADMILL_TEST_WEEKS,
 } from '../data/templateData';
-import { getVariationsForSlot, resolveVariationSelection } from '../data/exerciseVariations';
+import { exerciseOptions, extraSlotId, getVariationsForSlot, resolveVariationSelection } from '../data/exerciseVariations';
 import {
   getMacroPhase,
   getPhaseRhrRange,
@@ -856,6 +856,8 @@ export function computeWorkbook(
       startedAt: input?.startedAt,
       finishedAt: input?.finishedAt,
       lastExercise: input?.lastExercise,
+      addedExercises: input?.addedExercises,
+      addedSets: input?.addedSets,
       notes: input?.notes ?? '',
       recap: {
         completedSets: 0,
@@ -1062,7 +1064,28 @@ export function computeWorkbook(
     const exercises = isRebuildWeek(week, assumptions)
       ? REBUILD_EXERCISES
       : week === 0 ? BASELINE_EXERCISES : TRAINING_EXERCISES;
-    for (const ex of exercises) {
+    const extras: ExerciseTemplate[] = [];
+    for (const session of getWeekSessionTemplates(week, assumptions)) {
+      const key = sessionKey(week, session.day);
+      for (const { optionId } of state.sessionLogs[key]?.addedExercises ?? []) {
+        const option = exerciseOptions.get(optionId);
+        const source = EXERCISE_TEMPLATES.find(t => t.id === option?.slotId);
+        if (!option || !source) continue;
+        extras.push({
+          ...source,
+          id: extraSlotId(key, optionId),
+          name: option.name,
+          day: session.day,
+          dayOffset: session.dayOffset,
+          gym: session.gym,
+          loadMode: option.loadMode,
+          defaultIncrementLb: option.incrementLb,
+          defaultTopLoadLb: null,
+          tracksE1rm: false,
+        });
+      }
+    }
+    for (const ex of [...exercises, ...extras]) {
       const config = state.exerciseConfigs[ex.id] ?? {
         loadMode: ex.loadMode,
         topLoadLb: ex.defaultTopLoadLb,
@@ -1122,7 +1145,9 @@ export function computeWorkbook(
         ? (sessionSwap?.topLoadLb ?? null)
         : plannedStartingTopLb;
 
-      const { planSets, reps } = getPlanSetsAndReps(ex, phase);
+      const { planSets, reps } = ex.id.startsWith('extra:')
+        ? { planSets: 1, reps: [ex.targetFinalReps] }
+        : getPlanSetsAndReps(ex, phase);
       const { calendarDay, date: dt } = planDay(week, ex.dayOffset);
       const dateIso = dt ? formatIsoUtc(dt) : '';
       const shortDate = formatShortDate(dt);

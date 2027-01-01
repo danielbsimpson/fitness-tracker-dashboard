@@ -167,7 +167,7 @@ export function NavShell({
           <div className="flex items-center gap-3">
             <img
               src="./icon.svg"
-              alt="Dan's Fitness"
+              alt="DS Fit"
               className="w-10 h-10 rounded-xl ring-1 ring-[var(--alpine-line)] shrink-0"
             />
             <div className="min-w-0">
@@ -288,7 +288,7 @@ export function NavShell({
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="./icon.svg"
-              alt="Dan's Fitness"
+              alt="DS Fit"
               className="w-8 h-8 rounded-lg ring-1 ring-[var(--alpine-line)] shrink-0"
             />
             <div className="min-w-0">

@@ -4,6 +4,7 @@ import {
   createDefaultExerciseConfigs,
   createDefaultTrainingState,
 } from '../data/templateData';
+import { exerciseOptions } from '../data/exerciseVariations';
 import { sanitizeEquipmentLimits, sanitizeTargetOverride } from './gymRules';
 import { normalizeTargetFinalReps } from './calculations';
 import { clampRestSeconds } from './restTimer';
@@ -163,6 +164,19 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
       if (Object.keys(swaps).length > 0) {
         normalized.exerciseSwaps = swaps;
       }
+    }
+    if (Array.isArray(item.addedExercises)) {
+      const seen = new Set<string>();
+      normalized.addedExercises = item.addedExercises.flatMap(entry => {
+        const id = entry?.optionId;
+        if (!exerciseOptions.has(id) || seen.has(id)) return [];
+        seen.add(id);
+        return [{
+          optionId: id,
+          ...(Number.isFinite(entry.restSecOverride)
+            ? { restSecOverride: clampRestSeconds(entry.restSecOverride) } : {}),
+        }];
+      });
     }
     if (item.addedSets && typeof item.addedSets === 'object') {
       const addedSets = Object.entries(item.addedSets as Record<string, unknown>).filter(

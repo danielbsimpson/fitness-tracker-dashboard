@@ -23,8 +23,8 @@ import {
 import { useEffect, useState } from 'react';
 import { TREADMILL_TEST_WEEKS } from '../data/templateData';
 import { findLastLoggedTopLoadForVariation, isVariationAvailableAtGym, type ApplySwapParams } from '../engine/swaps';
-import { getVariationMuscleGroup, getVariationsForSlot } from '../data/exerciseVariations';
-import { MAX_SETS_PER_EXERCISE, formatTargetLabel } from '../engine/calculations';
+import { exerciseOptions, extraSlotId, getVariationMuscleGroup, getVariationsForSlot } from '../data/exerciseVariations';
+import { exercisePlanKey, setLogKey, MAX_SETS_PER_EXERCISE, formatTargetLabel } from '../engine/calculations';
 import { getSmartRestSeconds, resolveRestSeconds } from '../engine/restTimer';
 import { WEEKEND_BUFFER_DAYS, describeWeek, weekLabel } from '../engine/schedule';
 import { validateTargetOverride } from '../engine/targetOverrides';
@@ -399,6 +399,56 @@ export function TodayView({
     (ep) => ep.week === week && ep.day === day
   );
 
+  const extras = activeSession.addedExercises ?? [];
+  const extraFor = (ep: ComputedExercisePlan) =>
+    extras.find(entry => extraSlotId(activeSession.key, entry.optionId) === ep.exerciseId);
+  const restOverride = (ep: ComputedExercisePlan) =>
+    extraFor(ep)?.restSecOverride ?? exerciseConfigs[ep.exerciseId]?.restSecOverride;
+  const saveRestOverride = (ep: ComputedExercisePlan, seconds: number | null) => {
+    const extra = extraFor(ep);
+    if (!extra) return onUpdateRestOverride(ep.exerciseId, seconds);
+    onUpdateSession(activeSession.key, {
+      addedExercises: extras.map(entry => entry !== extra ? entry : {
+        optionId: entry.optionId,
+        ...(seconds !== null ? { restSecOverride: seconds } : {}),
+      }),
+    });
+  };
+
+  // Follow swaps, but keep the day's focus stable as extras are added.
+  const dayMuscles = new Set(dayExercises.filter(ep => !extraFor(ep)).map(ep => {
+    const active = getVariationsForSlot(ep.exerciseId).find(v => v.id === ep.activeVariationId);
+    return getVariationMuscleGroup(ep.exerciseId, active);
+  }));
+  const names = new Set(dayExercises.map(ep => ep.exerciseName.toLowerCase()));
+  const choices = new Map<string, { id: string; name: string; suggested: boolean }>();
+  for (const [id, option] of exerciseOptions) {
+    const name = option.name.toLowerCase();
+    if (names.has(name) || !isVariationAvailableAtGym(option.gymFit, activeSession.gym)) continue;
+    const suggested = dayMuscles.has(getVariationMuscleGroup(option.slotId, option));
+    // The same movement can appear in multiple slots. Prefer a matching slot.
+    if (!choices.has(name) || (suggested && !choices.get(name)?.suggested)) {
+      choices.set(name, { id, name: option.name, suggested });
+    }
+  }
+  const sorted = Array.from(choices.values()).sort((a, b) => a.name.localeCompare(b.name));
+  const groups = [
+    { label: 'Suggested', options: sorted.filter(option => option.suggested) },
+    { label: 'Other exercises', options: sorted.filter(option => !option.suggested) },
+  ];
+
+  const addExercise = (optionId: string) => {
+    if (!sorted.some(option => option.id === optionId)) return;
+    const slot = extraSlotId(activeSession.key, optionId);
+    const key = exercisePlanKey(week, slot);
+    onUpdateSession(activeSession.key, {
+      addedExercises: [...extras, { optionId }],
+      lastExercise: key,
+    });
+    setSelection(key);
+    setPendingScrollSetKey(setLogKey(week, slot, 1));
+  };
+
   const cardioComplete = (activeSession.actualMin ?? 0) > 0;
   useEffect(() => {
     if (cardioComplete && !document.getElementById('cardio')?.contains(document.activeElement)) {
@@ -487,7 +537,7 @@ export function TodayView({
   const startRestAfterSet = (ep: ComputedExercisePlan, lastRpe: number | null) => {
     triggerHaptic('complete', !!haptics);
     if (!autoStartRest) return;
-    const restSec = resolveRestSeconds(exerciseConfigs[ep.exerciseId]?.restSecOverride, {
+    const restSec = resolveRestSeconds(restOverride(ep), {
       category: ep.category,
       phase: ep.phase,
       lastRpe,
@@ -696,7 +746,7 @@ export function TodayView({
   };
 
   const renderRestTimer = (ep: ComputedExercisePlan) => {
-    const override = exerciseConfigs[ep.exerciseId]?.restSecOverride;
+    const override = restOverride(ep);
     const lastRpe = ep.sets.filter((s) => s.isLogged).at(-1)?.rpe ?? null;
     const context = { category: ep.category, phase: ep.phase, lastRpe };
     return (
@@ -708,7 +758,7 @@ export function TodayView({
         effectiveSec={resolveRestSeconds(override, context)}
         smartSec={getSmartRestSeconds(context)}
         isCustom={override !== undefined}
-        onSaveOverride={(sec) => onUpdateRestOverride(ep.exerciseId, sec)}
+        onSaveOverride={(sec) => saveRestOverride(ep, sec)}
       />
     );
   };
@@ -1449,9 +1499,10 @@ export function TodayView({
         </div>
 
         {/* Exercise Cards */}
-        {dayExercises.length > 0 && (
+        {(dayExercises.length > 0 || !unavailable) && (
           <div className="flex flex-col gap-[14px]">
             {dayExercises.map((ep, exerciseIndex) => {
+              const isExtra = !!extraFor(ep);
               const isBw = ep.loadMode === 'Bodyweight';
               const isComplete = isExerciseComplete(ep);
               const activeSet = ep.sets.find((s) => s.planActive && !s.isLogged);
@@ -1781,22 +1832,24 @@ export function TodayView({
                             ))}
                         </div>
                         <h4 className="font-display font-bold text-white text-lg leading-snug break-words">
-                          <label className="relative inline-flex max-w-full items-center gap-2 min-h-[44px] rounded-md focus-within:ring-2 focus-within:ring-[var(--alpine-accent)]">
-                            <span className="min-w-0">{ep.exerciseName}</span>
-                            <ChevronDown className="size-5 shrink-0 text-[var(--alpine-accent)]" aria-hidden="true" />
-                            <select
-                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base"
-                              aria-label={`Swap ${ep.exerciseName} for this workout at ${activeSession.gym}`}
-                              value={ep.activeVariationId}
-                              onChange={(event) => selectVariation(event.target.value)}
-                            >
-                              <option value={ep.activeVariationId}>{ep.exerciseName}</option>
-                              {alternatives.map((v) => (
-                                <option key={v.id} value={v.id}>{v.name}</option>
-                              ))}
-                              <option value="more">More swap options…</option>
-                            </select>
-                          </label>
+                          {isExtra ? ep.exerciseName : (
+                            <label className="relative inline-flex max-w-full items-center gap-2 min-h-[44px] rounded-md focus-within:ring-2 focus-within:ring-[var(--alpine-accent)]">
+                              <span className="min-w-0">{ep.exerciseName}</span>
+                              <ChevronDown className="size-5 shrink-0 text-[var(--alpine-accent)]" aria-hidden="true" />
+                              <select
+                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base"
+                                aria-label={`Swap ${ep.exerciseName} for this workout at ${activeSession.gym}`}
+                                value={ep.activeVariationId}
+                                onChange={(event) => selectVariation(event.target.value)}
+                              >
+                                <option value={ep.activeVariationId}>{ep.exerciseName}</option>
+                                {alternatives.map((v) => (
+                                  <option key={v.id} value={v.id}>{v.name}</option>
+                                ))}
+                                <option value="more">More swap options…</option>
+                              </select>
+                            </label>
+                          )}
                         </h4>
                         {ep.effortEfficiencyProgress && (
                           <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-100 border border-teal-400/35 text-[10px] font-semibold font-tabular">
@@ -1930,6 +1983,26 @@ export function TodayView({
                       <details className="w-full">
                         <summary className="text-[var(--alpine-accent)]">Exercise options</summary>
                         <div className="flex flex-wrap items-center gap-2">
+                          {isExtra && !ep.notes && ep.sets.every(s =>
+                            s.actualLb === null && s.actualReps === null && s.rpe === null && !s.notes
+                          ) && (
+                            <button
+                              type="button"
+                              className="min-h-[44px] px-3 text-sm text-[var(--alpine-accent)] cursor-pointer"
+                              onClick={() => {
+                                const addedSets = { ...activeSession.addedSets };
+                                delete addedSets[ep.exerciseId];
+                                onUpdateSession(activeSession.key, {
+                                  addedExercises: extras.filter(entry => entry !== extraFor(ep)),
+                                  addedSets,
+                                  lastExercise: '',
+                                });
+                                setSelection(null);
+                              }}
+                            >
+                              Remove exercise
+                            </button>
+                          )}
                           {ep.isSessionSwap && (
                             <button
                               type="button"
@@ -1953,9 +2026,9 @@ export function TodayView({
                           Rest duration
                           <select
                             className="control-input px-3"
-                            value={exerciseConfigs[ep.exerciseId]?.restSecOverride ?? ''}
+                            value={restOverride(ep) ?? ''}
                             onChange={(e) =>
-                              onUpdateRestOverride(ep.exerciseId, Number(e.target.value) || null)
+                              saveRestOverride(ep, Number(e.target.value) || null)
                             }
                           >
                             <option value="">Smart rest</option>
@@ -1967,7 +2040,7 @@ export function TodayView({
                                 120,
                                 180,
                                 210,
-                                exerciseConfigs[ep.exerciseId]?.restSecOverride,
+                                restOverride(ep),
                               ])
                             )
                               .filter(Boolean)
@@ -2034,6 +2107,7 @@ export function TodayView({
                         </span>
                         <button
                           type="button"
+                          hidden={isExtra}
                           onClick={() => onOpenSwapModal(ep.exerciseId, week, day)}
                           className="min-h-[36px] px-2.5 rounded-[var(--alpine-control-radius)] bg-amber-500/20 hover:bg-amber-500/30 text-[#eaca9f] font-bold border border-[#eaca9f]/45 cursor-pointer"
                         >
@@ -2071,6 +2145,7 @@ export function TodayView({
                         </span>
                         <button
                           type="button"
+                          hidden={isExtra}
                           onClick={() => onOpenSwapModal(ep.exerciseId, week, day)}
                           className="min-h-[36px] px-2.5 rounded-[var(--alpine-control-radius)] bg-amber-500/20 hover:bg-amber-500/30 text-[#eaca9f] font-semibold border border-[#eaca9f]/40 cursor-pointer"
                         >
@@ -2172,6 +2247,26 @@ export function TodayView({
                 </div>
               );
             })}
+            {!unavailable && choices.size > 0 && (
+              <label className="alpine-exercise-row relative justify-center text-[var(--alpine-accent)] font-semibold focus-within:ring-2">
+                + Add Exercise
+                <select
+                  aria-label={`Add Exercise at ${activeSession.gym}`}
+                  className="absolute inset-0 h-full w-full opacity-0 cursor-pointer text-base"
+                  value=""
+                  onChange={event => addExercise(event.target.value)}
+                >
+                  <option value="" disabled>Choose an exercise at {activeSession.gym}</option>
+                  {groups.map(({ label, options }) => options.length > 0 && (
+                    <optgroup key={label} label={label}>
+                      {options.map(({ id, name }) => (
+                        <option key={id} value={id}>{name}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         )}
       </div>

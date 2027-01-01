@@ -2747,7 +2747,21 @@ export function getVariationMuscleGroup(
   return variation?.muscleGroup ?? SLOT_MUSCLE_GROUP[slotId] ?? 'chest';
 }
 
+// A variation can occur under several slots, sometimes with different equipment.
+export const exerciseOptions = new Map(
+  Object.values(EXERCISE_VARIATIONS).flat().map(v => [v.slotId + ':' + v.id, v])
+);
+
+// Set and note keys otherwise identify a lift only by week and slot.
+export function extraSlotId(session: string, optionId: string) {
+  return 'extra:' + session + ':' + optionId;
+}
+
 export function getVariationsForSlot(slotId: string): ExerciseVariation[] {
+  if (slotId.startsWith('extra:')) {
+    const option = exerciseOptions.get(slotId.split(':').slice(2).join(':'));
+    return option ? [{ ...option, id: slotId, slotId }] : [];
+  }
   return EXERCISE_VARIATIONS[slotId] ?? [];
 }
 
@@ -2801,6 +2815,7 @@ export function resolveVariationSelection(
     isSwapped: false,
     equipment: defaultVar?.equipment ?? slot.gym,
     cue: defaultVar?.cue ?? '',
+    noRackLift: defaultVar?.noRackLift,
     gymFit: defaultVar?.gymFit ?? 'Both',
     excludeFromBig3: defaultVar?.excludeFromBig3,
   };

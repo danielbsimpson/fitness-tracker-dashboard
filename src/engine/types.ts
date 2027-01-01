@@ -310,6 +310,7 @@ export interface SessionLogInput {
   startedAt?: number;
   finishedAt?: number;
   lastExercise?: string;
+  addedExercises?: { optionId: string; restSecOverride?: number }[];
   notes: string;
   gymOverride?: GymLocation;
   exerciseSwaps?: Record<string, SessionExerciseSwap>;
@@ -542,6 +543,8 @@ export interface ComputedSession {
   startedAt?: number;
   finishedAt?: number;
   lastExercise?: string;
+  addedExercises?: SessionLogInput['addedExercises'];
+  addedSets?: SessionLogInput['addedSets'];
   notes: string;
   recap: ComputedSessionRecap;
   recovery: SessionRecoveryContext;
