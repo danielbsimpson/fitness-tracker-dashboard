@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Coffee, X } from 'lucide-react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Coffee, X } from 'lucide-react';
 import {
   CALENDAR_DAYS,
   WEEKEND_BUFFER_DAYS,
@@ -314,6 +314,9 @@ export function WorkoutHeadline({
   onBreak,
   warning,
 }: WorkoutHeadlineProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsId = useId();
+
   return (
     <section className="glass-card rounded-[var(--alpine-panel-radius)]">
       <div className="alpine-session p-4 sm:p-[22px]">
@@ -330,11 +333,28 @@ export function WorkoutHeadline({
               Break Day
             </button>
           )}
-          {picker}
+          <div className="flex flex-wrap items-center gap-2">
+            {picker}
+            <button
+              type="button"
+              aria-expanded={detailsOpen}
+              aria-controls={detailsId}
+              onClick={() => setDetailsOpen((open) => !open)}
+              className="inline-flex items-center gap-1.5 min-h-[44px] rounded-full px-3 text-xs sm:text-sm font-semibold text-[var(--alpine-text)] bg-obsidian/60 hover:bg-obsidian/80 border border-[var(--alpine-muted)]/30 cursor-pointer aria-expanded:border-accent/60 aria-expanded:text-accent"
+            >
+              Details
+              <ChevronDown className={detailsOpen ? 'size-4 rotate-180' : 'size-4'} aria-hidden="true" />
+            </button>
+          </div>
         </div>
         {warning && <p className="mt-2 text-[#eaca9f] text-sm">{warning}</p>}
       </div>
-      <div data-workout-details className="divide-y divide-[var(--alpine-line)] px-4 sm:px-[22px]">
+      <div
+        data-workout-details
+        id={detailsId}
+        hidden={!detailsOpen}
+        className="divide-y divide-[var(--alpine-line)] px-4 sm:px-[22px]"
+      >
         {children}
         <details name="today-info">
           <summary className="text-accent">Training phase</summary>

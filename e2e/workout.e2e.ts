@@ -156,3 +156,21 @@ for (const width of [320, 1280]) {
     await expect(page.getByRole('heading', { name: /Wednesday - Easy bike/ })).toBeVisible();
   });
 }
+
+test('Details hides the three sections without closing the current lift', async ({ page }) => {
+  const details = page.getByRole('button', { name: 'Details', exact: true });
+  const sections = ['Session details', 'Recovery check-in', 'Training phase'].map((name) =>
+    page.getByText(name, { exact: true })
+  );
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  for (const section of sections) await expect(section).toBeHidden();
+  await page.getByRole('button', { name: /Conventional deadlift/ }).click();
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  for (const section of sections) await expect(section).toBeVisible();
+  await sections[0].click();
+  await expect(page.getByLabel('Session status')).toBeVisible();
+  await details.click();
+  await expect(page.getByLabel('Session status')).toBeHidden();
+  await expect(page.getByLabel('Conventional deadlift set 1 weight')).toBeVisible();
+});

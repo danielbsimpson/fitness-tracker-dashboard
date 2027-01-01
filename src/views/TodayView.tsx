@@ -751,7 +751,7 @@ export function TodayView({
     onMarkBreakDay && lostToNextBreak
       ? 'Another break drops ' + lostToNextBreak.trainingFocus + ' this week.'
       : activeSession.recovery.isHighFatigue && !dismissedFatigueSessions[activeSession.key]
-        ? 'High fatigue · Check Recovery below.'
+        ? 'High fatigue · Open Details to review recovery.'
         : undefined;
   const nextGym: GymLocation = activeSession.gym === 'Apartment' ? 'Office' : 'Apartment';
   const gymControl = !isDropped ? (
@@ -1207,7 +1207,7 @@ export function TodayView({
             </button>
           ) : activeSession.status === 'Skipped' ? (
             <p className="text-sm text-[var(--alpine-muted)]">
-              Skipped · Change status in Session details to log this session.
+              Skipped · Open Details and change the session status to log this session.
             </p>
           ) : (
             !isDropped &&
