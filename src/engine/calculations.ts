@@ -842,7 +842,8 @@ export function computeWorkbook(
       isGymOverridden: effectiveGym !== tpl.gym,
       trainingFocus: tpl.trainingFocus,
       phase: tpl.phase,
-      plannedCardio: input?.plannedCardio ?? tpl.plannedCardio,
+      plannedCardio: input?.cardioSwap ?? input?.plannedCardio ?? tpl.plannedCardio,
+      originalCardio: input?.cardioSwap ? (input.plannedCardio ?? tpl.plannedCardio) : undefined,
       planMin: input?.planMin ?? tpl.planMin,
       intensity: tpl.intensity,
       hrZoneType: tpl.hrZoneType,
@@ -2743,6 +2744,10 @@ export function computeWorkbook(
     const actualMin =
       actualMins.length === 0 ? null : actualMins.reduce((a, b) => a + b, 0);
 
+    const setTarget = wEps.reduce(
+      (sum, ep) => sum + (ep.exerciseId.startsWith('extra:') ? 0 : ep.planSets),
+      0
+    );
     const plannedSets = wEps.reduce((acc, ep) => acc + ep.totalSets, 0);
     const loggedSets = wEps.reduce((acc, ep) => acc + ep.completedSets, 0);
     const volumeLbReps =
@@ -2779,6 +2784,7 @@ export function computeWorkbook(
       sessionsDropped,
       planMin,
       actualMin,
+      setTarget,
       plannedSets,
       loggedSets,
       volumeLbReps,

@@ -111,6 +111,9 @@ function normalizeSessionLogs(raw: unknown): TrainingState['sessionLogs'] {
     if (!val || typeof val !== 'object') continue;
     const item = val as Record<string, unknown>;
     const normalized: SessionLogInput = {
+      ...(typeof item.cardioSwap === 'string' && item.cardioSwap.trim()
+        ? { cardioSwap: item.cardioSwap.trim() }
+        : {}),
       ...(typeof item.plannedCardio === 'string' ? { plannedCardio: item.plannedCardio } : {}),
       ...(typeof item.planMin === 'number' && Number.isFinite(item.planMin)
         ? { planMin: item.planMin }

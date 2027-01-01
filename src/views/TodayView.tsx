@@ -39,6 +39,7 @@ import type {
   GarminDailyInput,
   GlobalAssumptions,
   GymLocation,
+  HrZoneType,
   NextTargetOverride,
   RecoveryMetricSnapshot,
   SessionLogInput,
@@ -53,6 +54,14 @@ import { SetRow } from '../components/SetRow';
 import { workoutArtwork } from '../components/workoutArtwork';
 import { WeekDayPicker, WorkoutHeadline } from '../components/WeekDayPicker';
 import { ActionBadge, PhaseBadge, fmtLb, fmtNum, parseNullableNumber } from '../components/ui';
+
+// Keep recovery options gentle and reserve sustained efforts for the harder sessions.
+const cardioAlternatives: Record<HrZoneType, string[]> = {
+  recovery: ['Outdoor walk', 'Easy bike', 'Easy elliptical', 'Treadmill walk', 'Easy jog/walk'],
+  conversational: ['Outdoor walk', 'Bike', 'Elliptical', 'Incline walking', 'Treadmill', 'Stair climber', 'Rowing erg', 'Muay Thai'],
+  interval: ['Bike', 'Elliptical', 'Treadmill', 'Manual treadmill', 'Stair climber', 'Rowing erg'],
+  threshold: ['Bike', 'Elliptical', 'Treadmill', 'Rowing erg'],
+};
 
 interface TodayViewProps {
   computed: ComputedWorkbook;
@@ -495,6 +504,9 @@ export function TodayView({
   const isIntervalDay = activeSession.hrZoneType === 'interval';
   const isThresholdDay = activeSession.hrZoneType === 'threshold';
   const isWarmupPrimerDay = isWarmupWeek && activeSession.intensity === 'Warm-up primer';
+  const originalCardio = activeSession.originalCardio ?? activeSession.plannedCardio;
+  const swappedCardio = activeSession.originalCardio !== undefined;
+  const canSwapCardio = !unavailable && !cardioComplete && activeSession.planMin > 0;
   const isTreadmillTestDay =
     day === 'Thursday' && (TREADMILL_TEST_WEEKS as readonly number[]).includes(week);
 
@@ -1334,10 +1346,43 @@ export function TodayView({
                         </span>
                       )}
                     </div>
-                    <h3 className="alpine-cardio-title">{activeSession.plannedCardio}</h3>
+                    <h3 className="alpine-cardio-title">
+                      {canSwapCardio ? (
+                        <label className="relative inline-flex max-w-full items-center gap-2 min-h-[44px] rounded-md focus-within:ring-2 focus-within:ring-accent">
+                          <span className="min-w-0 break-words">{activeSession.plannedCardio}</span>
+                          <ChevronDown className="size-5 shrink-0 text-accent" aria-hidden="true" />
+                          <select
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base"
+                            aria-label="Swap cardio for this workout"
+                            value={swappedCardio ? activeSession.plannedCardio : ''}
+                            onChange={event => onUpdateSession(activeSession.key, {
+                              cardioSwap: event.target.value || undefined,
+                            })}
+                          >
+                            <option value="">{originalCardio} (original plan)</option>
+                            {['Outdoor run', ...cardioAlternatives[activeSession.hrZoneType]]
+                              .filter(mode => mode.toLowerCase() !== originalCardio.trim().toLowerCase())
+                              .map(mode => <option key={mode} value={mode}>{mode}</option>)}
+                          </select>
+                        </label>
+                      ) : activeSession.plannedCardio}
+                    </h3>
+                    {swappedCardio && canSwapCardio && (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent py-2 cursor-pointer text-left"
+                        onClick={() => onUpdateSession(activeSession.key, { cardioSwap: undefined })}
+                      >
+                        <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
+                        Restore {originalCardio}
+                      </button>
+                    )}
+                    {swappedCardio && isTreadmillTestDay && (
+                      <p className="text-xs text-caution">This swap won’t count as a treadmill test.</p>
+                    )}
                     <p className="text-xs text-[var(--alpine-muted)] font-tabular">
                       {activeSession.planMin} min planned · Target zone{' '}
-                      <strong className="text-[var(--alpine-text)]">
+                      <strong className="whitespace-nowrap text-[var(--alpine-text)]">
                         {activeSession.hrLow}–{activeSession.hrHigh} bpm
                       </strong>
                     </p>
@@ -1367,7 +1412,7 @@ export function TodayView({
                     {!isIntervalDay &&
                       !isThresholdDay &&
                       !isWarmupPrimerDay &&
-                      !isTreadmillTestDay &&
+                      (!isTreadmillTestDay || swappedCardio) &&
                       activeSession.planMin > 0 && (
                         <button
                           type="button"
@@ -1395,7 +1440,7 @@ export function TodayView({
                           Launch cardio timer
                         </button>
                       )}
-                    {isTreadmillTestDay && (
+                    {isTreadmillTestDay && !swappedCardio && (
                       <button
                         type="button"
                         onClick={onLaunchTreadmillTimer}
@@ -1476,7 +1521,7 @@ export function TodayView({
                     </span>
                     <input
                       type="text"
-                      placeholder="Mode"
+                      placeholder={swappedCardio ? activeSession.plannedCardio : 'Mode'}
                       value={activeSession.actualMode}
                       onChange={(e) =>
                         onUpdateSession(activeSession.key, {

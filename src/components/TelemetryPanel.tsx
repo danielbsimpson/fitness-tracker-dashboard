@@ -835,15 +835,36 @@ export function TelemetryPanel({
   );
 }
 
+function WeeklyChange({ actual, previous }: { actual: number; previous: number | null | undefined }) {
+  if (previous == null) return null;
+  const change = previous > 0 ? ((actual - previous) / previous) * 100 : null;
+  const color = change === null || change === 0
+    ? 'text-[var(--alpine-muted)]'
+    : change > 0 ? 'text-complete' : 'text-caution';
+
+  return (
+    <span className="mt-1 flex flex-col items-baseline gap-x-1 xl:flex-row xl:flex-wrap text-[11px] text-[var(--alpine-muted)]">
+      {change !== null && (
+        <span className={`font-tabular font-semibold ${color}`}>
+          {change > 0 ? '+' : ''}{fmtNum(change, 1)}%
+        </span>
+      )}
+      <span>{change === null ? '0 last week' : 'vs last week'}</span>
+    </span>
+  );
+}
+
 function Results({ computed }: { computed: ComputedWorkbook }) {
   const { progress: p, weeklyMetrics } = computed;
   const index = weeklyMetrics.findIndex((w) => w.week === p.week);
   const week = weeklyMetrics[index];
   const prior = weeklyMetrics[index - 1];
+  const goals = week ? [
+    ['Workouts', week.sessionsDone, week.sessionsPlanned, prior?.sessionsDone],
+    ['Working sets', week.loggedSets, week.setTarget, prior?.loggedSets],
+    ['Cardio minutes', week.actualMin ?? 0, week.planMin, prior?.actualMin],
+  ] as const : [];
   const readings = [
-    ['Workouts', week?.sessionsDone, prior?.sessionsDone],
-    ['Working sets', week?.loggedSets, prior?.loggedSets],
-    ['Cardio minutes', week?.actualMin, prior?.actualMin],
     ['Volume (lb × reps)', week?.volumeLbReps, prior?.volumeLbReps],
     ['Resting HR', week?.rhrMean, prior?.rhrMean],
     ['VO₂ max', week?.vo2Mean, prior?.vo2Mean],
@@ -854,17 +875,44 @@ function Results({ computed }: { computed: ComputedWorkbook }) {
         This week {week && '· ' + week.weekStartLabel}
       </h3>
       {week ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
+          {goals.map(([label, actual, target, previous]) => {
+            const percent = target > 0 ? (actual / target) * 100 : null;
+            const reached = target > 0 && actual >= target;
+            return (
+              <div
+                key={label}
+                className="glass-card rounded-[var(--alpine-panel-radius)] px-2.5 py-3 sm:p-3.5 text-xs sm:text-sm flex flex-col"
+              >
+                <span className="text-[var(--alpine-muted)] min-h-[2lh] min-[380px]:min-h-0 lg:min-h-[2lh] xl:min-h-0">{label}</span>
+                <strong className={`font-tabular text-lg min-[380px]:text-xl sm:text-2xl font-bold mt-0.5 break-words ${reached ? 'text-complete' : 'text-white'}`}>
+                  {percent === null ? '—' : fmtNum(percent, 1) + '%'}
+                </strong>
+                {percent !== null && (
+                  <div aria-hidden="true" className="h-1.5 my-2 rounded-full bg-elevated overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${reached ? 'bg-complete' : 'bg-accent'}`}
+                      style={{ width: Math.min(100, percent) + '%' }}
+                    />
+                  </div>
+                )}
+                <span className="text-[11px] sm:text-xs font-tabular text-[var(--alpine-muted)]">
+                  {fmtNum(actual)} {target > 0 ? 'of ' + fmtNum(target) : '· No target'}
+                </span>
+                <WeeklyChange actual={actual} previous={previous} />
+              </div>
+            );
+          })}
           {readings.map(([label, value, previous]) => (
             <div
               key={label}
-              className="glass-card rounded-[var(--alpine-panel-radius)] p-3.5 text-sm"
+              className="glass-card rounded-[var(--alpine-panel-radius)] px-2.5 py-3 sm:p-3.5 text-xs sm:text-sm"
             >
               <span className="text-[var(--alpine-muted)]">{label}</span>
-              <strong className="block font-tabular text-2xl font-bold text-white break-words mt-0.5">
+              <strong className="block font-tabular text-base min-[380px]:text-xl sm:text-2xl lg:text-lg xl:text-2xl font-bold text-white break-words mt-0.5">
                 {value == null ? '—' : fmtNum(value, 1)}
               </strong>
-              <span className="text-xs text-[var(--alpine-muted)]">
+              <span className="text-[11px] sm:text-xs text-[var(--alpine-muted)]">
                 {value == null
                   ? 'No reading'
                   : previous == null

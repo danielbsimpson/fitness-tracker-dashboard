@@ -301,6 +301,7 @@ export interface RepeatedDifficultyReview {
 
 export interface SessionLogInput {
   plannedCardio?: string;
+  cardioSwap?: string;
   planMin?: number;
   actualMin: number | null;
   actualMode: string;
@@ -530,6 +531,7 @@ export interface ComputedSession {
   trainingFocus: string;
   phase: Phase;
   plannedCardio: string;
+  originalCardio?: string;
   planMin: number;
   intensity: string;
   hrZoneType: HrZoneType;
@@ -790,6 +792,8 @@ export interface ComputedWeeklyMetric {
   sessionsDropped: number;
   planMin: number;
   actualMin: number | null;
+  /** Weekly target before any extra exercises or sets were added. */
+  setTarget: number;
   plannedSets: number;
   loggedSets: number;
   volumeLbReps: number | null;

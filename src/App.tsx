@@ -250,10 +250,14 @@ export default function App() {
     ? pickedDay
     : (weekSessions[0]?.day ?? pickedDay);
 
-  const suggestedWeekProtocol = useMemo(
-    () => buildIntervalProtocolForWeek(selectedWeek, computed.hrZones, selectedDay),
-    [selectedWeek, computed.hrZones, selectedDay]
-  );
+  const selectedSession = weekSessions.find(session => session.day === selectedDay);
+  const suggestedWeekProtocol = useMemo(() => {
+    const protocol = buildIntervalProtocolForWeek(selectedWeek, computed.hrZones, selectedDay);
+    if (selectedSession?.originalCardio === undefined ||
+        (selectedSession.hrZoneType !== 'interval' && selectedSession.hrZoneType !== 'threshold' &&
+         selectedSession.intensity !== 'Warm-up primer')) return protocol;
+    return { ...protocol, title: selectedSession.plannedCardio + ' · ' + protocol.title };
+  }, [selectedWeek, computed.hrZones, selectedDay, selectedSession]);
 
   const treadmillProtocol = useMemo(
     () => buildTreadmillTestProtocol(state.assumptions),
@@ -658,6 +662,7 @@ export default function App() {
     demo: boolean;
     key: string;
     protocol: IntervalProtocol;
+    activity: string | undefined;
     skipped: boolean;
   } | null>(null);
   const interval = timers.intervalState;
@@ -670,6 +675,7 @@ export default function App() {
       owner.blockId !== currentBlock.id ||
       owner.demo !== isDemoMode ||
       owner.protocol.id !== protocol.id ||
+      owner.activity !== selectedSession?.plannedCardio ||
       interval.completed
     ) {
       cardioTimer.current = {
@@ -677,6 +683,7 @@ export default function App() {
         demo: isDemoMode,
         key,
         protocol,
+        activity: selectedSession?.plannedCardio,
         skipped: false,
       };
       timers.loadProtocol(protocol);
@@ -697,7 +704,8 @@ export default function App() {
       return;
     }
     const session = computed.sessions.find((s) => s.key === owner.key);
-    if (!session?.calendarDay || session.status === 'Done' || session.status === 'Skipped') {
+    if (!session?.calendarDay || session.plannedCardio !== owner.activity ||
+        session.status === 'Done' || session.status === 'Skipped') {
       cardioTimer.current = null;
       return;
     }

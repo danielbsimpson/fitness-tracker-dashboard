@@ -24,6 +24,14 @@ export function updateSession(
     ...previous,
     ...patch,
   };
+  // Editing the plan directly or restoring it from Today ends the one-day swap.
+  if (patch.plannedCardio !== undefined || !next.cardioSwap) delete next.cardioSwap;
+  if ('cardioSwap' in patch && !next.actualMin && next.actualMode === previous?.cardioSwap) {
+    next.actualMode = '';
+  }
+  if ((patch.actualMin ?? 0) > 0 && next.cardioSwap && !next.actualMode) {
+    next.actualMode = next.cardioSwap;
+  }
   if (!next.status && (patch.actualMin ?? 0) > 0) next.status = 'In progress';
   if (next.status === 'In progress' && previous?.status !== next.status) {
     next.startedAt ??= now;

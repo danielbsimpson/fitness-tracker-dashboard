@@ -255,3 +255,72 @@ test('the app replaces a stale tab icon when the current bundle starts', async (
   await page.reload();
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /^data:image\/png;base64,/, { timeout: 2000 });
 });
+
+test('dashboard navigation leaves only the DS Fit favicon after a stale icon is restored', async ({ page }) => {
+  await page.evaluate(() => {
+    const stale = document.createElement('link');
+    stale.rel = 'shortcut icon';
+    stale.href = './icon.svg';
+    document.head.append(stale);
+    location.hash = 'dashboard';
+  });
+  const icons = page.locator('link[rel~="icon"]');
+  await expect(icons).toHaveCount(1, { timeout: 2000 });
+  await expect(icons).toHaveAttribute('href', /^data:image\/png;base64,/);
+});
+
+test('cardio swaps update the workout and timer, persist, and restore without changing targets', async ({ page }) => {
+  const card = page.locator('#cardio');
+  const picker = card.getByRole('combobox', { name: 'Swap cardio for this workout' });
+  const targets = await card.getByText(/min planned/).innerText();
+  await expect(picker).toContainText('Easy elliptical');
+  await expect(picker).not.toContainText('Manual treadmill');
+  await picker.selectOption({ label: 'Outdoor run' });
+  await expect(page.locator('.alpine-today-title')).toContainText('Outdoor run');
+  await expect(page.locator('.session-figure img')).toHaveAttribute('src', /jog\.webp/);
+  await expect(card.getByText(/min planned/)).toHaveText(targets);
+  await page.reload();
+  await expect(picker).toHaveValue('Outdoor run');
+  await card.getByRole('button', { name: 'Launch cardio timer' }).click();
+  await expect(page.getByRole('dialog', { name: 'Gym Timers' })).toContainText('Outdoor run');
+  await page.keyboard.press('Escape');
+  await picker.selectOption({ label: 'Easy elliptical' });
+  await expect(page.locator('.session-figure img')).toHaveAttribute('src', /elliptical\.webp/);
+  await card.getByRole('button', { name: /Restore Easy bike/ }).click();
+  await expect(picker).toHaveValue('');
+  await expect(page.locator('.alpine-today-title')).toContainText('Easy bike');
+  await picker.selectOption({ label: 'Outdoor run' });
+  await card.getByLabel('Actual min').fill('15');
+  await expect(card.getByLabel('Actual mode')).toHaveValue('Outdoor run');
+  await expect(picker).toHaveCount(0);
+});
+
+test('a swap keeps intervals and never treats an outdoor run as a treadmill test', async ({ page }) => {
+  const dialog = page.getByRole('dialog', { name: 'Select workout' });
+  const openDay = async (day: RegExp) => {
+    await page.getByRole('button', { name: 'Change workout' }).click();
+    await dialog.getByLabel('Training week').selectOption('1');
+    await dialog.getByRole('button', { name: day }).click();
+    await dialog.getByRole('button', { name: 'Open workout' }).click();
+  };
+  const picker = page.getByRole('combobox', { name: 'Swap cardio for this workout' });
+  await openDay(/^Mon /);
+  await expect(picker).toContainText('Manual treadmill');
+  await picker.selectOption({ label: 'Outdoor run' });
+  await page.getByRole('button', { name: 'Launch Interval Timer' }).click();
+  const timer = page.getByRole('dialog', { name: 'Gym Timers' });
+  await expect(timer).toContainText('Outdoor run');
+  await expect(timer).toContainText('Hard Interval 4/4');
+  await page.keyboard.press('Escape');
+
+  await openDay(/^Thu /);
+  const testButton = page.getByRole('button', { name: 'Launch Test Timer' });
+  await expect(testButton).toBeVisible();
+  await picker.selectOption({ label: 'Outdoor run' });
+  await expect(testButton).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Launch cardio timer' })).toBeVisible();
+  await picker.selectOption({ value: '' });
+  await expect(testButton).toBeVisible();
+  await openDay(/^Mon /);
+  await expect(picker).toHaveValue('Outdoor run');
+});
