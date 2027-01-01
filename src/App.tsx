@@ -780,6 +780,17 @@ export default function App() {
       vo2Milestone={computed.dashboard.recoveryMilestones.find((m) => m.id === 'vo2')}
     />
   );
+  const workoutContext = {
+    computed,
+    phaseDetails,
+    week: selectedWeek,
+    day: selectedDay,
+    onSelectWeekDay: handleSelectWeekDay,
+    onJumpToToday: handleJumpToToday,
+    breaksForWeek: (week: number) => getBreakSlots(state.assumptions, week),
+    onRemoveBreakDay: handleRemoveBreakDay,
+    onRemoveVacation: handleRemoveVacation,
+  };
   return (
     <NavShell
       activeTab={activeTab}
@@ -806,21 +817,13 @@ export default function App() {
     >
       {activeTab === 'today' && selectedWeekInfo.kind === 'vacation' && (
         <VacationWeekView
-          phaseDetails={phaseDetails}
-          computed={computed}
-          week={selectedWeek}
-          day={selectedDay}
-          onSelectWeekDay={handleSelectWeekDay}
-          onJumpToToday={handleJumpToToday}
-          breaksForWeek={(w) => getBreakSlots(state.assumptions, w)}
-          onRemoveBreakDay={handleRemoveBreakDay}
-          onRemoveVacation={handleRemoveVacation}
+          {...workoutContext}
         />
       )}
 
       {activeTab === 'today' && selectedWeekInfo.kind !== 'vacation' && (
         <TodayView
-          phaseDetails={phaseDetails}
+          {...workoutContext}
           restDate={
             restDay
               ? computed.garminDays.find((d) => d.dayIndex === today.dayIndex)?.dateLabel
@@ -828,24 +831,16 @@ export default function App() {
           }
           reviewRequested={reviewRequested}
           onReviewOpened={() => setReviewRequested(false)}
-          computed={computed}
-          week={selectedWeek}
-          day={selectedDay}
-          onSelectWeekDay={handleSelectWeekDay}
-          onJumpToToday={handleJumpToToday}
-          breaksForWeek={(w) => getBreakSlots(state.assumptions, w)}
           onMarkBreakDay={
             canTakeBreakDay(state, selectedWeek, selectedDay)
               ? () => handleMarkBreakDay(selectedWeek, selectedDay)
               : undefined
           }
-          onRemoveBreakDay={handleRemoveBreakDay}
           onTakeVacation={
             canTakeVacation(state.assumptions, selectedWeek)
               ? () => handleTakeVacation(selectedWeek)
               : undefined
           }
-          onRemoveVacation={handleRemoveVacation}
           onUpdateSession={handleUpdateSession}
           onUpdateSet={handleUpdateSet}
           onUpdateGarmin={handleUpdateGarmin}
