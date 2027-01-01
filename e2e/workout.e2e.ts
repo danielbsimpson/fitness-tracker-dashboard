@@ -242,3 +242,16 @@ test('header artwork follows the selected workout and actual mode', async ({ pag
     }).toPass({ timeout: 2000 });
   }
 });
+
+test('the app replaces a stale tab icon when the current bundle starts', async ({ page }) => {
+  await page.route('**/fitness-tracker-dashboard/', async route => {
+    const response = await route.fetch();
+    const html = (await response.text()).replace(
+      /<link rel="icon"[^>]*>/,
+      '<link rel="icon" type="image/svg+xml" href="./icon.svg">'
+    );
+    await route.fulfill({ response, body: html });
+  });
+  await page.reload();
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /^data:image\/png;base64,/, { timeout: 2000 });
+});

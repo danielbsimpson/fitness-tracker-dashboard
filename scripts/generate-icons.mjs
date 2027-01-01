@@ -16,6 +16,13 @@ try {
     omitBackground: true,
   });
 
+  // Embed a tab-sized copy in the app bundle for cached HTML shells.
+  await page.setViewportSize({ width: 32, height: 32 });
+  await page.screenshot({
+    path: fileURLToPath(new URL('../src/assets/ds-fit-tab.png', publicDir)),
+    omitBackground: true,
+  });
+
   // Home-screen launchers apply their own corner masks to a full-bleed icon.
   await page.setContent(`
     <style>body { margin: 0 } svg { display: block } svg > rect { rx: 0 }</style>
